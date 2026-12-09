@@ -192,9 +192,12 @@ $('rows').addEventListener('click',async e=>{const b=e.target.closest('.x');if(!
 if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Remove?';b.style.color='var(--coral)';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='×';b.style.color=''}},3000);return}
 try{await Crease.deleteSignup(b.dataset.id);rows=rows.filter(r=>r.id!==b.dataset.id);list();dash()}catch(x){$('lcount').textContent='Could not remove that one. Try again.'}});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(filtered().map(r=>r.email).join(', '));$('copy').textContent='Copied!'}catch(x){$('copy').textContent='Copy blocked'}setTimeout(()=>$('copy').textContent='Copy emails',1800)});
-$('csv').addEventListener('click',()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+$('csv').addEventListener('click',async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 const csv='email,role,club,joined\n'+filtered().map(r=>[r.email,r.role,r.club,r.created_at].map(q).join(',')).join('\n');
-const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='crease-waitlist-'+dayKey(new Date())+'.csv';document.body.appendChild(a);a.click();a.remove()});
+const fn='crease-waitlist-'+dayKey(new Date())+'.csv';
+const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+if(dl){try{await dl.save({filename:fn,data:csv})}catch(x){$('csv').textContent='Download cancelled';setTimeout(()=>$('csv').textContent='Download CSV',1800)}return}
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=fn;document.body.appendChild(a);a.click();a.remove()});
 
 // ---------- content ----------
 function faqRow(q='',a=''){const d=document.createElement('div');d.className='q';
