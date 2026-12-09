@@ -1,0 +1,87 @@
+// Sends the Crease welcome email the moment someone joins the waitlist.
+// Triggered by a Supabase Database Webhook on INSERT into public.waitlist (see README).
+// Needs three secrets: RESEND_API_KEY, FROM_EMAIL, WEBHOOK_SECRET.
+
+const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
+const FROM_EMAIL = Deno.env.get("FROM_EMAIL") ?? "Hamish at Crease <onboarding@resend.dev>";
+const WEBHOOK_SECRET = Deno.env.get("WEBHOOK_SECRET") ?? "";
+const REPLY_TO = Deno.env.get("REPLY_TO") ?? "";
+
+const LINES: Record<string, string> = {
+  player: "Crease films your batting and bowling, shows you exactly what to fix, and tracks your bowling load so you stay off the injury list.",
+  parent: "Crease puts your kids' training times, pick-ups and coach messages in one place, and sends you a short wrap every Sunday on how they're going.",
+  coach: "Crease builds your sessions from one sentence, shows who's coming without a group chat, and flags players who are bowling too much.",
+  club: "Crease helps your coaches run training, keeps junior parents in the loop, and links with PlayHQ. Ask me about a free pilot season for your club.",
+};
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+
+function build(role: string) {
+  const line = LINES[role] ?? LINES.player;
+  const text = `Hey,
+
+Thanks for joining the Crease waitlist. You're one of our founding members.
+
+${line}
+
+What you've locked in:
+- Your first year for A$59 (normally A$99)
+- Early access before anyone else
+- Nothing to pay until the app is live
+
+One quick favour: reply and tell me the one thing you'd most want Crease to fix in your game. I read every reply.
+
+Cheers,
+Hamish
+Founder, Crease
+
+You're getting this because you joined the Crease waitlist. Reply "unsubscribe" and I'll take you off the list.`;
+
+  const html = `<div style="background:#000;padding:32px 16px;font-family:Inter,Arial,sans-serif">
+<div style="max-width:520px;margin:0 auto;background:#101413;border-radius:24px;padding:32px;color:#F2F5F3">
+<p style="font-size:26px;font-weight:800;margin:0 0 24px;letter-spacing:-1px">crease<span style="color:#C8F031">.</span></p>
+<p style="font-size:22px;font-weight:700;margin:0 0 16px">You're in. Your founding spot is held.</p>
+<p style="color:#C9D1CC;line-height:1.55">${esc(line)}</p>
+<div style="background:#C8F031;color:#000;border-radius:18px;padding:18px 20px;margin:20px 0">
+<p style="margin:0 0 6px;font-weight:800">What you've locked in</p>
+<p style="margin:0;line-height:1.6">Your first year for <b>A$59</b> (normally A$99)<br>Early access before anyone else<br>Nothing to pay until the app is live</p>
+</div>
+<p style="color:#C9D1CC;line-height:1.55">One quick favour: reply and tell me the one thing you'd most want Crease to fix in your game. I read every reply.</p>
+<p style="line-height:1.55">Cheers,<br>Hamish<br><span style="color:#9AA59F">Founder, Crease</span></p>
+<p style="color:#9AA59F;font-size:12px;margin-top:28px">You're getting this because you joined the Crease waitlist. Reply "unsubscribe" and you'll be taken off the list.</p>
+</div></div>`;
+  return { text, html };
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  if (!WEBHOOK_SECRET || req.headers.get("x-webhook-secret") !== WEBHOOK_SECRET) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+  let payload: { type?: string; table?: string; record?: { email?: string; role?: string } };
+  try { payload = await req.json(); } catch { return new Response("Bad JSON", { status: 400 }); }
+  if (payload.type !== "INSERT" || payload.table !== "waitlist" || !payload.record?.email) {
+    return new Response("Ignored", { status: 200 });
+  }
+  const email = String(payload.record.email).trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return new Response("Bad email", { status: 200 });
+
+  const { text, html } = build(String(payload.record.role ?? "player"));
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: FROM_EMAIL,
+      to: [email],
+      subject: "You're in: your Crease founding spot is held",
+      text,
+      html,
+      ...(REPLY_TO ? { reply_to: REPLY_TO } : {}),
+    }),
+  });
+  if (!res.ok) {
+    console.error("Resend error", res.status, await res.text());
+    return new Response("Email failed", { status: 502 });
+  }
+  return new Response("Sent", { status: 200 });
+});

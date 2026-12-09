@@ -31,6 +31,21 @@ Until step 2 below is done, both pages run in **demo mode**: the admin shows sam
 
 The anon key is meant to be public. The rules in `schema.sql` let anyone *join* the waitlist, but only admins can read the list or edit the site.
 
+## 3. Automatic welcome email (sent the second someone joins)
+Uses [Resend](https://resend.com) (free for up to 3,000 emails a month) and a Supabase Edge Function in `supabase/functions/welcome-email/`.
+1. Make a Resend account and create an **API key**. To send to anyone, add and verify your own domain in Resend (e.g. crease.app). Without a domain, Resend only lets you send test emails to yourself.
+2. Install the [Supabase CLI](https://supabase.com/docs/guides/cli), then in this folder run:
+   ```
+   supabase login
+   supabase link --project-ref YOUR-PROJECT-REF
+   supabase secrets set RESEND_API_KEY=re_xxx FROM_EMAIL="Hamish at Crease <hello@your-domain>" REPLY_TO=hello@your-domain WEBHOOK_SECRET=make-up-a-long-random-password
+   supabase functions deploy welcome-email --no-verify-jwt
+   ```
+3. In Supabase: **Database → Webhooks → Create a new hook**. Table `waitlist`, event **Insert**, type **Supabase Edge Functions**, function `welcome-email`. Under HTTP headers add `x-webhook-secret` with the same password you set above. Save.
+4. Join the waitlist on your site with your own email. The welcome email should land within a few seconds. If not, check **Edge Functions → welcome-email → Logs**.
+
+The email changes its middle line for players, parents, coaches and clubs. Edit the wording in `supabase/functions/welcome-email/index.ts`.
+
 ## Before launch
 - Add a privacy policy page (you're collecting emails; under-18s will sign up).
 - Only email people who joined, and include an unsubscribe link (Australian Spam Act).
