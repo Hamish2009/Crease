@@ -93,9 +93,15 @@ window.Crease = (() => {
   }
   async function listWaitlist() {
     if (!live) return demoList().slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
-    const { data, error } = await sb.from("waitlist").select("id,email,role,club,created_at").order("created_at", { ascending: false });
-    if (error) throw error;
-    return data || [];
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await sb.from("waitlist").select("id,email,role,club,created_at")
+        .order("created_at", { ascending: false }).range(from, from + 999);
+      if (error) throw error;
+      out.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    return out;
   }
   async function deleteSignup(id) {
     if (!live) { lsSet(LS_W, demoList().filter((r) => r.id !== id)); return; }
@@ -123,5 +129,67 @@ window.Crease = (() => {
     return !!data;
   }
 
-  return { live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
+  // ---------- visitor stats ----------
+  const NO_TRACK = "crease-no-track", VID = "crease-vid";
+  function markAdminBrowser() { try { localStorage.setItem(NO_TRACK, "1"); } catch (e) {} }
+  function visitorId() {
+    try {
+      let v = localStorage.getItem(VID);
+      if (!v) {
+        v = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+        localStorage.setItem(VID, v);
+      }
+      return v;
+    } catch (e) { return "anon-" + Math.random().toString(36).slice(2, 12); }
+  }
+  function sourceOf() {
+    const q = new URLSearchParams(location.search);
+    let s = q.get("ref") || q.get("utm_source") || "";
+    if (!s && document.referrer) {
+      try { const h = new URL(document.referrer).hostname; if (h && h !== location.hostname) s = h.replace(/^www\./, "").replace(/^(l|m)\./, ""); } catch (e) {}
+    }
+    s = String(s).toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 60);
+    const map = { "instagram.com": "instagram", "tiktok.com": "tiktok", "facebook.com": "facebook", "t.co": "twitter", "x.com": "twitter", "google.com": "google", "youtube.com": "youtube" };
+    return map[s] || s || "direct";
+  }
+  function deviceOf() {
+    const w = Math.min(window.innerWidth || 1200, screen.width || 1200);
+    return w < 768 ? "mobile" : w < 1100 ? "tablet" : "desktop";
+  }
+  async function trackView() {
+    try {
+      if (!live) return;
+      if (localStorage.getItem(NO_TRACK) === "1") return;
+      const { data } = await sb.auth.getSession();
+      if (data && data.session) return;
+      await sb.from("page_views").insert({ visitor: visitorId().slice(0, 64), path: location.pathname.slice(0, 200), source: sourceOf(), device: deviceOf() });
+    } catch (e) { /* never let stats break the site */ }
+  }
+  function demoStats(days) {
+    const signups = demoList(), now = Date.now(), daily = [];
+    const srcs = [["instagram", 0.38], ["tiktok", 0.24], ["direct", 0.17], ["facebook", 0.11], ["google", 0.06], ["club newsletter", 0.04]];
+    let views = 0, visitors = 0;
+    for (let d = days - 1; d >= 0; d--) {
+      const day = new Date(now - d * 864e5);
+      const k = day.getFullYear() + "-" + String(day.getMonth() + 1).padStart(2, "0") + "-" + String(day.getDate()).padStart(2, "0");
+      const s = signups.filter((r) => { const x = new Date(r.created_at); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0") === k; }).length;
+      const v = s * 9 + 14 + ((d * 7) % 11);
+      daily.push({ day: k, views: Math.round(v * 1.4), visitors: v });
+      views += Math.round(v * 1.4); visitors += v;
+    }
+    return { demo: true, views, visitors, daily,
+      sources: srcs.map(([source, f]) => ({ source, visitors: Math.round(visitors * f) })),
+      devices: [{ device: "mobile", visitors: Math.round(visitors * 0.78) }, { device: "desktop", visitors: Math.round(visitors * 0.17) }, { device: "tablet", visitors: Math.round(visitors * 0.05) }] };
+  }
+  async function viewStats(days = 30) {
+    if (!live) return demoStats(days);
+    const { data, error } = await sb.rpc("page_view_stats", { p_days: days });
+    if (error) {
+      if (error.code === "PGRST202" || error.code === "42883" || error.code === "42P01" || /page_view_stats|page_views/.test(error.message || "")) return { missing: true };
+      throw error;
+    }
+    return data || { views: 0, visitors: 0, daily: [], sources: [], devices: [] };
+  }
+
+  return { trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
 })();

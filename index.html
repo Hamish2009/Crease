@@ -207,7 +207,7 @@ set('.c-limit',c.founding_limit);set('.c-fprice',money(c.founding_price));set('.
 const ce=document.getElementById('c-email');ce.textContent=c.contact_email;ce.href='mailto:'+String(c.contact_email).replace(/[^\w.@+-]/g,'');
 }
 render(window.Crease?Crease.DEFAULT_CONTENT:{});
-if(window.Crease){Crease.getContent().then(render).catch(()=>{});
+if(window.Crease){setTimeout(()=>{try{Crease.trackView()}catch(e){}},0);Crease.getContent().then(render).catch(()=>{});
 Crease.waitlistCount().then(n=>{const c=document.querySelector('.c-limit');const lim=Number(c&&c.textContent)||500;const left=Math.max(0,lim-n);document.getElementById('spots').textContent=left>0?left+' founding spots left.':'Founding spots are full, but join for launch news.'}).catch(()=>{});}
 const wf=document.getElementById('wf'),em=document.getElementById('em'),ok=document.getElementById('ok'),er=document.getElementById('err');
 const wb=document.getElementById('wbtn');

@@ -102,6 +102,13 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <main id="app" hidden>
 <section id="t-dash">
 <div class="kpis" id="kpis"></div>
+<div class="kpis" id="vkpis" style="margin-top:12px"></div>
+<div class="panel" id="vmissing" hidden><h2>Visitor stats aren't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/analytics.sql</code> in your GitHub repo, and press <strong>Run</strong>. Then refresh this page.</p></div>
+<div class="panel" id="vpanel"><h2>Visitors per day, last 30 days</h2><div class="chart" id="vchart" aria-label="Visitors per day" role="img"></div><div class="axis" id="vaxis"></div></div>
+<div class="two" id="vtwo">
+<div class="panel"><h2>Where visitors come from</h2><div id="vsrc"></div><p class="msg" style="margin:10px 0 0">Tip: use <code>?ref=instagram</code> or <code>?ref=tiktok</code> on the end of your bio links to tell them apart.</p></div>
+<div class="panel"><h2>Phone or computer</h2><div id="vdev"></div></div>
+</div>
 <div class="panel"><h2>Sign-ups per day, last 30 days</h2><div class="chart" id="chart" aria-label="Sign-ups per day" role="img"></div><div class="axis" id="axis"></div></div>
 <div class="two">
 <div class="panel"><h2>Who's signing up</h2><div id="roles"></div></div>
@@ -182,6 +189,25 @@ $('roles').innerHTML=bars(cnt('role'),k=>ROLE_C[k]||'#9AA59F');
 $('clubs').innerHTML=bars(cnt('club').slice(0,8),()=> 'var(--sky)');
 }
 
+// ---------- visitors ----------
+const SRC_C={instagram:'#C8F031',tiktok:'#A9C8FF',facebook:'#6EA8FF',direct:'#9AA59F',google:'#F5C451'};
+function visitors(v){
+if(!v||v.missing){$('vmissing').hidden=false;for(const id of['vpanel','vtwo','vkpis'])$(id).hidden=true;return}
+$('vmissing').hidden=true;for(const id of['vpanel','vtwo','vkpis'])$(id).hidden=false;
+const day=864e5,now=new Date(),signed30=rows.filter(r=>now-new Date(r.created_at)<30*day).length;
+const rate=v.visitors?(signed30/v.visitors*100):0;
+$('vkpis').innerHTML=[[Number(v.visitors||0).toLocaleString('en-AU'),'Visitors, last 30 days',Number(v.views||0).toLocaleString('en-AU')+' page views'],[rate.toFixed(1)+'%','Sign-up rate',signed30+' sign-ups from '+Number(v.visitors||0).toLocaleString('en-AU')+' visitors'],[(v.sources&&v.sources[0]?v.sources[0].source:'—'),'Top source',v.sources&&v.sources[0]?v.sources[0].visitors+' visitors':'no visits yet']].map(([a,l,d])=>`<div class="kpi"><div class="v">${esc(a)}</div><div class="l">${esc(l)}</div><div class="d" style="color:var(--mut)">${esc(d)}</div></div>`).join('');
+const by=Object.fromEntries((v.daily||[]).map(d=>[String(d.day).slice(0,10),d]));
+const days=[];for(let i=29;i>=0;i--){const d=new Date(now-i*day);const k=dayKey(d);days.push({d,n:by[k]?Number(by[k].visitors)||0:0})}
+const mx=Math.max(1,...days.map(x=>x.n));
+$('vchart').innerHTML=days.map(x=>`<div class="c" tabindex="0"><span>${esc(fmtDate(x.d))}: ${x.n} visitors</span><i style="height:${x.n/mx*100}%;background:var(--sky)"></i></div>`).join('');
+$('vaxis').innerHTML=`<span>${esc(fmtDate(days[0].d))}</span><span>${esc(fmtDate(days[15].d))}</span><span>Today</span>`;
+const bar=(list,key,col)=>{const m=Math.max(1,...list.map(x=>Number(x.visitors)||0));return list.length?list.map(x=>`<div class="row"><span>${esc(x[key])}</span><span class="b"><i style="width:${(Number(x.visitors)||0)/m*100}%;background:${col(x[key])}"></i></span><span class="n">${Number(x.visitors)||0}</span></div>`).join(''):'<p class="empty">No visits yet.</p>'};
+$('vsrc').innerHTML=bar(v.sources||[],'source',k=>SRC_C[k]||'var(--sky)');
+$('vdev').innerHTML=bar(v.devices||[],'device',()=>'var(--sky)');
+}
+async function loadVisitors(){try{visitors(await Crease.viewStats(30))}catch(x){$('vmissing').hidden=false;$('vmissing').querySelector('h2').textContent='Could not load visitor stats';for(const id of['vpanel','vtwo','vkpis'])$(id).hidden=true}}
+
 // ---------- waitlist ----------
 function filtered(){const q=$('q').value.trim().toLowerCase(),rf=$('rf').value;return rows.filter(r=>(!rf||r.role===rf)&&(!q||(r.email+' '+(r.club||'')).toLowerCase().includes(q)))}
 function list(){const f=filtered();
@@ -215,9 +241,10 @@ try{await Crease.saveContent(o);content={...content,...o};$('cmsg').textContent=
 async function load(){
 $('login').hidden=true;$('app').hidden=false;$('tabs').hidden=false;$('out').hidden=Crease.live?false:true;$('demo').hidden=Crease.live;
 try{[rows,content]=await Promise.all([Crease.listWaitlist(),Crease.getContent()])}catch(x){$('app').innerHTML='<p class="empty">Could not load data: '+esc(x.message||'')+'</p>';return}
-dash();list();fillContent();
+dash();list();fillContent();loadVisitors();
 const t=location.hash.slice(1);const b=$('tabs').querySelector(`[data-t="${['dash','list','content'].includes(t)?t:'dash'}"]`);b.click()}
 async function start(){
+if(window.Crease&&Crease.markAdminBrowser)Crease.markAdminBrowser();
 if(!window.Crease){document.body.insertAdjacentHTML('beforeend','<p class="empty">data.js did not load.</p>');return}
 if(!Crease.live)return load();
 const s=await Crease.session();

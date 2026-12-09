@@ -31,6 +31,13 @@ Until step 2 below is done, both pages run in **demo mode**: the admin shows sam
 
 The anon key is meant to be public. The rules in `schema.sql` let anyone *join* the waitlist, but only admins can read the list or edit the site.
 
+## 2b. Visitor stats on the dashboard
+1. In Supabase, open **SQL Editor**, paste everything from `supabase/analytics.sql`, press **Run**.
+2. Refresh `admin.html`. The dashboard now shows visitors per day, sign-up rate, where visitors came from and phone vs computer.
+3. Add `?ref=` to the links you share so you can tell them apart, e.g. `https://hamish2009.github.io/Crease/?ref=instagram` in your Instagram bio and `?ref=tiktok` on TikTok.
+
+Your own visits aren't counted once you've opened the admin page on that browser. No IP addresses or emails are stored for visitors.
+
 ## 3. Automatic welcome email (sent the second someone joins)
 Uses [Resend](https://resend.com) (free for up to 3,000 emails a month) and a Supabase Edge Function in `supabase/functions/welcome-email/`.
 1. Make a Resend account and create an **API key**. To send to anyone, add and verify your own domain in Resend (e.g. crease.app). Without a domain, Resend only lets you send test emails to yourself.
