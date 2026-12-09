@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crease – cricket coaching app</title>
+<link rel="icon" href="logo.svg">
+<meta name="claude:search" content="Pre-order website for Crease, an AI cricket coaching app for players, coaches and parents. Visitors read about AI technique analysis, live bowling speed, injury risk and gym plans, see a phone preview of the app, compare pricing and join a waitlist. Dark, sporty landing page in black and lime, like a fitness wearable's product site.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800&display=swap">
+<style>
+/* VOICE: confident, sporty, a bit cheeky, like a great club coach
+   IDEA: the product page of a training wearable, but for cricket
+   PICTURE: a live phone showing readiness rings and a ball speed popping up
+   COLOUR and TYPE: Crease brand, black ground, lime accent, coral and sky for data; Inter Tight 800 + Inter
+   LAYOUT: hero with phone, feature grid, three audiences, pricing, waitlist, FAQ, footer */
+:root{color-scheme:dark;--bg:#000;--s1:#101413;--s2:#1C2320;--line:#2C3631;--ink:#F2F5F3;--mut:#B4BDB8;--lime:#C8F031;--coral:#FF7A59;--sky:#A9C8FF;--gold:#F5C451}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Inter Tight',Inter,sans-serif;margin:0;letter-spacing:-.03em;line-height:1.05;text-wrap:balance}
+a{color:var(--lime)}
+.wrap{max-width:1200px;margin:0 auto;padding:0 max(5vw,16px)}
+.band{padding:clamp(56px,8vw,104px) 0}
+nav{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.85);backdrop-filter:blur(12px);border-bottom:1px solid #111}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:68px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font:800 26px/1 'Inter Tight',sans-serif;letter-spacing:-.04em}
+.logo b{color:var(--lime)}
+.links{display:flex;gap:22px;align-items:center;font-size:15px;font-weight:600}
+.links a{color:var(--mut);text-decoration:none}.links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:999px;border:0;background:var(--lime);color:#000!important;font:800 16px Inter,sans-serif;text-decoration:none;cursor:pointer}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(32px,5vw,72px);align-items:center;padding-top:clamp(32px,5vw,64px)}
+.tag{display:inline-block;font-size:14px;font-weight:700;color:var(--lime);border:1px solid var(--line);border-radius:999px;padding:8px 14px}
+.hero h1{font-size:clamp(46px,7vw,88px);margin:22px 0 20px}
+.lede{font-size:clamp(18px,2vw,21px);color:var(--mut);max-width:34em;margin:0 0 28px}
+form{display:flex;flex-wrap:wrap;gap:10px;max-width:540px}
+select,#club{height:56px;border-radius:999px;border:1px solid var(--line);background:var(--s1);color:var(--ink);padding:0 18px;font:16px Inter,sans-serif;flex:1 1 160px}
+input[type=email]{flex:1 1 240px;height:56px;border-radius:999px;border:1px solid var(--line);background:var(--s1);color:var(--ink);padding:0 22px;font:16px Inter,sans-serif}
+form .btn{height:56px;padding:0 26px}
+.note{font-size:15px;color:var(--mut);margin-top:12px;max-width:540px}
+.note strong{color:var(--ink)}
+.ok{display:none;max-width:540px;background:var(--s1);border:1px solid var(--lime);border-radius:20px;padding:16px 20px}
+.ok.show{display:block}
+/* phone */
+.phone{justify-self:center;width:min(340px,100%);aspect-ratio:9/19;border-radius:46px;padding:10px;background:#1a201d;box-shadow:0 40px 120px rgba(200,240,49,.16),inset 0 0 0 1px #2b332f}
+.scr{height:100%;border-radius:37px;background:#000;overflow:hidden;padding:22px 16px;display:flex;flex-direction:column;gap:12px}
+.scr small{font-size:11px;color:var(--mut);letter-spacing:.04em}
+.scr h4{margin:0;font:800 24px/1 'Inter Tight',sans-serif}
+.card{background:var(--s1);border-radius:22px;padding:14px}
+.rings{display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:center}
+.ring{position:relative;width:86px;height:86px;margin:0 auto}
+.ring svg{width:100%;height:100%}
+.ring div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 22px/1 'Inter Tight',sans-serif}
+.ring span{font:600 10px Inter;color:var(--mut)}
+.rl{font-size:11px;font-weight:700;letter-spacing:.08em;margin-top:6px}
+.speed{position:relative;background:#0F1A14;border-radius:22px;height:190px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.speed .live{position:absolute;left:10px;top:10px;background:var(--coral);color:#000;font-size:11px;font-weight:800;border-radius:999px;padding:4px 9px}
+.speed .pb{position:absolute;top:14px;right:12px;background:var(--lime);color:#000;font-size:11px;font-weight:800;border-radius:999px;padding:4px 9px}
+.kmh{background:#000;border:3px solid var(--lime);border-radius:20px;padding:10px 18px;text-align:center}
+.kmh b{display:block;font:800 52px/1 'Inter Tight',sans-serif;color:var(--lime)}
+.kmh span{font-size:11px;font-weight:700}
+@keyframes pop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+.kmh.anim{animation:pop .5s ease-out}
+.risk{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.risk em{font-style:normal;background:var(--gold);color:#000;font-weight:800;border-radius:999px;padding:3px 8px;font-size:10px}
+.bar{display:flex;gap:3px;margin-top:8px}.bar i{flex:1;height:8px;border-radius:4px}
+/* strip */
+.strip{border-block:1px solid #151a18}
+.strip .wrap{display:flex;flex-wrap:wrap;gap:14px 40px;justify-content:space-between;padding-block:26px;font:700 19px 'Inter Tight',sans-serif;color:var(--mut)}
+/* features */
+.h2{font-size:clamp(34px,5vw,56px);max-width:18em}
+.sub{color:var(--mut);font-size:19px;margin:14px 0 0;max-width:36em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:40px}
+.f{background:var(--s1);border-radius:28px;padding:28px}
+.f .ic{width:50px;height:50px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:#000;margin-bottom:18px}
+.f h3{font-size:23px;margin-bottom:10px}
+.f p{margin:0;color:var(--mut)}
+.r{border:1px solid var(--line);border-radius:28px;padding:28px}
+.r .who{font-size:14px;font-weight:800;letter-spacing:.06em}
+.r h3{font-size:27px;margin:12px 0 16px}
+.r ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;color:var(--mut)}
+.r li{display:flex;gap:10px}.r li svg{flex:none;margin-top:4px}
+/* pricing */
+.pr{background:var(--s1)}
+.plan{border-radius:28px;padding:28px;background:#000;display:flex;flex-direction:column;gap:8px}
+.plan.hi{background:var(--ink);color:#000}.plan.hi .per{color:#333}
+.plan .n{font-size:14px;font-weight:800;letter-spacing:.06em}
+.plan .p{font:800 44px/1 'Inter Tight',sans-serif;white-space:nowrap}
+.per{font-size:15px;color:var(--mut);white-space:nowrap}
+.offer{margin-top:16px;background:var(--lime);color:#000;border-radius:28px;padding:28px;display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between}
+.offer h3{font-size:clamp(26px,3vw,34px);flex:1 1 320px}
+.offer .btn{background:#000;color:var(--lime)!important}
+/* faq */
+details{border-top:1px solid var(--line);padding:20px 0}
+summary{cursor:pointer;font:700 21px 'Inter Tight',sans-serif;list-style:none;display:flex;justify-content:space-between;gap:16px;min-height:44px;align-items:center}
+summary::after{content:'+';color:var(--lime);font-size:28px}
+details[open] summary::after{content:'–'}
+details p{margin:10px 0 0;color:var(--mut);max-width:46em}
+footer{border-top:1px solid #151a18;color:var(--mut);font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;padding-block:32px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.phone{width:min(320px,100%)}}
+@media(max-width:600px){.links a:not(.btn){display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.kmh.anim{animation:none}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+<a class="logo" href="#top" aria-label="Crease home"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg><span>crease<b>.</b></span></a>
+<div class="links"><a href="#features">Features</a><a href="#who">Who it's for</a><a href="#pricing">Pricing</a><a class="btn" href="#join">Pre-order</a></div>
+</div></nav>
+
+<main id="top">
+<section class="wrap hero">
+<div>
+<span class="tag" id="c-launch">Launching soon · Brisbane clubs first</span>
+<h1 id="c-headline">Your whole cricket game. One app.</h1>
+<p class="lede" id="c-lede">AI that spots what's wrong in your batting and bowling, tells you how to fix it, and keeps you off the injury list. For players, coaches and parents.</p>
+<div id="join">
+<form id="wf" novalidate>
+<label for="em" style="position:absolute;left:-9999px">Email address</label>
+<input id="em" type="email" placeholder="you@email.com" autocomplete="email" required>
+<label for="role" style="position:absolute;left:-9999px">I am a</label>
+<select id="role"><option value="player">I'm a player</option><option value="parent">I'm a parent</option><option value="coach">I'm a coach</option><option value="club">I run a club</option></select>
+<label for="club" style="position:absolute;left:-9999px">Club (optional)</label>
+<input id="club" type="text" placeholder="Club (optional)" autocomplete="organization">
+<button class="btn" type="submit" id="wbtn">Join the waitlist</button>
+</form>
+<div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> We'll email you before launch with your founding-member price.</div>
+<p class="note" id="err" role="alert" style="display:none;color:var(--coral)">Please enter a valid email address.</p>
+<p class="note">First <span class="c-limit">500</span> sign-ups lock in <strong>A$<span class="c-fprice">59</span> for their first year</strong> (normally A$<span class="c-yprice">99</span>). No payment until launch. <span id="spots"></span></p>
+</div>
+</div>
+
+<div class="phone" aria-label="Crease app preview" role="img">
+<div class="scr">
+<div><small>CREASE · SATURDAY</small><h4>G'day, Hamish</h4></div>
+<div class="card rings">
+<div><div class="ring"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" stroke="#1C2320" stroke-width="8" fill="none"/><circle cx="46" cy="46" r="38" stroke="#C8F031" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="186 999" transform="rotate(-90 46 46)"/></svg><div>78<span>%</span></div></div><div class="rl" style="color:var(--lime)">READINESS</div></div>
+<div><div class="ring"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" stroke="#1C2320" stroke-width="8" fill="none"/><circle cx="46" cy="46" r="38" stroke="#6EA8FF" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="141 999" transform="rotate(-90 46 46)"/></svg><div>12.4<span>of 21</span></div></div><div class="rl" style="color:#6EA8FF">LOAD</div></div>
+</div>
+<div class="speed"><span class="live">● LIVE NETS</span><span class="pb" id="pb">NEW PB</span><div class="kmh" id="kmh"><b id="kv">117</b><span>km/h · ball <span id="kb">8</span></span></div></div>
+<div class="card"><div class="risk"><strong>Injury risk</strong><em>MODERATE</em></div><div class="bar"><i style="background:var(--lime)"></i><i style="background:var(--gold)"></i><i style="background:#3A4640"></i></div><p style="margin:8px 0 0;font-size:12px;color:var(--mut)">Bowling load 40% above your average. Keep Thursday to 6 overs.</p></div>
+</div>
+</div>
+</section>
+
+<div class="strip"><div class="wrap"><span>AI technique analysis</span><span>Live bowling speed</span><span>Injury risk</span><span>Coach &amp; parent apps</span><span>Syncs with PlayHQ</span></div></div>
+
+<section class="band" id="features"><div class="wrap">
+<h2 class="h2">Film it. Fix it. Stay on the park.</h2>
+<p class="sub">Everything a serious club cricketer gets from a full-time coach, in your pocket.</p>
+<div class="grid" id="fg"></div>
+</div></section>
+
+<section class="band" id="who" style="padding-top:0"><div class="wrap">
+<div class="grid" id="rg" style="margin-top:0"></div>
+</div></section>
+
+<section class="band pr" id="pricing"><div class="wrap">
+<h2 class="h2">Simple pricing.</h2>
+<p class="sub">Start free. Go Premium when you want the full AI coach.</p>
+<div class="grid" id="pg"></div>
+<div class="offer"><h3>Founding members: A$<span class="c-fprice">59</span> for your first year. First <span class="c-limit">500</span> only.</h3><a class="btn" href="#join">Claim your spot</a></div>
+<p class="note" style="margin-top:18px">Club and team plans from A$<span class="c-cprice">300</span> a season. Prices in Australian dollars.</p>
+</div></section>
+
+<section class="band"><div class="wrap" style="max-width:900px">
+<h2 class="h2" style="margin-bottom:24px">Questions</h2>
+<div id="fq"></div>
+</div></section>
+</main>
+
+<footer><div class="wrap"><span><strong style="color:var(--ink)">crease.</strong> Made in Brisbane.</span><span>Contact: <a id="c-email" href="mailto:hello@crease.app">hello@crease.app</a> · <a href="admin.html" style="color:var(--mut)">Admin</a></span></div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tick='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C8F031" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+const F=[
+['#C8F031','M23 7l-7 5 7 5zM1 5h15v14H1z','AI technique analysis','Upload a clip or film on a tripod. See your front-knee brace, release height, bat speed and head position, plus exactly how to fix them.'],
+['#FF7A59','M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4','Live bowling speed','Every ball pops up with its speed and whether your front foot was legal. Chase a new PB every session.'],
+['#F5C451','M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z','Injury risk','Tracks your bowling load and how your body feels, warns you before a spike, and gives you a plan to fix it.'],
+['#6EA8FF','M6.5 6.5h11M6.5 17.5h11M3 9v6M21 9v6M6.5 6.5v11M17.5 6.5v11','Gym plans built for cricket','Pick a goal like bowl faster or hit more sixes. Get a plan, then track every set with progressive overload.'],
+['#A9C8FF','M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z','Your coach in your pocket','Training week, accept or decline, session notes texted straight to you, and a weekly review that tells you what to work on.'],
+['#C8F031','M21 12a9 9 0 1 1-6.2-8.6M21 4v5h-5','Mindset','A pre-game check-in, a 2-minute breathing routine and simple tips so you stop overthinking and just play.']];
+document.getElementById('fg').innerHTML=F.map(([c,i,t,d])=>`<div class="f"><div class="ic" style="background:${c}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${i}"/></svg></div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('');
+const R=[
+['#C8F031','For players','Get better, faster.',['AI feedback on every clip','Fix anything: no-balls, nicking off, dropped catches','Readiness and load rings that tell you when to push']],
+['#6EA8FF','For coaches','Run the whole squad from your phone.',['AI builds a session from one sentence','Squad dashboard: who to rest, who is ready','Game plans and matchups from PlayHQ scorecards']],
+['#F5C451','For parents','Know what is happening, without the group chat.',['One-tap RSVPs and pick-up times','A punchy weekly wrap every Sunday','See every coach message and control video settings']]];
+document.getElementById('rg').innerHTML=R.map(([c,w,t,p])=>`<div class="r"><div class="who" style="color:${c}">${esc(w)}</div><h3>${esc(t)}</h3><ul>${p.map(x=>`<li>${tick}<span>${esc(x)}</span></li>`).join('')}</ul></div>`).join('');
+const money=v=>{const n=Number(v);return Number.isFinite(n)?(n%1?n.toFixed(2):String(n)):esc(v)};
+function render(c){
+const save=Math.round((1-Number(c.yearly_price)/(Number(c.monthly_price)*12))*100);
+const P=[['Free','A$0','forever','Diary, coach messages, training calendar and 3 AI clips a month.',0],['Monthly','A$'+money(c.monthly_price),'per month','Everything in Premium. Cancel anytime.',0],['Yearly','A$'+money(c.yearly_price),'per year'+(save>0?' · save '+save+'%':''),'Unlimited AI, live nets, injury risk, gym plans and mindset.',1],['Family','A$'+money(c.family_price),'per year · up to 4','Premium for the whole family, plus the parent app.',0]];
+document.getElementById('pg').innerHTML=P.map(([n,p,per,d,hi])=>`<div class="plan${hi?' hi':''}"><span class="n">${esc(n)}</span><span class="p">${esc(p)}</span><span class="per">${esc(per)}</span><span>${esc(d)}</span></div>`).join('');
+const Qd=[['When does Crease launch?','We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in.'],['Do I pay now?','No. Joining the waitlist is free. Your founding-member price of A$59 for the first year is held for you, and you only pay once the app is live.'],['Is it safe for juniors?','Parents approve every coach, see every coach message and control video and recognition settings. Sleep and health data stay private to the player.'],['Does it work for whole clubs?','Yes. Coaches bring a whole team in with one code, and club plans start from A$300 a season.'],['Which phones does it run on?','Crease is being built for iPhone and Android, and syncs with Apple Health, Google Health Connect and Garmin.']];
+const Q=Array.isArray(c.faq)&&c.faq.length?c.faq:Qd;
+document.getElementById('fq').innerHTML=Q.map(([q,a],i)=>`<details${i===0?' open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
+const set=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.textContent=v);
+document.getElementById('c-launch').textContent=c.launch_text;document.getElementById('c-headline').textContent=c.headline;document.getElementById('c-lede').textContent=c.lede;
+set('.c-limit',c.founding_limit);set('.c-fprice',money(c.founding_price));set('.c-yprice',money(c.yearly_price));set('.c-cprice',money(c.club_price));
+const ce=document.getElementById('c-email');ce.textContent=c.contact_email;ce.href='mailto:'+String(c.contact_email).replace(/[^\w.@+-]/g,'');
+}
+render(window.Crease?Crease.DEFAULT_CONTENT:{});
+if(window.Crease){Crease.getContent().then(render).catch(()=>{});
+Crease.waitlistCount().then(n=>{const c=document.querySelector('.c-limit');const lim=Number(c&&c.textContent)||500;const left=Math.max(0,lim-n);document.getElementById('spots').textContent=left>0?left+' founding spots left.':'Founding spots are full, but join for launch news.'}).catch(()=>{});}
+const wf=document.getElementById('wf'),em=document.getElementById('em'),ok=document.getElementById('ok'),er=document.getElementById('err');
+const wb=document.getElementById('wbtn');
+wf.addEventListener('submit',async e=>{e.preventDefault();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())){er.textContent='Please enter a valid email address.';er.style.display='block';em.focus();return}
+er.style.display='none';wb.disabled=true;wb.textContent='Joining…';
+try{const r=await Crease.joinWaitlist({email:em.value,role:document.getElementById('role').value,club:document.getElementById('club').value.trim()});
+wf.style.display='none';ok.classList.add('show');if(r.already)ok.innerHTML='<strong style="color:var(--lime)">You\'re already on the list.</strong> We\'ll be in touch before launch.';}
+catch(x){er.textContent='Sorry, that didn\'t go through. Please try again in a minute.';er.style.display='block';wb.disabled=false;wb.textContent='Join the waitlist';}});
+const SP=[108,111,109,113,110,115,112,117];let n=7,best=117;
+const kv=document.getElementById('kv'),kb=document.getElementById('kb'),kmh=document.getElementById('kmh'),pb=document.getElementById('pb');
+const rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(!rm)setInterval(()=>{n=(n+1)%SP.length;if(n===0)best=0;const v=SP[n],isPb=v>best;best=Math.max(best,v);kv.textContent=v;kb.textContent=n+1;pb.style.display=isPb&&n>0?'block':'none';kmh.classList.remove('anim');void kmh.offsetWidth;kmh.classList.add('anim')},2200);
+}
+</script>
+</body>
+</html>
