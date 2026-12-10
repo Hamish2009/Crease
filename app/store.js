@@ -7,7 +7,7 @@ window.Store = (() => {
   const LS = "crease-app-demo";
   const load = () => { try { return JSON.parse(localStorage.getItem(LS)) || null; } catch (e) { return null; } };
   const save = (d) => { try { localStorage.setItem(LS, JSON.stringify(d)); } catch (e) {} };
-  const demo = () => load() || { user: null, profile: null, checkins: [], sessions: [] };
+  const demo = () => { const d = load() || { user: null, profile: null, checkins: [], sessions: [] }; d.workouts = d.workouts || []; return d; };
   const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
   const fail = (error) => { if (error) throw error; };
 
@@ -87,11 +87,32 @@ window.Store = (() => {
     if (!live) { const d = demo(); d.sessions = d.sessions.filter((s) => s.id !== id); save(d); return; }
     const { error } = await sb.from("sessions").delete().eq("id", id); fail(error);
   }
+  // ---------- gym ----------
+  async function workouts(since) {
+    if (!live) return demo().workouts.filter((w) => w.day >= since).sort((a, b) => b.day.localeCompare(a.day) || b.created_at.localeCompare(a.created_at));
+    const { data, error } = await sb.from("workouts").select("id,day,plan,workout,sets,created_at").gte("day", since)
+      .order("day", { ascending: false }).order("created_at", { ascending: false }).limit(300);
+    if (error && /workouts/.test(error.message || "")) return [];
+    fail(error); return data || [];
+  }
+  async function addWorkout(w) {
+    if (!live) { const d = demo(); d.workouts.push({ id: uid(), created_at: new Date().toISOString(), ...w }); save(d); return; }
+    const { error } = await sb.from("workouts").insert(w); fail(error);
+  }
+  async function deleteWorkout(id) {
+    if (!live) { const d = demo(); d.workouts = d.workouts.filter((w) => w.id !== id); save(d); return; }
+    const { error } = await sb.from("workouts").delete().eq("id", id); fail(error);
+  }
+  async function setPlan(id, plan) {
+    if (!live) { const d = demo(); d.profile = { ...d.profile, gym_plan: plan }; save(d); return; }
+    const { error } = await sb.from("profiles").update({ gym_plan: plan }).eq("id", id); fail(error);
+  }
+
   async function deleteAll(id) {
     if (!live) { save({ user: demo().user, profile: null, checkins: [], sessions: [] }); return; }
-    for (const t of ["sessions", "checkins"]) { const { error } = await sb.from(t).delete().eq("user_id", id); fail(error); }
+    for (const t of ["sessions", "checkins", "workouts"]) { const { error } = await sb.from(t).delete().eq("user_id", id); fail(error); }
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll };
+  return { live, user, signUp, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan };
 })();

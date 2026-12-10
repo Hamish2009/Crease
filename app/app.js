@@ -12,7 +12,7 @@ const fmt = (n) => (Math.round(n * 10) / 10).toString();
 const KINDS = { nets: ["Nets", "#C8F031"], match: ["Match", "#F5C451"], gym: ["Gym", "#6EA8FF"], fielding: ["Fielding", "#A9C8FF"], other: ["Other", "#9AA59F"] };
 const SKILLS = ["batter", "fast bowler", "spin bowler", "all-rounder", "keeper"];
 const DEFAULT_TARGET = { "fast bowler": 30, "spin bowler": 35, "all-rounder": 25, batter: 10, keeper: 5 };
-const S = { user: null, profile: null, tab: "home", checkins: [], sessions: [], loaded: false };
+const S = { user: null, profile: null, tab: "home", checkins: [], sessions: [], workouts: [], loaded: false };
 
 // ---------- helpers ----------
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2600); }
@@ -50,8 +50,8 @@ function overSixDays() { const t = today(); const out = []; for (let i = 6; i >=
 // ---------- data ----------
 async function refresh() {
   const since = addDays(today(), -35);
-  const [c, s] = await Promise.all([Store.checkins(since), Store.sessions(addDays(today(), -120))]);
-  S.checkins = c; S.sessions = s; S.loaded = true;
+  const [c, s, w] = await Promise.all([Store.checkins(since), Store.sessions(addDays(today(), -120)), Store.workouts(addDays(today(), -180))]);
+  S.checkins = c; S.sessions = s; S.workouts = w; S.loaded = true;
 }
 
 // ---------- screens ----------
@@ -59,13 +59,13 @@ function render() {
   const root = $("root");
   if (!S.user) return authView(root);
   if (!S.profile) return setupView(root);
-  const body = { home, diary, load: loadView, me }[S.tab]();
+  const body = { home, diary, load: loadView, gym: gymView, me }[S.tab]();
   root.innerHTML = `<div class="wrap">${Store.live ? "" : '<div class="demo"><b>Demo mode.</b> Data is saved in this browser only.</div>'}${body}</div>
   <nav class="tabs" aria-label="Main"><div class="in">
     ${tabBtn("home", "Home", '<path d="M3 11l9-8 9 8v10H3z"/>')}
     ${tabBtn("diary", "Diary", '<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6"/>')}
     <button class="plus" data-act="log" aria-label="Log a session">+</button>
-    ${tabBtn("load", "Load", '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')}
+    ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}
     ${tabBtn("me", "Me", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>')}
   </div></nav>`;
 }
@@ -210,6 +210,80 @@ function me() {
   <p class="note" style="text-align:center;margin-top:16px">Crease v0.1 · early access</p>`;
 }
 
+// ---------- gym ----------
+const P = () => GYM.PLANS[S.profile.gym_plan];
+async function choosePlan(key) {
+  try { await Store.setPlan(S.user.id, key); S.profile = { ...S.profile, gym_plan: key }; S.pickPlan = false; render(); toast(GYM.PLANS[key].name + " plan picked"); }
+  catch (x) { toast(/gym_plan/.test(x.message || "") ? "Gym plans are still being switched on. Try again soon." : "Could not save. Try again."); }
+}
+function lastFor(name) {
+  for (const w of S.workouts) { const e = (w.sets || []).find((x) => x.ex === name); if (e) return e; }
+  return null;
+}
+function nextKey() {
+  const done = S.workouts.filter((w) => w.plan === S.profile.gym_plan);
+  if (!done.length) return "A";
+  return { A: "B", B: "C", C: "A" }[done[0].workout] || "A";
+}
+function gymView() {
+  if (!P() || S.pickPlan) {
+    return `<div class="top"><h1 style="font-size:28px">Gym plans</h1>${P() ? '<button class="link" data-act="cancelplan">Cancel</button>' : ""}</div>
+    <p class="soft" style="margin:0 0 14px">Pick a goal. You get three short sessions a week, and Crease tells you exactly what to beat each time.</p>
+    ${Object.entries(GYM.PLANS).map(([k, p]) => `<button class="card" data-act="plan" data-v="${k}" style="display:block;width:100%;text-align:left;border:2px solid ${S.profile.gym_plan === k ? p.color : "transparent"}">
+      <h2 style="color:${p.color}">${esc(p.name)}</h2><p class="soft" style="margin:0 0 8px">${esc(p.blurb)}</p>
+      <p class="muted" style="margin:0;font-size:14px">${Object.values(p.workouts).map((w) => esc(w[0])).join(" · ")}</p></button>`).join("")}
+    <p class="note">Learn each exercise from a coach or trained adult first. Under 16? Keep the weights light and make every rep perfect.</p>`;
+  }
+  const p = P(), nk = nextKey();
+  const mine = S.workouts.filter((w) => w.plan === S.profile.gym_plan);
+  const wk = addDays(today(), -6), thisWeek = mine.filter((w) => w.day >= wk).length;
+  return `<div class="top"><h1 style="font-size:28px">Gym</h1><button class="link" data-act="changeplan">Change plan</button></div>
+  <div class="card" style="border:2px solid ${p.color}"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR PLAN</div>
+  <h2 style="color:${p.color};font-size:24px;margin:4px 0 6px">${esc(p.name)}</h2><p class="soft" style="margin:0">${thisWeek} of 3 sessions done this week.</p></div>
+  ${Object.entries(p.workouts).map(([k, [title, exs]]) => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <div><div class="muted" style="font-size:13px;font-weight:700">SESSION ${k}${k === nk ? ' · <span style="color:var(--lime)">UP NEXT</span>' : ""}</div><h2 style="margin:2px 0 0">${esc(title)}</h2></div>
+    <button class="btn" style="width:auto;${k === nk ? "" : "background:var(--s2);color:var(--ink)"}" data-act="workout" data-v="${k}">Start</button></div>
+    <p class="muted" style="margin:10px 0 0;font-size:14px">${exs.map((e) => esc(e[0])).join(" · ")}</p></div>`).join("")}
+  <div class="daytitle">Recent workouts</div>
+  <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${esc(nice(w.day))} · ${(w.sets || []).length} exercises</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start session A.</p>'}</div>
+  <p class="note">Learn each exercise from a coach or trained adult first. Stop if anything hurts sharply, and tell an adult.</p>`;
+}
+function workoutSheet(key) {
+  const p = P(), [title, exs] = p.workouts[key];
+  const rows = exs.map((ex, i) => {
+    const [name, sets, lo, hi, unit, cue] = ex, last = lastFor(name), sg = GYM.suggest(ex, last);
+    const weighted = !GYM.isTime(unit) && !GYM.isDist(unit);
+    const unitLbl = GYM.isTime(unit) ? "secs" : GYM.isDist(unit) ? "metres" : "reps";
+    return `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:4px">${esc(name)}</h2>
+    <p class="muted" style="margin:0 0 6px;font-size:14px">${sets} sets × ${lo}–${hi} ${esc(GYM.unitShort(unit))} · ${esc(cue)}</p>
+    <p style="margin:0 0 10px;font-size:14px;color:${sg.up ? "var(--lime)" : "var(--soft)"}">${sg.up ? "▲ " : "→ "}${esc(sg.text)}</p>
+    <div style="display:grid;grid-template-columns:${weighted ? "1fr 1fr 1fr" : "1fr 1fr 1fr"};gap:8px">
+    ${Array.from({ length: sets }, (_, j) => `<label class="f" style="margin:0">Set ${j + 1} ${unitLbl}<input inputmode="numeric" type="number" min="0" max="999" data-ex="${i}" data-set="${j}" placeholder="${sg.target}"></label>`).join("")}</div>
+    ${weighted ? `<label class="f" style="margin:8px 0 0">Weight in kg (optional)<input inputmode="decimal" type="number" min="0" max="300" step="0.5" data-kg="${i}" value="${esc(last && last.kg ? last.kg : "")}" placeholder="Bodyweight"></label>` : ""}</div>`;
+  }).join("");
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="muted" style="margin:0 0 12px">${esc(p.name)} · Session ${key}. Warm up for 5 minutes first. Type what you actually did.</p>${rows}
+  <div class="row2"><label class="f">Minutes<input id="wm" type="number" inputmode="numeric" min="0" max="300" placeholder="45"></label><div></div></div>
+  <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("wf", 10, null)}</div>
+  <p class="err" id="werr" role="alert"></p><button class="btn" id="wsave">Finish workout</button>`);
+  let effort = null; wireScale("wf", (n) => (effort = n));
+  $("wsave").onclick = async () => {
+    const sets = exs.map((ex, i) => {
+      const reps = [...document.querySelectorAll(`[data-ex="${i}"]`)].map((x) => (x.value === "" ? null : Math.max(0, Math.min(999, Math.round(Number(x.value)))))).filter((n) => n !== null);
+      const kgEl = document.querySelector(`[data-kg="${i}"]`), kg = kgEl && kgEl.value !== "" ? Math.max(0, Math.min(300, Number(kgEl.value))) : null;
+      return { ex: ex[0], reps, kg };
+    }).filter((e) => e.reps.length);
+    if (!sets.length) return ($("werr").textContent = "Fill in at least one set.");
+    const mins = $("wm").value === "" ? null : Math.max(0, Math.min(300, Math.round(Number($("wm").value))));
+    const b = $("wsave"); b.disabled = true;
+    try {
+      await Store.addWorkout({ day: today(), plan: S.profile.gym_plan, workout: key, sets });
+      await Store.addSession({ day: today(), kind: "gym", minutes: mins, overs: null, effort, went_well: `${p.name} · Session ${key}: ${title} (${sets.length} exercises)`, work_on: null });
+      await refresh(); closeSheet(); render(); toast("Workout saved. Nice work!");
+    } catch (x) { $("werr").textContent = /workouts/.test(x.message || "") ? "Gym plans are still being switched on. Try again soon." : (x.message || "Could not save. Try again."); b.disabled = false; }
+  };
+}
+
 // ---------- sheets ----------
 function openSheet(html) { $("sheet-body").innerHTML = html; $("sheet").hidden = false; const f = $("sheet-body").querySelector("input,button"); if (f) f.focus(); }
 function closeSheet() { $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
@@ -274,7 +348,7 @@ function wipeSheet() {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Delete all your data?</h2><button class="close" data-close aria-label="Close">×</button></div>
   <p class="soft">This permanently deletes your profile, check-ins and diary. It can't be undone.</p>
   <button class="btn danger" id="wyes" style="margin-top:8px">Yes, delete everything</button><button class="btn ghost" data-close style="margin-top:8px">Keep my data</button>`);
-  $("wyes").onclick = async () => { try { await Store.deleteAll(S.user.id); S.profile = null; S.sessions = []; S.checkins = []; closeSheet(); render(); toast("Your data was deleted"); } catch (x) { toast("Could not delete. Try again."); } };
+  $("wyes").onclick = async () => { try { await Store.deleteAll(S.user.id); S.profile = null; S.sessions = []; S.checkins = []; S.workouts = []; closeSheet(); render(); toast("Your data was deleted"); } catch (x) { toast("Could not delete. Try again."); } };
 }
 
 // ---------- events ----------
@@ -293,6 +367,14 @@ document.addEventListener("click", async (e) => {
   if (a === "checkin") checkinSheet();
   else if (a === "log") logSheet();
   else if (a === "wipe") wipeSheet();
+  else if (a === "plan") { await choosePlan(t.dataset.v); }
+  else if (a === "changeplan") { S.pickPlan = true; render(); }
+  else if (a === "cancelplan") { S.pickPlan = false; render(); }
+  else if (a === "workout") workoutSheet(t.dataset.v);
+  else if (a === "delworkout") {
+    if (t.dataset.armed !== "1") { t.dataset.armed = "1"; t.textContent = "Delete?"; t.style.color = "var(--coral)"; t.style.fontSize = "13px"; return; }
+    try { await Store.deleteWorkout(t.dataset.v); S.workouts = S.workouts.filter((w) => w.id !== t.dataset.v); render(); toast("Workout deleted"); } catch (x) { toast("Could not delete. Try again."); }
+  }
   else if (a === "profile") { openSheet(""); setupView($("sheet-body"), true); }
   else if (a === "out") { await Store.signOut(); S.user = null; S.profile = null; S.loaded = false; authView.mode = "in"; render(); }
 });

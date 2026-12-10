@@ -1,0 +1,17 @@
+-- Crease gym plans: one row per finished workout, with every set inside.
+-- Paste into Supabase > SQL Editor and press Run. Safe to run more than once.
+create table if not exists public.workouts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  day date not null,
+  plan text not null check (char_length(plan) <= 40),
+  workout text not null check (char_length(workout) <= 40),
+  sets jsonb not null default '[]'::jsonb check (jsonb_typeof(sets) = 'array' and pg_column_size(sets) < 20000),
+  created_at timestamptz not null default now()
+);
+create index if not exists workouts_user_day_idx on public.workouts (user_id, day desc);
+alter table public.workouts enable row level security;
+drop policy if exists "own workouts" on public.workouts;
+create policy "own workouts" on public.workouts
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+alter table public.profiles add column if not exists gym_plan text check (char_length(gym_plan) <= 40);
