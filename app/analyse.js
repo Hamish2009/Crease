@@ -1,0 +1,116 @@
+// Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
+// Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
+const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const L = { nose: 0, lSh: 11, rSh: 12, lEl: 13, rEl: 14, lWr: 15, rWr: 16, lHip: 23, rHip: 24, lKn: 25, rKn: 26, lAn: 27, rAn: 28 };
+let landmarker = null;
+
+async function getLandmarker() {
+  if (landmarker) return landmarker;
+  const { FilesetResolver, PoseLandmarker } = await import(MP + "/vision_bundle.mjs");
+  const files = await FilesetResolver.forVisionTasks(MP + "/wasm");
+  const make = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+  try { landmarker = await make("GPU"); } catch (e) { landmarker = await make("CPU"); }
+  return landmarker;
+}
+
+const seek = (v, t) => new Promise((res) => { const on = () => { v.removeEventListener("seeked", on); res(); }; v.addEventListener("seeked", on); v.currentTime = t; });
+function angle(a, b, c) { // angle at b, in degrees, using x/y (image is not square, so scale x by aspect)
+  const v1 = [a.x - b.x, a.y - b.y], v2 = [c.x - b.x, c.y - b.y];
+  const d = Math.hypot(...v1) * Math.hypot(...v2); if (!d) return null;
+  return Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / d))) * 180 / Math.PI;
+}
+
+// Read the clip frame by frame and track the body. opts: { arm: "right" | "left" }
+export async function analyse(file, opts, progress) {
+  progress("Loading body tracking…", 0.02);
+  const lm = await getLandmarker();
+  const url = URL.createObjectURL(file);
+  const v = document.createElement("video"); v.src = url; v.muted = true; v.playsInline = true; v.preload = "auto";
+  await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("Couldn't open that video. Try an MP4 or a clip filmed on your phone's camera.")); });
+  const dur = v.duration;
+  if (!isFinite(dur) || dur < 0.5) throw new Error("That clip is too short.");
+  if (dur > 20) throw new Error("Keep clips under 20 seconds: just the run-up and delivery.");
+  const W = v.videoWidth, H = v.videoHeight, step = 1 / 30, frames = [];
+  for (let t = 0, i = 0; t < dur; t += step, i++) {
+    await seek(v, t);
+    const r = lm.detectForVideo(v, Math.round(t * 1000) + 1);
+    const p = r.landmarks && r.landmarks[0];
+    frames.push(p ? { t, p: p.map((q) => ({ x: q.x * W / H, y: q.y, vis: q.visibility ?? 1 })) } : { t, p: null }); // x scaled so angles are true
+    if (i % 5 === 0) progress("Tracking your action…", 0.05 + 0.85 * (t / dur));
+  }
+  progress("Measuring…", 0.95);
+  const res = measure(frames, opts, W, H);
+  if (res.error) { URL.revokeObjectURL(url); throw new Error(res.error); }
+  res.image = await snapshot(v, frames[res.releaseIdx], res, W, H, opts);
+  URL.revokeObjectURL(url);
+  return res;
+}
+
+function measure(frames, opts, W, H) {
+  const right = opts.arm !== "left";
+  const wr = right ? L.rWr : L.lWr, sh = right ? L.rSh : L.lSh;
+  const fHip = right ? L.lHip : L.rHip, fKn = right ? L.lKn : L.rKn, fAn = right ? L.lAn : L.rAn; // front leg = opposite side to the bowling arm
+  const ok = frames.filter((f) => f.p);
+  if (ok.length < 10) return { error: "Couldn't see your whole body. Film side-on with your head and feet in the shot." };
+
+  // Release: bowling wrist at its highest point (smallest y) while above the shoulder.
+  let releaseIdx = -1, best = Infinity;
+  frames.forEach((f, i) => { if (!f.p) return; const w = f.p[wr]; if (w.vis > 0.3 && w.y < f.p[sh].y && w.y < best) { best = w.y; releaseIdx = i; } });
+  if (releaseIdx < 0) return { error: "Couldn't find your release. Make sure your bowling arm is in the shot, and check you picked the right arm." };
+
+  // Front-foot landing: in the 0.5 s before release, the first frame where the front ankle reaches the ground (near its lowest point).
+  const win = frames.slice(Math.max(0, releaseIdx - 15), releaseIdx + 1).map((f, k) => ({ f, i: Math.max(0, releaseIdx - 15) + k })).filter((x) => x.f.p);
+  const groundY = Math.max(...win.map((x) => x.f.p[fAn].y));
+  const ffc = (win.find((x) => x.f.p[fAn].y >= groundY - 0.015) || win[0]).i;
+
+  const R = frames[releaseIdx].p, F = frames[ffc].p;
+  const kneeFfc = angle(F[fHip], F[fKn], F[fAn]), kneeRel = angle(R[fHip], R[fKn], R[fAn]);
+  const collapse = kneeFfc !== null && kneeRel !== null ? Math.round(kneeFfc - kneeRel) : null; // + means the knee bent more after landing
+
+  // Release height as a share of standing height (ankle to top of head ~ nose height + 6%).
+  const ankleY = R[fAn].y, headTop = R[L.nose].y - (ankleY - R[L.nose].y) * 0.06;
+  const bodyH = ankleY - headTop;
+  const relRatio = bodyH > 0 ? (ankleY - R[wr].y) / bodyH : null;
+  const heightCm = Number(opts.heightCm) || null;
+  const relM = relRatio && heightCm ? Math.round(relRatio * heightCm) / 100 : null;
+
+  // Head over the front foot at release (sideways distance, as a share of height).
+  const headOff = bodyH > 0 ? Math.abs(R[L.nose].x - R[fAn].x) / bodyH : null;
+  // Trunk angle from vertical at release (shoulder midpoint to hip midpoint).
+  const shM = { x: (R[L.lSh].x + R[L.rSh].x) / 2, y: (R[L.lSh].y + R[L.rSh].y) / 2 }, hipM = { x: (R[L.lHip].x + R[L.rHip].x) / 2, y: (R[L.lHip].y + R[L.rHip].y) / 2 };
+  const trunk = Math.round(Math.atan2(Math.abs(shM.x - hipM.x), Math.abs(hipM.y - shM.y)) * 180 / Math.PI);
+
+  const metrics = [];
+  if (kneeFfc !== null) metrics.push({ k: "Front knee at landing", v: Math.round(kneeFfc) + "°", note: "180° is dead straight", grade: kneeFfc >= 155 ? "good" : kneeFfc >= 140 ? "ok" : "work" });
+  if (collapse !== null) metrics.push({ k: "Front-leg brace", v: collapse <= 5 ? "Braced" : collapse + "° bend", note: "How much the knee gives way from landing to release", grade: collapse <= 10 ? "good" : collapse <= 25 ? "ok" : "work" });
+  if (relRatio) metrics.push({ k: "Release height", v: relM ? relM.toFixed(2) + " m" : Math.round(relRatio * 100) + "% of height", note: relM ? "Estimate from your height" : "Add your height for metres", grade: relRatio >= 1.12 ? "good" : relRatio >= 1.02 ? "ok" : "work" });
+  if (headOff !== null) metrics.push({ k: "Head over front foot", v: headOff < 0.12 ? "Yes" : "Falling away", note: "At release", grade: headOff < 0.12 ? "good" : headOff < 0.2 ? "ok" : "work" });
+  metrics.push({ k: "Trunk lean at release", v: trunk + "°", note: "From upright", grade: trunk <= 35 ? "good" : trunk <= 50 ? "ok" : "work" });
+
+  const tips = [];
+  if (collapse !== null && collapse > 10) tips.push(["Brace that front leg", "Your front knee gives way after landing, which leaks pace. Drill: walk-through bowls focusing on landing on a firm front leg and 'bouncing' up over it. Single-leg strength (split squats, Nordic curls) helps too."]);
+  if (kneeFfc !== null && kneeFfc < 145) tips.push(["Land taller", "You're landing with a bent knee. Aim to hit the crease with the front leg nearly straight, heel first, and let it stay firm."]);
+  if (headOff !== null && headOff >= 0.12) tips.push(["Keep your head over your front foot", "Your head is falling away at release, which costs accuracy and puts load on your back. Pick a spot on the pitch and keep your eyes level and on it through the crease."]);
+  if (relRatio && relRatio < 1.02) tips.push(["Get up taller at release", "Your hand is releasing fairly low. Reach up tall with your bowling arm and pull the front arm down hard to your hip."]);
+  if (trunk > 50) tips.push(["Ease the side bend", "You're leaning a long way sideways at release. Big side bends are hard on the lower back for young quicks, so stay a bit more upright and run it past your coach."]);
+  if (!tips.length) tips.push(["Solid action", "Nothing big stood out on this clip. Film a few more balls, including tired ones late in a spell, to check it holds up."]);
+
+  return { releaseIdx, ffcIdx: ffc, metrics, tips: tips.slice(0, 3), fps: 30 };
+}
+
+async function snapshot(v, frame, res, W, H, opts) {
+  await seek(v, frame.t);
+  const c = document.createElement("canvas"), sc = Math.min(1, 720 / Math.max(W, H));
+  c.width = Math.round(W * sc); c.height = Math.round(H * sc);
+  const g = c.getContext("2d"); g.drawImage(v, 0, 0, c.width, c.height);
+  const P = frame.p.map((q) => ({ x: q.x * H / W * c.width, y: q.y * c.height }));
+  const bones = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
+  g.lineWidth = Math.max(3, c.width / 160); g.lineCap = "round";
+  const right = opts.arm !== "left", hot = new Set(right ? [[23, 25], [25, 27], [12, 14], [14, 16]].map(String) : [[24, 26], [26, 28], [11, 13], [13, 15]].map(String));
+  for (const [a, b] of bones) { g.strokeStyle = hot.has(String([a, b])) ? "#C8F031" : "rgba(242,245,243,.85)"; g.beginPath(); g.moveTo(P[a].x, P[a].y); g.lineTo(P[b].x, P[b].y); g.stroke(); }
+  g.fillStyle = "#C8F031"; for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { g.beginPath(); g.arc(P[i].x, P[i].y, g.lineWidth * 1.3, 0, 7); g.fill(); }
+  return c.toDataURL("image/jpeg", 0.85);
+}
+
+window.Analyse = { analyse };

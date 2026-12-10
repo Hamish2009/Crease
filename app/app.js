@@ -159,6 +159,9 @@ function home() {
       <div class="l" style="color:var(--sky)">LOAD</div><div class="s">Last 7 days</div></button>
   </div>
   ${alert}
+  <button class="card" data-act="analyse" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
+    <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--lime);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5zM1 5h15v14H1z"/></svg></span>
+    <span style="flex:1"><b style="font-size:17px">Analyse my bowling</b><br><span class="muted" style="font-size:14px">Film a ball. See your front knee, release height and head position.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--lime)">→</span></button>
   <div class="card"><h2>This week</h2><div class="stats">
     <div class="stat"><b>${L.n7}</b><span>sessions</span></div><div class="stat"><b>${fmt(L.acute)}</b><span>overs</span></div><div class="stat"><b>${Math.round(L.mins7 / 6) / 10}</b><span>hours</span></div></div></div>
   <div class="card"><h2>Last entry</h2>${lastS ? entryHtml(lastS, false) : `<p class="empty" style="padding:8px">Nothing logged yet. Tap <b style="color:var(--lime)">+</b> after your next session.</p>`}</div>`;
@@ -284,6 +287,53 @@ function workoutSheet(key) {
   };
 }
 
+// ---------- bowling analysis ----------
+const pref = (k, d) => { try { return localStorage.getItem("crease-" + k) || d; } catch (e) { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem("crease-" + k, v); } catch (e) {} };
+function analyseSheet() {
+  let arm = pref("arm", "right");
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Analyse my bowling</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <div id="an-body">
+  <div class="card" style="background:var(--s1)"><h2>How to film it</h2>
+  <p class="soft" style="margin:0 0 6px">• Phone on a tripod or held still, side-on to the crease, about 8 to 10 m away at hip height.</p>
+  <p class="soft" style="margin:0 0 6px">• Your whole body in the shot from the last few strides to follow-through.</p>
+  <p class="soft" style="margin:0 0 6px">• Use slo-mo or 60 fps if your phone has it. Good light helps.</p>
+  <p class="soft" style="margin:0">• One ball per clip, under 20 seconds.</p></div>
+  <div class="f"><span>Bowling arm</span><div class="chips" id="anarm"><button type="button" class="chip" data-v="right" aria-pressed="${arm === "right"}">Right arm</button><button type="button" class="chip" data-v="left" aria-pressed="${arm === "left"}">Left arm</button></div></div>
+  <label class="f">Your height in cm (optional, for release height in metres)<input id="anh" type="number" inputmode="numeric" min="100" max="230" value="${esc(pref("height", ""))}" placeholder="e.g. 175"></label>
+  <label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choose or film a clip<input id="anf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
+  <p class="note" style="margin-top:12px">Your video is analysed on this phone and never uploaded. Results are estimates from a 2D video, so use them as a guide alongside your coach.</p>
+  </div>`);
+  document.querySelectorAll("#anarm .chip").forEach((b) => (b.onclick = () => { arm = b.dataset.v; setPref("arm", arm); document.querySelectorAll("#anarm .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  $("anf").onchange = async (e) => {
+    const file = e.target.files && e.target.files[0]; if (!file) return;
+    const h = $("anh").value; if (h) setPref("height", h);
+    const body = $("an-body");
+    body.innerHTML = `<div class="card" style="background:var(--s1);text-align:center"><p id="anp" class="soft" style="margin:0 0 12px">Starting…</p>
+      <div style="height:10px;border-radius:5px;background:var(--s2);overflow:hidden"><i id="anbar" style="display:block;height:100%;width:2%;background:var(--lime);transition:width .2s"></i></div>
+      <p class="note" style="margin:12px 0 0">Keep this screen open. Takes 10 to 40 seconds.</p></div>`;
+    if (!window.Analyse) { body.innerHTML = '<p class="err">Analysis is still loading. Close this and try again in a few seconds.</p>'; return; }
+    try {
+      const r = await window.Analyse.analyse(file, { arm, heightCm: h }, (msg, f) => { if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } });
+      const col = { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" };
+      body.innerHTML = `<img src="${r.image}" alt="Your action at release, with body tracking lines" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">
+      <div class="card" style="background:var(--s1)"><h2>At release</h2>${r.metrics.map((m) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:${col[m.grade]}"></span><span style="flex:1"><b>${esc(m.k)}</b><br><span class="muted" style="font-size:13px">${esc(m.note)}</span></span><b style="font-size:18px">${esc(m.v)}</b></div>`).join("")}</div>
+      <div class="card" style="background:var(--s1)"><h2>What to work on</h2>${r.tips.map(([t, d]) => `<p style="margin:0 0 4px"><b style="color:var(--lime)">${esc(t)}</b></p><p class="soft" style="margin:0 0 12px">${esc(d)}</p>`).join("")}</div>
+      <p class="err" id="anerr"></p><button class="btn" id="ansave">Save to my diary</button><button class="btn ghost" id="anagain" style="margin-top:8px">Analyse another ball</button>
+      <p class="note" style="margin-top:12px">Estimates from a 2D video. Camera angle changes the numbers, so compare clips filmed the same way.</p>`;
+      $("anagain").onclick = () => analyseSheet();
+      $("ansave").onclick = async () => {
+        const summary = r.metrics.map((m) => `${m.k}: ${m.v}`).join(" · ");
+        try { await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: "Video analysis · " + summary, work_on: r.tips.map((t) => t[0]).join(", ") }); await refresh(); closeSheet(); render(); toast("Saved to your diary"); }
+        catch (x) { $("anerr").textContent = "Could not save. Try again."; }
+      };
+    } catch (x) {
+      body.innerHTML = `<div class="card" style="background:var(--s1)"><h2>Couldn't analyse that clip</h2><p class="soft">${esc(x.message || "Something went wrong.")}</p><button class="btn" id="anretry">Try another clip</button></div>`;
+      $("anretry").onclick = () => analyseSheet();
+    }
+  };
+}
+
 // ---------- sheets ----------
 function openSheet(html) { $("sheet-body").innerHTML = html; $("sheet").hidden = false; const f = $("sheet-body").querySelector("input,button"); if (f) f.focus(); }
 function closeSheet() { $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
@@ -367,6 +417,7 @@ document.addEventListener("click", async (e) => {
   if (a === "checkin") checkinSheet();
   else if (a === "log") logSheet();
   else if (a === "wipe") wipeSheet();
+  else if (a === "analyse") analyseSheet();
   else if (a === "plan") { await choosePlan(t.dataset.v); }
   else if (a === "changeplan") { S.pickPlan = true; render(); }
   else if (a === "cancelplan") { S.pickPlan = false; render(); }
