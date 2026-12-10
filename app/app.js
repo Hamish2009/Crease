@@ -167,7 +167,7 @@ function home() {
   ${focusCard()}
   <button class="card" data-act="analyse" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
     <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--lime);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5zM1 5h15v14H1z"/></svg></span>
-    <span style="flex:1"><b style="font-size:17px">Analyse my bowling</b><br><span class="muted" style="font-size:14px">Film a ball. See your front knee, release height and head position.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--lime)">→</span></button>
+    <span style="flex:1"><b style="font-size:17px">AI analysis</b><br><span class="muted" style="font-size:14px">Film a ball or a shot. Pace, spin or batting, with drills to fix it.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--lime)">→</span></button>
   <div class="card"><h2>This week</h2><div class="stats">
     <div class="stat"><b>${L.n7}</b><span>sessions</span></div><div class="stat"><b>${fmt(L.acute)}</b><span>overs</span></div><div class="stat"><b>${Math.round(L.mins7 / 6) / 10}</b><span>hours</span></div></div></div>
   <div class="card"><h2>Last entry</h2>${lastS ? entryHtml(lastS, false) : `<p class="empty" style="padding:8px">Nothing logged yet. Tap <b style="color:var(--lime)">+</b> after your next session.</p>`}</div>`;
@@ -318,20 +318,33 @@ async function analyseSheet() {
   if (S.isAdmin === undefined) S.isAdmin = await Store.isAdmin().catch(() => false);
   if (!S.isAdmin && used >= FREE_ANALYSES) return premiumSheet();
   const left = S.isAdmin ? null : FREE_ANALYSES - used;
-  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Analyse my bowling</h2><button class="close" data-close aria-label="Close">×</button></div>
+  let mode = pref("mode", "bowl"), style = pref("style", S.profile.skill === "spin bowler" ? "spin" : "pace");
+  const chip = (grp, v, cur, label) => `<button type="button" class="chip" data-g="${grp}" data-v="${v}" aria-pressed="${cur === v}">${label}</button>`;
+  const tipsFor = () => mode === "bat"
+    ? ["Film side-on from the off side (the side you face), about 6 to 8 m away at hip height.", "Your whole body and bat in shot, from your stance to the follow-through.", "Use slo-mo or 60 fps if your phone has it. Good light helps.", "One shot per clip, under 20 seconds. Throwdowns work great."]
+    : ["Phone on a tripod or held still, side-on to the crease, about 8 to 10 m away at hip height.", "Your whole body in the shot from the last few strides to follow-through.", "Use slo-mo or 60 fps if your phone has it. Good light helps.", "One ball per clip, under 20 seconds."];
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">AI analysis</h2><button class="close" data-close aria-label="Close">×</button></div>
   <div id="an-body">
-  <div class="card" style="background:var(--s1)"><h2>How to film it</h2>
-  <p class="soft" style="margin:0 0 6px">• Phone on a tripod or held still, side-on to the crease, about 8 to 10 m away at hip height.</p>
-  <p class="soft" style="margin:0 0 6px">• Your whole body in the shot from the last few strides to follow-through.</p>
-  <p class="soft" style="margin:0 0 6px">• Use slo-mo or 60 fps if your phone has it. Good light helps.</p>
-  <p class="soft" style="margin:0">• One ball per clip, under 20 seconds.</p></div>
-  <div class="f"><span>Bowling arm</span><div class="chips" id="anarm"><button type="button" class="chip" data-v="right" aria-pressed="${arm === "right"}">Right arm</button><button type="button" class="chip" data-v="left" aria-pressed="${arm === "left"}">Left arm</button></div></div>
-  <label class="f">Your height in cm (optional, for release height in metres)<input id="anh" type="number" inputmode="numeric" min="100" max="230" value="${esc(pref("height", ""))}" placeholder="e.g. 175"></label>
+  <div class="f"><span>What are we looking at?</span><div class="chips" id="anmode">${chip("mode", "bowl", mode, "Bowling")}${chip("mode", "bat", mode, "Batting")}</div></div>
+  <div class="f" id="anstyle-w" ${mode === "bat" ? "hidden" : ""}><span>What do you bowl?</span><div class="chips" id="anstyle">${chip("style", "pace", style, "Pace")}${chip("style", "spin", style, "Spin")}</div></div>
+  <div class="f"><span id="anarm-l">${mode === "bat" ? "You bat" : "Bowling arm"}</span><div class="chips" id="anarm">${chip("arm", "right", arm, mode === "bat" ? "Right-handed" : "Right arm")}${chip("arm", "left", arm, mode === "bat" ? "Left-handed" : "Left arm")}</div></div>
+  <div class="card" style="background:var(--s1)"><h2>How to film it</h2><div id="antips">${tipsFor().map((t) => `<p class="soft" style="margin:0 0 6px">• ${esc(t)}</p>`).join("")}</div></div>
+  <label class="f" id="anh-w" ${mode === "bat" ? "hidden" : ""}>Your height in cm (optional, for release height in metres)<input id="anh" type="number" inputmode="numeric" min="100" max="230" value="${esc(pref("height", ""))}" placeholder="e.g. 175"></label>
   <label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choose or film a clip<input id="anf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
   ${left === null ? "" : `<p class="soft" style="text-align:center;margin:12px 0 0"><b style="color:var(--lime)">${left} free ${left === 1 ? "analysis" : "analyses"} left.</b> Unlimited with Premium.</p>`}
   <p class="note" style="margin-top:12px">Your video is analysed on this phone and never uploaded. Results are estimates from a 2D video, so use them as a guide alongside your coach.</p>
   </div>`);
-  document.querySelectorAll("#anarm .chip").forEach((b) => (b.onclick = () => { arm = b.dataset.v; setPref("arm", arm); document.querySelectorAll("#anarm .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  const sync = () => {
+    $("anstyle-w").hidden = mode === "bat"; $("anh-w").hidden = mode === "bat";
+    $("anarm-l").textContent = mode === "bat" ? "You bat" : "Bowling arm";
+    const [r, l] = document.querySelectorAll("#anarm .chip"); r.textContent = mode === "bat" ? "Right-handed" : "Right arm"; l.textContent = mode === "bat" ? "Left-handed" : "Left arm";
+    $("antips").innerHTML = tipsFor().map((t) => `<p class="soft" style="margin:0 0 6px">• ${esc(t)}</p>`).join("");
+  };
+  document.querySelectorAll("#an-body [data-g]").forEach((b) => (b.onclick = () => {
+    const g = b.dataset.g, v = b.dataset.v;
+    if (g === "mode") mode = v; else if (g === "style") style = v; else arm = v;
+    setPref(g, v); document.querySelectorAll(`#an-body [data-g="${g}"]`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); if (g === "mode") sync();
+  }));
   $("anf").onchange = async (e) => {
     const file = e.target.files && e.target.files[0]; if (!file) return;
     const h = $("anh").value; if (h) setPref("height", h);
@@ -343,16 +356,16 @@ async function analyseSheet() {
     try {
       const pickPerson = (img, n) => new Promise((resolve) => {
         const keep = body.innerHTML;
-        body.innerHTML = `<h2 style="font-size:20px;margin-bottom:8px">Which one is the bowler?</h2><p class="soft" style="margin:0 0 10px">There's more than one person in the clip. Tap the bowler's number.</p>
+        body.innerHTML = `<h2 style="font-size:20px;margin-bottom:8px">Which one is you?</h2><p class="soft" style="margin:0 0 10px">There's more than one person in the clip. Tap the ${mode === "bat" ? "batter" : "bowler"}'s number.</p>
         <img src="${img}" alt="Video frame with each person numbered" style="width:100%;border-radius:16px;margin-bottom:10px">
         <div class="chips">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-pick="${i}" style="flex:1;min-width:70px">Person ${i + 1}</button>`).join("")}</div>`;
         body.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { body.innerHTML = keep; resolve(Number(b.dataset.pick)); }));
       });
-      const r = await window.Analyse.analyse(file, { arm, heightCm: h, pickPerson }, (msg, f) => { if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } });
+      const r = await window.Analyse.analyse(file, { mode, style, arm, heightCm: mode === "bat" ? null : h, pickPerson }, (msg, f) => { if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } });
       if (!S.isAdmin) { const n = (num(S.profile.analyses_used) || 0) + 1; S.profile.analyses_used = n; Store.countAnalysis(S.user.id, n).catch(() => {}); }
       const col = { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" };
       body.innerHTML = `<img src="${r.image}" alt="Your action at release, with body tracking lines" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">
-      <div class="card" style="background:var(--s1)"><h2>At release</h2>${r.metrics.map((m) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:${col[m.grade]}"></span><span style="flex:1"><b>${esc(m.k)}</b><br><span class="muted" style="font-size:13px">${esc(m.note)}</span></span><b style="font-size:18px">${esc(m.v)}</b></div>`).join("")}</div>
+      <div class="card" style="background:var(--s1)"><h2>${esc(r.title || "At release")}</h2>${r.metrics.map((m) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:${col[m.grade]}"></span><span style="flex:1"><b>${esc(m.k)}</b><br><span class="muted" style="font-size:13px">${esc(m.note)}</span></span><b style="font-size:18px">${esc(m.v)}</b></div>`).join("")}</div>
       <h2 style="font-size:20px;margin:18px 0 10px">What to work on</h2>${r.tips.map(([t, d, drills]) => `<div class="card" style="background:var(--s1)"><p style="margin:0 0 4px"><b style="color:var(--lime);font-size:17px">${esc(t)}</b></p><p class="soft" style="margin:0 0 10px">${esc(d)}</p>
         <div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;margin-bottom:4px">DRILLS</div>
         ${(drills || []).map(([n, how, dose]) => `<div style="padding:10px 0;border-top:1px solid var(--s2)"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(n)}</b><span style="color:var(--gold);font-weight:700;white-space:nowrap">${esc(dose)}</span></div><div class="soft" style="font-size:14px;margin-top:2px">${esc(how)}</div></div>`).join("")}</div>`).join("")}
@@ -368,7 +381,7 @@ async function analyseSheet() {
       };
       $("ansave").onclick = async () => {
         const summary = r.metrics.map((m) => `${m.k}: ${m.v}`).join(" · ");
-        try { await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: "Video analysis · " + summary, work_on: r.tips.map((t) => t[0] + " (drills: " + (t[2] || []).map((d) => d[0]).join(", ") + ")").join("; ").slice(0, 990) }); await refresh(); closeSheet(); render(); toast("Saved to your diary"); }
+        try { await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: (mode === "bat" ? "Batting" : style === "spin" ? "Spin bowling" : "Bowling") + " analysis · " + summary, work_on: r.tips.map((t) => t[0] + " (drills: " + (t[2] || []).map((d) => d[0]).join(", ") + ")").join("; ").slice(0, 990) }); await refresh(); closeSheet(); render(); toast("Saved to your diary"); }
         catch (x) { $("anerr").textContent = "Could not save. Try again."; }
       };
     } catch (x) {
@@ -610,15 +623,20 @@ $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") close
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
 
 // ---------- start ----------
+const bootStart = Date.now();
+function hideSplash() {
+  const sp = $("splash"); if (!sp || sp.dataset.gone) return; sp.dataset.gone = "1";
+  setTimeout(() => { sp.classList.add("out"); setTimeout(() => sp.remove(), 400); }, Math.max(0, 700 - (Date.now() - bootStart)));
+}
 async function boot() {
   try {
     S.user = await Store.user();
     if (S.user) { S.profile = await Store.getProfile(S.user.id); if (S.profile) await refresh(); }
   } catch (x) {
     $("root").innerHTML = `<div class="auth"><h1>Can't connect.</h1><p class="lede">${esc(x.message || "Check your internet and try again.")}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
-    return;
+    hideSplash(); return;
   }
-  render();
+  render(); hideSplash();
 }
 Store.onAuth((ev) => { if (ev === "PASSWORD_RECOVERY") { S.recovering = true; location.hash = "reset"; S.user = null; render(); } });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

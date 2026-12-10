@@ -71,37 +71,96 @@ export async function analyse(file, opts, progress) {
     if (p) ref = hip(p);
     return p ? { t, p, ref: { ...ref } } : { t, p: null };
   };
-  // Pass 1: quick scan of the whole clip at 12 frames a second to find roughly when the ball is released.
+  // Pass 1: quick scan of the whole clip at 12 frames a second to find the key moment
+  // (bowling: release, when the bowling hand is highest; batting: top of the backlift, when the hands are highest).
+  const bat = opts.mode === "bat";
   const wr = opts.arm !== "left" ? L.rWr : L.lWr, sh = opts.arm !== "left" ? L.rSh : L.lSh;
+  const keyPt = (p) => bat ? { y: (p[L.lWr].y + p[L.rWr].y) / 2, vis: Math.min(p[L.lWr].vis, p[L.rWr].vis), above: (p[L.lWr].y + p[L.rWr].y) / 2 < (p[L.lHip].y + p[L.rHip].y) / 2 } : { y: p[wr].y, vis: p[wr].vis, above: p[wr].y < p[sh].y };
   let tr = null, best = Infinity, seen = 0, trAny = null, bestAny = Infinity;
   const track = [];
   for (let t = 0; t < dur; t += 1 / 12) {
     const f = await grab(t);
     if (f.p) {
       seen++; track.push({ t, ref: f.ref });
-      const w = f.p[wr];
-      if (w.vis > 0.2 && w.y < f.p[sh].y && w.y < best) { best = w.y; tr = t; }
+      const w = keyPt(f.p);
+      if (w.vis > 0.2 && w.above && w.y < best) { best = w.y; tr = t; }
       if (w.y < bestAny) { bestAny = w.y; trAny = t; }
     }
-    progress("Finding your delivery…", 0.05 + 0.45 * (t / dur));
+    progress(bat ? "Finding your shot…" : "Finding your delivery…", 0.05 + 0.45 * (t / dur));
   }
-  if (seen < 3) { cleanup(); throw new Error("Couldn't spot a person in this clip. The bowler needs to be big enough in the frame, ideally filling about half the height, with nothing blocking them."); }
+  if (seen < 3) { cleanup(); throw new Error("Couldn't spot a person in this clip. You need to be big enough in the frame, ideally filling about half the height, with nothing blocking them."); }
   if (tr === null) tr = trAny; // arm never clearly above the shoulder: use the highest point of the wrist instead
-  if (tr === null) { cleanup(); throw new Error("Couldn't find your release. Make sure your bowling arm is in the shot, and check you picked the right arm."); }
+  if (tr === null) { cleanup(); throw new Error(bat ? "Couldn't find your shot. Make sure your hands and bat are in the shot." : "Couldn't find your release. Make sure your bowling arm is in the shot, and check you picked the right arm."); }
   // Start pass 2 from where the bowler was just before that moment.
-  { const t0 = Math.max(0, tr - 0.7); const k = track.filter((x) => x.t <= t0 + 0.05).pop() || track[0]; ref = k ? { ...k.ref } : ref; }
-  // Pass 2: 30 frames a second, only around the delivery (0.7 s before to 0.3 s after).
-  const frames = [], t0 = Math.max(0, tr - 0.7), t1 = Math.min(dur, tr + 0.3);
+  { const t0 = Math.max(0, tr - (opts.mode === "bat" ? 0.4 : 0.7)); const k = track.filter((x) => x.t <= t0 + 0.05).pop() || track[0]; ref = k ? { ...k.ref } : ref; }
+  // Pass 2: 30 frames a second, only around the key moment.
+  const frames = [], t0 = Math.max(0, tr - (bat ? 0.4 : 0.7)), t1 = Math.min(dur, tr + (bat ? 0.8 : 0.3));
   for (let t = t0; t <= t1; t += 1 / 30) {
     frames.push(await grab(t));
-    progress("Measuring your action…", 0.5 + 0.45 * ((t - t0) / (t1 - t0 || 1)));
+    progress(bat ? "Measuring your shot…" : "Measuring your action…", 0.5 + 0.45 * ((t - t0) / (t1 - t0 || 1)));
   }
   progress("Measuring…", 0.95);
-  const res = measure(frames, opts, W, H);
+  const res = bat ? measureBat(frames, opts) : measure(frames, opts, W, H);
   if (res.error) { cleanup(); throw new Error(res.error); }
   res.image = await snapshot(v, frames[res.releaseIdx], res, W, H, opts);
   cleanup();
   return res;
+}
+
+// ---------- batting ----------
+// Filmed side-on from the off side. Top of backlift = hands highest; contact = hands lowest soon after.
+function measureBat(frames, opts) {
+  const right = opts.arm !== "left"; // right-handed batter: left side faces the bowler
+  const fHip = right ? L.lHip : L.rHip, fKn = right ? L.lKn : L.rKn, fAn = right ? L.lAn : L.rAn, bAn = right ? L.rAn : L.lAn;
+  const ok = frames.filter((f) => f.p);
+  if (ok.length < 10) return { error: "Couldn't see your whole body. Film side-on with your head, bat and feet in the shot." };
+  const hands = (p) => (p[L.lWr].y + p[L.rWr].y) / 2;
+  let top = -1, ty = Infinity;
+  frames.forEach((f, i) => { if (f.p && hands(f.p) < ty) { ty = hands(f.p); top = i; } });
+  let hit = -1, hy = -Infinity;
+  frames.forEach((f, i) => { if (f.p && i > top && i <= top + 21 && hands(f.p) > hy) { hy = hands(f.p); hit = i; } });
+  if (top < 0 || hit < 0) return { error: "Couldn't find your shot. Make sure the whole swing of the bat is in the clip." };
+  const T = frames[top].p, C = frames[hit].p;
+  const bodyH = (a) => { const ankle = Math.max(a[L.lAn].y, a[L.rAn].y), headTop = a[L.nose].y - (ankle - a[L.nose].y) * 0.06; return ankle - headTop; };
+  const hC = bodyH(C), hT = bodyH(T);
+  // Head stillness: how much the head moves up/down from the top of the backlift to contact.
+  let ymin = Infinity, ymax = -Infinity;
+  for (let i = top; i <= hit; i++) if (frames[i].p) { const y = frames[i].p[L.nose].y; ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); }
+  const bob = hC > 0 ? (ymax - ymin) / hC : null;
+  const headOver = hC > 0 ? Math.abs(C[L.nose].x - C[fKn].x) / hC : null;
+  const knee = angle(C[fHip], C[fKn], C[fAn]);
+  const stride = hC > 0 ? Math.abs(C[fAn].x - C[bAn].x) / hC : null;
+  const lift = hT > 0 ? ((T[L.lHip].y + T[L.rHip].y) / 2 - hands(T)) / hT : null;
+
+  const metrics = [];
+  if (bob !== null) metrics.push({ k: "Head still", v: bob < 0.05 ? "Very still" : bob < 0.09 ? "Bit of movement" : "Moving a lot", note: "From the top of your backlift to contact", grade: bob < 0.05 ? "good" : bob < 0.09 ? "ok" : "work" });
+  if (headOver !== null) metrics.push({ k: "Head over front knee", v: headOver < 0.08 ? "Yes" : headOver < 0.15 ? "Close" : "Behind it", note: "At contact", grade: headOver < 0.08 ? "good" : headOver < 0.15 ? "ok" : "work" });
+  if (knee !== null) metrics.push({ k: "Front knee at contact", v: Math.round(knee) + "°", note: "Bent knee gets you forward to the ball", grade: knee <= 165 ? "good" : knee <= 172 ? "ok" : "work" });
+  if (stride !== null) metrics.push({ k: "Stride", v: Math.round(stride * 100) + "% of height", note: "Gap between your feet at contact", grade: stride >= 0.35 ? "good" : stride >= 0.25 ? "ok" : "work" });
+  if (lift !== null) metrics.push({ k: "Backlift height", v: lift >= 0.3 ? "High" : lift >= 0.15 ? "Medium" : "Low", note: "How high your hands get before the downswing", grade: lift >= 0.3 ? "good" : lift >= 0.15 ? "ok" : "work" });
+
+  const D = {
+    still: [["Mirror shadow batting", "Shadow bat in front of a mirror. Watch that your eyes stay level from trigger to contact.", "3 × 10", "nets"],
+            ["Drop-ball drill", "Partner drops a ball from shoulder height. Stride and play it with your head still and over it.", "2 × 12", "nets"],
+            ["Single-leg balance", "Stand on your front leg in your batting stance for 30 seconds. Steadier legs mean a steadier head.", "3 × 30 s each leg", "gym"]],
+    over: [["Cone at the knee", "Put a cone where your front foot lands. At contact, your nose should be over your front knee.", "2 × 12 throwdowns", "nets"],
+           ["Freeze at contact", "Play a drive and freeze for 2 seconds at contact. Check your head is over the ball.", "3 × 8", "nets"]],
+    knee: [["Lunge drives", "Shadow drives where you bend the front knee into a lunge and get your weight forward.", "3 × 10", "nets"],
+           ["Reverse lunge", "Builds the leg strength to get low and forward.", "3 × 8 each leg", "gym"]],
+    stride: [["Stride to the marker", "Put a marker a good stride in front of your crease. Shadow bat stepping to it on every ball.", "3 × 10", "nets"],
+             ["Lateral lunge", "Mobility and strength to make bigger strides comfortable.", "3 × 8 each side", "gym"]],
+    lift: [["Backlift check", "In front of a mirror, pick the bat up so your hands are around your back hip with the face open. Hold, then play.", "3 × 10", "nets"],
+           ["Throwdowns with a full swing", "Underarm feeds. Focus on a full, relaxed backlift before every shot.", "2 × 12", "nets"]],
+    solid: [["Same shot, quicker balls", "Repeat the clip against faster throwdowns and see if your head stays as still.", "2 × 12", "nets"]]
+  };
+  const tips = [];
+  if (bob !== null && bob >= 0.07) tips.push(["Keep your head still", "Your head moves a fair bit as you play the shot, which makes it harder to judge the ball.", D.still]);
+  if (headOver !== null && headOver >= 0.15) tips.push(["Get your head over the ball", "At contact your head is behind your front knee, so the ball's more likely to go in the air.", D.over]);
+  if (knee !== null && knee > 172) tips.push(["Bend into it", "Your front leg is nearly locked at contact. Bending the knee gets your weight forward into the shot.", D.knee]);
+  if (stride !== null && stride < 0.25) tips.push(["Bigger stride", "You're not getting far forward. A bigger stride gets you closer to the pitch of the ball.", D.stride]);
+  if (lift !== null && lift < 0.15) tips.push(["Higher backlift", "Your hands stay low before the downswing, which limits power.", D.lift]);
+  if (!tips.length) tips.push(["Solid shot", "Nothing big stood out on this clip.", D.solid]);
+  return { releaseIdx: hit, metrics, tips: tips.slice(0, 3), title: "At contact" };
 }
 
 function measure(frames, opts, W, H) {
@@ -139,9 +198,11 @@ function measure(frames, opts, W, H) {
   const trunk = Math.round(Math.atan2(Math.abs(shM.x - hipM.x), Math.abs(hipM.y - shM.y)) * 180 / Math.PI);
 
   const metrics = [];
-  if (kneeFfc !== null) metrics.push({ k: "Front knee at landing", v: Math.round(kneeFfc) + "°", note: "180° is dead straight", grade: kneeFfc >= 155 ? "good" : kneeFfc >= 140 ? "ok" : "work" });
-  if (collapse !== null) metrics.push({ k: "Front-leg brace", v: collapse <= 5 ? "Braced" : collapse + "° bend", note: "How much the knee gives way from landing to release", grade: collapse <= 10 ? "good" : collapse <= 25 ? "ok" : "work" });
-  if (relRatio) metrics.push({ k: "Release height", v: relM ? relM.toFixed(2) + " m" : Math.round(relRatio * 100) + "% of height", note: relM ? "Estimate from your height" : "Add your height for metres", grade: relRatio >= 1.12 ? "good" : relRatio >= 1.02 ? "ok" : "work" });
+  const spin = opts.style === "spin"; // spinners land softer, release lower and rely less on a rigid brace
+  const K = spin ? { kG: 145, kO: 130, cG: 15, cO: 30, rG: 1.05, rO: 0.95 } : { kG: 155, kO: 140, cG: 10, cO: 25, rG: 1.12, rO: 1.02 };
+  if (kneeFfc !== null) metrics.push({ k: "Front knee at landing", v: Math.round(kneeFfc) + "°", note: "180° is dead straight", grade: kneeFfc >= K.kG ? "good" : kneeFfc >= K.kO ? "ok" : "work" });
+  if (collapse !== null) metrics.push({ k: "Front-leg brace", v: collapse <= 5 ? "Braced" : collapse + "° bend", note: "How much the knee gives way from landing to release", grade: collapse <= K.cG ? "good" : collapse <= K.cO ? "ok" : "work" });
+  if (relRatio) metrics.push({ k: "Release height", v: relM ? relM.toFixed(2) + " m" : Math.round(relRatio * 100) + "% of height", note: relM ? "Estimate from your height" : "Add your height for metres", grade: relRatio >= K.rG ? "good" : relRatio >= K.rO ? "ok" : "work" });
   if (headOff !== null) metrics.push({ k: "Head over front foot", v: headOff < 0.12 ? "Yes" : headOff < 0.2 ? "Close" : "Behind it", note: "Forward and back, at release. Film front-on to check falling away sideways", grade: headOff < 0.12 ? "good" : headOff < 0.2 ? "ok" : "work" });
   metrics.push({ k: "Trunk lean at release", v: trunk + "°", note: "From upright", grade: trunk <= 35 ? "good" : trunk <= 50 ? "ok" : "work" });
 
@@ -163,11 +224,11 @@ function measure(frames, opts, W, H) {
     solid: [["Same action, tired", "Bowl 6 balls at 80%, then 6 flat out late in your session. Film both and compare.", "1 × 12 balls", "nets"]]
   };
   const tips = [];
-  if (collapse !== null && collapse > 10) tips.push(["Brace that front leg", "Your front knee gives way after landing, which leaks pace. A firm front leg turns your run-up speed into ball speed.", D.brace]);
-  if (kneeFfc !== null && kneeFfc < 145) tips.push(["Land taller", "You're landing with a bent knee. Aim to hit the crease with the front leg nearly straight, heel first, and keep it firm.", D.land]);
+  if (collapse !== null && collapse > K.cG) tips.push(["Brace that front leg", spin ? "Your front knee gives way a lot after landing. A firmer front leg gives you something to spin over, for more drip and bounce." : "Your front knee gives way after landing, which leaks pace. A firm front leg turns your run-up speed into ball speed.", D.brace]);
+  if (kneeFfc !== null && kneeFfc < K.kO) tips.push(["Land taller", "You're landing with a bent knee. Aim to hit the crease with the front leg nearly straight, heel first, and keep it firm.", D.land]);
   if (headOff !== null && headOff >= 0.2) tips.push(["Get your head forward", "At release your head is well behind your front foot. Getting your chest and head moving forward over the front leg helps pace and accuracy.", D.head]);
-  if (relRatio && relRatio < 1.02) tips.push(["Get up taller at release", "Your hand is releasing fairly low. Reach up tall with the bowling arm and pull the front arm down hard to your hip.", D.high]);
-  if (trunk > 50) tips.push(["Ease the side bend", "You're leaning a long way at release. Big side bends are hard on a young bowler's lower back, so stay a bit more upright and run it past your coach.", D.bend]);
+  if (relRatio && relRatio < K.rO) tips.push(["Get up taller at release", spin ? "Your hand is releasing low. A higher release gives you more dip and bounce." : "Your hand is releasing fairly low. Reach up tall with the bowling arm and pull the front arm down hard to your hip.", D.high]);
+  if (!spin && trunk > 50) tips.push(["Ease the side bend", "You're leaning a long way at release. Big side bends are hard on a young bowler's lower back, so stay a bit more upright and run it past your coach.", D.bend]);
   if (!tips.length) tips.push(["Solid action", "Nothing big stood out on this clip. Check it holds up when you're tired.", D.solid]);
 
   return { releaseIdx, ffcIdx: ffc, metrics, tips: tips.slice(0, 3), fps: 30 };
@@ -198,7 +259,7 @@ async function snapshot(v, frame, res, W, H, opts) {
   const P = frame.p.map((q) => ({ x: q.x * H / W * c.width, y: q.y * c.height }));
   const bones = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
   g.lineWidth = Math.max(3, c.width / 160); g.lineCap = "round";
-  const right = opts.arm !== "left", hot = new Set(right ? [[23, 25], [25, 27], [12, 14], [14, 16]].map(String) : [[24, 26], [26, 28], [11, 13], [13, 15]].map(String));
+  const right = opts.arm !== "left", hot = new Set(opts.mode === "bat" ? (right ? [[23, 25], [25, 27], [11, 13], [13, 15], [12, 14], [14, 16]] : [[24, 26], [26, 28], [11, 13], [13, 15], [12, 14], [14, 16]]).map(String) : right ? [[23, 25], [25, 27], [12, 14], [14, 16]].map(String) : [[24, 26], [26, 28], [11, 13], [13, 15]].map(String));
   for (const [a, b] of bones) { g.strokeStyle = hot.has(String([a, b])) ? "#C8F031" : "rgba(242,245,243,.85)"; g.beginPath(); g.moveTo(P[a].x, P[a].y); g.lineTo(P[b].x, P[b].y); g.stroke(); }
   g.fillStyle = "#C8F031"; for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { g.beginPath(); g.arc(P[i].x, P[i].y, g.lineWidth * 1.3, 0, 7); g.fill(); }
   return c.toDataURL("image/jpeg", 0.85);

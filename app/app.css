@@ -86,3 +86,13 @@ nav.tabs .plus{width:54px;height:54px;border-radius:50%;background:var(--lime);c
 .demo{background:#1A2140;border-radius:16px;padding:10px 14px;font-size:13px;margin-bottom:12px;color:#C9D6FF}
 @media (prefers-reduced-motion:no-preference){.ring circle.arc{transition:stroke-dasharray .8s ease}.sheet-card{animation:up .22s ease-out}}
 @keyframes up{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+
+#splash{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .35s ease}
+#splash.out{opacity:0;pointer-events:none}
+#splash .word{font-weight:800;font-size:34px;letter-spacing:-.04em}#splash .word b{color:var(--lime)}
+#splash .spin{transform-origin:50px 50px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#splash .bail{animation:bail 1.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+#splash .b2{animation-delay:.15s}
+@keyframes bail{0%,60%,100%{transform:none}75%{transform:translateY(-7px) rotate(-14deg)}}
+@media (prefers-reduced-motion:reduce){#splash .spin,#splash .bail{animation:none}}

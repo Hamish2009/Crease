@@ -1,5 +1,5 @@
 // Crease app offline shell: network first, fall back to the last copy. Never caches API calls.
-const C = "crease-app-v14";
+const C = "crease-app-v15";
 const SHELL = ["./", "index.html", "app.css", "store.js", "gym.js", "app.js", "analyse.js", "../config.js", "manifest.webmanifest", "icon-192.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
