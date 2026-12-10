@@ -118,15 +118,15 @@ function emailProblem(em) {
 }
 function codeView(root, em, pw) {
   root.innerHTML = `<form class="auth" id="cf">${logo}<h1>Check your email.</h1>
-  <p class="lede">We sent a 6-digit code to <b>${esc(em)}</b>. Type it in to finish making your account.</p>
-  <label class="f">Code<input id="cc" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required style="font-size:28px;letter-spacing:.4em;text-align:center;font-weight:800"></label>
+  <p class="lede">We sent a code to <b>${esc(em)}</b>. Type it in to finish making your account.</p>
+  <label class="f">Code<input id="cc" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" required style="font-size:28px;letter-spacing:.4em;text-align:center;font-weight:800"></label>
   <p class="err" id="cerr" role="alert"></p><button class="btn" type="submit">Confirm</button>
   <div style="display:flex;justify-content:space-between;flex-wrap:wrap;margin-top:8px"><button type="button" class="link" id="cres">Send a new code</button><button type="button" class="link" id="cback" style="color:var(--mut)">Back</button></div>
   <p class="note">Can't see it? Check your junk folder. You can also tap the link in the email.</p></form>`;
   $("cc").focus();
   $("cf").onsubmit = async (e) => {
     e.preventDefault(); const code = $("cc").value.replace(/\D/g, ""), er = $("cerr"), b = e.target.querySelector("button[type=submit]");
-    if (code.length !== 6) return (er.textContent = "The code is 6 numbers.");
+    if (code.length < 6 || code.length > 8) return (er.textContent = "Type the code from the email (just the numbers).");
     b.disabled = true; er.textContent = "";
     try { await Store.verifyCode(em, code); await boot(); }
     catch (x) { er.textContent = /expired|invalid/i.test(x.message || "") ? "That code didn't work or has expired. Send a new one." : (x.message || "Something went wrong. Try again."); b.disabled = false; }
