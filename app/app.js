@@ -499,16 +499,76 @@ function planFocusSheet(sessionId) {
   };
 }
 
+// ---------- share card: an Instagram-story image of a speed ----------
+function drawSpeedCard(kmh, { isPb = false, name = "" } = {}) {
+  const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"), F = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const LIME = "#C8F031", INK = "#F2F5F3", MUT = "#9AA59F", TRACK = "#1C2320";
+  const bg = g.createRadialGradient(W / 2, 760, 80, W / 2, 760, 1100); bg.addColorStop(0, "#16201A"); bg.addColorStop(1, "#000"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.textAlign = "center"; g.textBaseline = "alphabetic";
+  // logo: three stumps in a ring, then the wordmark
+  const lx = W / 2 - 150, ly = 200;
+  g.lineWidth = 9; g.strokeStyle = LIME; g.beginPath(); g.arc(lx, ly, 40, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = INK; [-11, 0, 11].forEach((dx) => g.fillRect(lx + dx - 3, ly - 15, 6, 34));
+  g.font = `800 88px ${F}`; g.textAlign = "left"; g.fillStyle = INK; g.fillText("crease", lx + 66, ly + 30);
+  g.fillStyle = LIME; g.fillText(".", lx + 66 + g.measureText("crease").width, ly + 30); g.textAlign = "center";
+  // speed ring, filled out of 160 km/h
+  const cx = W / 2, cy = 860, r = 330, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5, frac = Math.max(0.04, Math.min(1, kmh / 160));
+  g.lineCap = "round"; g.lineWidth = 46; g.strokeStyle = TRACK; g.beginPath(); g.arc(cx, cy, r, a0, a0 + sweep); g.stroke();
+  g.strokeStyle = LIME; g.beginPath(); g.arc(cx, cy, r, a0, a0 + sweep * frac); g.stroke();
+  g.fillStyle = MUT; g.font = `800 40px ${F}`; g.fillText("BOWLING SPEED", cx, cy - 150);
+  g.fillStyle = INK; g.font = `800 260px ${F}`; g.fillText(String(kmh), cx, cy + 80);
+  g.fillStyle = MUT; g.font = `700 64px ${F}`; g.fillText("km/h", cx, cy + 170);
+  if (isPb) {
+    g.font = `800 52px ${F}`; const t = "NEW PB", w = g.measureText(t).width + 90, y = cy + 300;
+    g.fillStyle = LIME; g.beginPath(); g.roundRect ? g.roundRect(cx - w / 2, y - 62, w, 92, 46) : g.rect(cx - w / 2, y - 62, w, 92); g.fill();
+    g.fillStyle = "#000"; g.fillText(t, cx, y);
+  }
+  if (name) { g.fillStyle = INK; g.font = `800 72px ${F}`; g.fillText(name, cx, 1420); }
+  g.fillStyle = MUT; g.font = `600 44px ${F}`;
+  g.fillText(new Date().toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" }), cx, name ? 1500 : 1440);
+  g.fillStyle = INK; g.font = `700 50px ${F}`; g.fillText("How fast do you bowl?", cx, 1700);
+  g.fillStyle = LIME; g.font = `800 50px ${F}`; g.fillText("creasecricket.app", cx, 1780);
+  return c;
+}
+function shareSpeedSheet(kmh, isPb) {
+  let showName = false; const first = String(S.profile.name || "").trim().split(/\s+/)[0] || "";
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Share your speed</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <img id="shimg" alt="Your speed card: ${kmh} km/h" style="display:block;width:62%;margin:0 auto 12px;border-radius:16px;border:1px solid var(--line)">
+  ${first ? `<label style="display:flex;align-items:center;gap:10px;margin:0 0 12px;font-weight:600;min-height:44px"><input type="checkbox" id="shname" style="width:22px;height:22px"> Put my first name on it</label>` : ""}
+  <button class="btn" id="shgo">Share</button><button class="btn ghost" id="shsave" style="margin-top:8px">Save image</button>
+  <p class="note" style="margin-top:10px">Made for Instagram and TikTok stories. Only the speed, date and Crease logo are on it${first ? ", plus your first name if you tick the box" : ""}.</p>`);
+  let blob = null;
+  const make = () => new Promise((res) => (blob = null, drawSpeedCard)(kmh, { isPb, name: showName ? first : "" }).toBlob((b) => { blob = b; $("shimg").src = URL.createObjectURL(b); res(); }, "image/png"));
+  make();
+  if ($("shname")) $("shname").onchange = (e) => { showName = e.target.checked; make(); };
+  const fname = `crease-speed-${kmh}.png`;
+  const download = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click(); a.remove(); };
+  $("shsave").onclick = () => { if (!blob) return toast("One sec, still making your image"); download(); toast("Image saved"); };
+  $("shgo").onclick = async () => {
+    if (!blob) return toast("One sec, still making your image");
+    const file = new File([blob], fname, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], text: `${kmh} km/h${isPb ? ", new PB" : ""} on Crease. How fast do you bowl? creasecricket.app` }); } catch (x) { /* closed the share menu */ }
+    } else { download(); toast("Image saved. Post it from your photos."); }
+  };
+}
+
 // ---------- speed check: time the ball over a known distance ----------
 const FREE_SPEED = 1;
 async function speedSheet() {
   if (S.isAdmin === undefined) S.isAdmin = await Store.isAdmin().catch(() => false);
-  if (!S.isAdmin && (num(S.profile.speed_used) || 0) >= FREE_SPEED) return premiumSheet("You've used your free speed check.");
+  if (!S.isAdmin && (num(S.profile.speed_used) || 0) >= FREE_SPEED) {
+    premiumSheet("You've used your free speed check.");
+    const pb = Math.round(num(S.profile.speed_pb) || 0);
+    if (pb) { $("sheet-body").insertAdjacentHTML("beforeend", `<button class="btn ghost" id="sppb2" style="margin-top:8px">Share my PB (${pb} km/h)</button>`); $("sppb2").onclick = () => shareSpeedSheet(pb, false); }
+    return;
+  }
   const freeNote = S.isAdmin ? "" : `<p class="note" style="margin:0 0 12px">Your free speed check. If a reading looks wrong, it won't count, so you can re-mark the clip.</p>`;
   let pitch = Number(pref("pitch", "20.12")), slow = Number(pref("slowmo", "1"));
   const PITCHES = [[20.12, "Full pitch (22 yards)"], [19, "19 m"], [18, "18 m (U13s)"], [17, "17 m"], [16, "16 m (U10 to U12)"]];
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">How fast do I bowl?</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <div id="sp-body">${freeNote}
+  <div id="sp-body">${num(S.profile.speed_pb) ? `<button class="btn ghost" id="sppbshare" style="margin-bottom:12px">Share my PB (${Math.round(num(S.profile.speed_pb))} km/h)</button>` : ""}${freeNote}
   <div class="card" style="background:var(--s1)"><h2>How it works</h2>
   <p class="soft" style="margin:0 0 6px">• Film side-on from about square leg so you can see the bowler and the batter's stumps.</p>
   <p class="soft" style="margin:0 0 6px">• Then you'll step through the video and tap the moment the ball leaves the hand, and the moment it reaches the batter's stumps.</p>
@@ -517,6 +577,7 @@ async function speedSheet() {
   <label class="f">Pitch length<select id="spp">${PITCHES.map(([v, l]) => `<option value="${v}" ${v === pitch ? "selected" : ""}>${l}</option>`).join("")}</select></label>
   <label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choose or film a clip<input id="spf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
   <p class="note" style="margin-top:12px">Your video stays on this phone. It's an estimate: phone timing is less precise than a speed gun.</p></div>`);
+  if ($("sppbshare")) $("sppbshare").onclick = () => shareSpeedSheet(Math.round(num(S.profile.speed_pb)), false);
   $("spp").onchange = () => { pitch = Number($("spp").value); setPref("pitch", String(pitch)); };
   $("spf").onchange = (e) => {
     const file = e.target.files && e.target.files[0]; if (!file) return;
@@ -596,8 +657,12 @@ async function speedSheet() {
       <p class="soft" style="margin:8px 0 0">Give or take about ${spread} km/h. ${isPb ? "🎉 New PB!" : `Your PB is ${Math.round(pb)} km/h.`}</p>
       ${spread > 6 ? `<p class="note" style="margin:8px 0 0">One frame either way changes this a lot. Film in slo-mo for a tighter reading.</p>` : ""}${slowHint}
       <p class="note" style="margin:8px 0 0">TV replays are slowed by an unknown amount, so they can't be measured properly.</p></div>
-      <p class="err" id="sperr"></p><button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button><button class="btn ghost" id="spagain" style="margin-top:8px">${S.isAdmin ? "Time another ball" : "Re-mark this clip"}</button>`;
+      <p class="err" id="sperr"></p><button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button><button class="btn ghost" id="spshare" style="margin-top:8px">Share my speed</button><button class="btn ghost" id="spagain" style="margin-top:8px">${S.isAdmin ? "Time another ball" : "Re-mark this clip"}</button>`;
       $("spagain").onclick = () => { if (!S.isAdmin) { rel = arr = null; $("spres").innerHTML = ""; $("spst").innerHTML = "Step to the <b>first frame the ball is out of the hand</b>, then tap 1."; return; } URL.revokeObjectURL(url); speedSheet(); };
+      $("spshare").onclick = async () => {
+        try { await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: `Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, work_on: null }); if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still let them share */ }
+        URL.revokeObjectURL(url); shareSpeedSheet(gun, isPb);
+      };
       $("spsave").onclick = async () => {
         try {
           await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: `Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, work_on: null });
