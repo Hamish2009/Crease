@@ -94,15 +94,45 @@ function authView(root) {
     const em = $("ae").value.trim(), pw = $("ap") ? $("ap").value : "", er = $("aerr"), b = e.target.querySelector("button[type=submit]");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = "Enter a valid email.");
     if (mode !== "forgot" && pw.length < 8) return (er.textContent = "Password needs at least 8 characters.");
+    if (mode === "up") { const bad = emailProblem(em); if (bad) return (er.textContent = bad); }
     b.disabled = true; er.textContent = "";
     try {
-      if (mode === "in") { await Store.signIn(em, pw); await boot(); }
-      else if (mode === "up") { const r = await Store.signUp(em, pw); if (r.confirmed) await boot(); else { er.style.color = "var(--lime)"; er.textContent = "Check your email and tap the link to confirm, then sign in."; authView.mode = "in"; setTimeout(render, 3500); } }
+      if (mode === "in") {
+        try { await Store.signIn(em, pw); }
+        catch (x) { if (/not confirmed/i.test(x.message || "")) { await Store.resendCode(em).catch(() => {}); return codeView(root, em, pw); } throw x; }
+        await boot();
+      }
+      else if (mode === "up") { const r = await Store.signUp(em, pw); if (r.confirmed) await boot(); else return codeView(root, em, pw); }
       else { await Store.resetPassword(em); er.style.color = "var(--lime)"; er.textContent = "If that email has an account, a reset link is on its way."; }
-    } catch (x) { er.textContent = /Invalid login/i.test(x.message || "") ? "Wrong email or password." : (x.message || "Something went wrong. Try again."); }
+    } catch (x) { er.textContent = /Invalid login/i.test(x.message || "") ? "Wrong email or password." : /Database error saving/i.test(x.message || "") ? "There's already an account with that email (or one very like it). Sign in instead." : (x.message || "Something went wrong. Try again."); }
     b.disabled = false;
   };
   root.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => { authView.mode = b.dataset.mode; render(); }));
+}
+// One account per person: no "+" tricks, no throwaway inboxes. The database checks this too.
+const THROWAWAY = /@(mailinator|guerrillamail|10minutemail|tempmail|temp-mail|yopmail|trashmail|sharklasers|getnada|maildrop|dispostable|throwawaymail|fakeinbox|mailnesia|mintemail|emailondeck|moakt|tempr|discard)\./i;
+function emailProblem(em) {
+  if (/\+/.test(em.split("@")[0])) return "Use your normal email address, without a + in it.";
+  if (THROWAWAY.test(em)) return "Use a real email address. Throwaway inboxes can't be used.";
+  return "";
+}
+function codeView(root, em, pw) {
+  root.innerHTML = `<form class="auth" id="cf">${logo}<h1>Check your email.</h1>
+  <p class="lede">We sent a 6-digit code to <b>${esc(em)}</b>. Type it in to finish making your account.</p>
+  <label class="f">Code<input id="cc" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required style="font-size:28px;letter-spacing:.4em;text-align:center;font-weight:800"></label>
+  <p class="err" id="cerr" role="alert"></p><button class="btn" type="submit">Confirm</button>
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;margin-top:8px"><button type="button" class="link" id="cres">Send a new code</button><button type="button" class="link" id="cback" style="color:var(--mut)">Back</button></div>
+  <p class="note">Can't see it? Check your junk folder. You can also tap the link in the email.</p></form>`;
+  $("cc").focus();
+  $("cf").onsubmit = async (e) => {
+    e.preventDefault(); const code = $("cc").value.replace(/\D/g, ""), er = $("cerr"), b = e.target.querySelector("button[type=submit]");
+    if (code.length !== 6) return (er.textContent = "The code is 6 numbers.");
+    b.disabled = true; er.textContent = "";
+    try { await Store.verifyCode(em, code); await boot(); }
+    catch (x) { er.textContent = /expired|invalid/i.test(x.message || "") ? "That code didn't work or has expired. Send a new one." : (x.message || "Something went wrong. Try again."); b.disabled = false; }
+  };
+  $("cres").onclick = async () => { try { await Store.resendCode(em); $("cerr").style.color = "var(--lime)"; $("cerr").textContent = "New code sent."; } catch (x) { $("cerr").style.color = ""; $("cerr").textContent = /seconds|rate/i.test(x.message || "") ? "Wait a minute, then try again." : (x.message || "Could not send. Try again."); } };
+  $("cback").onclick = () => { authView.mode = "in"; render(); };
 }
 function resetView(root) {
   root.innerHTML = `<form class="auth" id="rf">${logo}<h1>Choose a new password.</h1>
@@ -317,10 +347,13 @@ function workoutSheet(key) {
 const pref = (k, d) => { try { return localStorage.getItem("crease-" + k) || d; } catch (e) { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem("crease-" + k, v); } catch (e) {} };
 const FREE_ANALYSES = 3;
+// Free goes are also counted on this phone, so a second account on the same phone doesn't get more.
+const devUsed = (k) => Number(pref("used-" + k, "0")) || 0;
+const devUse = (k) => setPref("used-" + k, String(devUsed(k) + 1));
 async function analyseSheet() {
   let arm = pref("arm", "right");
   if (window.Analyse) window.Analyse.preload();   // start downloading body tracking straight away
-  const used = num(S.profile.analyses_used) || 0;
+  const used = Math.max(num(S.profile.analyses_used) || 0, devUsed("analysis"));
   if (S.isAdmin === undefined) S.isAdmin = await Store.isAdmin().catch(() => false);
   if (!S.isAdmin && used >= FREE_ANALYSES) return premiumSheet();
   const left = S.isAdmin ? null : FREE_ANALYSES - used;
@@ -368,7 +401,7 @@ async function analyseSheet() {
         body.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { body.innerHTML = keep; resolve(Number(b.dataset.pick)); }));
       });
       const r = await window.Analyse.analyse(file, { mode, style, arm, heightCm: mode === "bat" ? null : h, pickPerson }, (msg, f) => { if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } });
-      if (!S.isAdmin) { const n = (num(S.profile.analyses_used) || 0) + 1; S.profile.analyses_used = n; Store.countAnalysis(S.user.id, n).catch(() => {}); }
+      if (!S.isAdmin) { devUse("analysis"); const n = (num(S.profile.analyses_used) || 0) + 1; S.profile.analyses_used = n; Store.countAnalysis(S.user.id, n).catch(() => {}); }
       const col = { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" };
       body.innerHTML = `<img src="${r.image}" alt="Your action at release, with body tracking lines" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">
       <div class="card" style="background:var(--s1)"><h2>${esc(r.title || "At release")}</h2>${r.metrics.map((m) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:${col[m.grade]}"></span><span style="flex:1"><b>${esc(m.k)}</b><br><span class="muted" style="font-size:13px">${esc(m.note)}</span></span><b style="font-size:18px">${esc(m.v)}</b></div>`).join("")}</div>
@@ -681,7 +714,7 @@ function shareSpeedSheet(kmh, isPb) {
 const FREE_SPEED = 1;
 async function speedSheet() {
   if (S.isAdmin === undefined) S.isAdmin = await Store.isAdmin().catch(() => false);
-  if (!S.isAdmin && (num(S.profile.speed_used) || 0) >= FREE_SPEED) {
+  if (!S.isAdmin && Math.max(num(S.profile.speed_used) || 0, devUsed("speed")) >= FREE_SPEED) {
     premiumSheet("You've used your free speed check.");
     const pb = Math.round(num(S.profile.speed_pb) || 0);
     $("sheet-body").insertAdjacentHTML("beforeend", `<button class="btn ghost" id="spfast2" style="margin-top:8px">Want to bowl faster? Get drills</button>`); $("spfast2").onclick = () => fasterSheet(pb);
@@ -771,7 +804,7 @@ async function speedSheet() {
       const r = speedFor(frames, slow), hi = speedFor(Math.max(0.5, frames - 1), slow), lo = speedFor(frames + 1, slow);
       if (r.dt <= 0.2 || r.gun > 170) { $("spst").textContent = `That works out at ${Math.round(r.gun)} km/h, which is faster than anyone bowls. Check the two moments and the "Filmed in" setting.`; $("spres").innerHTML = ""; return; }
       if (r.gun < 30) { $("spst").textContent = `That works out at ${Math.round(r.gun)} km/h, which looks too slow. If the clip plays in slo-mo, change "Filmed in" above.`; $("spres").innerHTML = ""; return; }
-      if (!S.isAdmin && !counted) { counted = true; const n = (num(S.profile.speed_used) || 0) + 1; S.profile.speed_used = n; Store.countSpeed(S.user.id, n).catch(() => {}); }
+      if (!S.isAdmin && !counted) { counted = true; devUse("speed"); const n = (num(S.profile.speed_used) || 0) + 1; S.profile.speed_used = n; Store.countSpeed(S.user.id, n).catch(() => {}); }
       const gun = Math.round(r.gun), pb = num(S.profile.speed_pb) || 0, isPb = gun > pb;
       const spread = Math.max(1, Math.round((hi.gun - lo.gun) / 2));
       const slowHint = slow === 1 && !hiFps && r.gun < 80
