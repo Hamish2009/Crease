@@ -512,56 +512,102 @@ async function speedSheet() {
   <div class="card" style="background:var(--s1)"><h2>How it works</h2>
   <p class="soft" style="margin:0 0 6px">• Film side-on from about square leg so you can see the bowler and the batter's stumps.</p>
   <p class="soft" style="margin:0 0 6px">• Then you'll step through the video and tap the moment the ball leaves the hand, and the moment it reaches the batter's stumps.</p>
-  <p class="soft" style="margin:0">• Slo-mo gives a much more accurate reading.</p></div>
+  <p class="soft" style="margin:0 0 6px">• Use slo-mo if your phone has it. It's far more accurate than normal video.</p>
+  <p class="soft" style="margin:0">• Hold the phone still (lean it on something) and keep the whole pitch in shot.</p></div>
   <label class="f">Pitch length<select id="spp">${PITCHES.map(([v, l]) => `<option value="${v}" ${v === pitch ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-  <label class="f">Filmed in<select id="sps"><option value="1" ${slow === 1 ? "selected" : ""}>Normal speed</option><option value="4" ${slow === 4 ? "selected" : ""}>Slo-mo 120 fps (4× slower)</option><option value="8" ${slow === 8 ? "selected" : ""}>Slo-mo 240 fps (8× slower)</option></select></label>
   <label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choose or film a clip<input id="spf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
   <p class="note" style="margin-top:12px">Your video stays on this phone. It's an estimate: phone timing is less precise than a speed gun.</p></div>`);
   $("spp").onchange = () => { pitch = Number($("spp").value); setPref("pitch", String(pitch)); };
-  $("sps").onchange = () => { slow = Number($("sps").value); setPref("slowmo", String(slow)); };
   $("spf").onchange = (e) => {
     const file = e.target.files && e.target.files[0]; if (!file) return;
     const url = URL.createObjectURL(file), body = $("sp-body");
-    let rel = null, arr = null, counted = false;
-    body.innerHTML = `<video id="spv" src="${url}" playsinline muted preload="auto" style="width:100%;border-radius:16px;background:#111;max-height:50vh"></video>
-    <input id="spr" type="range" min="0" max="1000" value="0" aria-label="Scrub through the video" style="width:100%;margin:12px 0 6px;min-height:36px;padding:0;background:none;border:0">
+    let rel = null, arr = null, counted = false, fps = 30, t0 = 0, hiFps = false, zoom = false;
+    body.innerHTML = `<div id="spwrap" style="position:relative;overflow:hidden;border-radius:16px;background:#111">
+      <video id="spv" src="${url}" playsinline muted preload="auto" style="display:block;width:100%;max-height:50vh;transition:transform .2s"></video>
+      <button class="btn ghost" id="spz" style="position:absolute;right:8px;top:8px;width:auto;min-height:40px;padding:6px 12px;font-size:14px;background:rgba(0,0,0,.6)">Zoom in</button></div>
+    <p class="note" id="spfps" style="margin:6px 0 0;text-align:center">Checking the video's frame rate…</p>
+    <input id="spr" type="range" min="0" max="1000" value="0" aria-label="Scrub through the video" style="width:100%;margin:8px 0 6px;min-height:36px;padding:0;background:none;border:0">
     <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px">
       <button class="btn ghost" style="width:auto" data-step="-5" aria-label="Back 5 frames">«</button><button class="btn ghost" style="width:auto" data-step="-1" aria-label="Back 1 frame">‹ frame</button>
       <button class="btn ghost" style="width:auto" data-step="1" aria-label="Forward 1 frame">frame ›</button><button class="btn ghost" style="width:auto" data-step="5" aria-label="Forward 5 frames">»</button></div>
+    <label class="f" id="spslw">Filmed in<select id="sps2"><option value="1">Normal speed</option><option value="4">Slo-mo, plays 4× slower</option><option value="8">Slo-mo, plays 8× slower</option></select></label>
     <div class="row2"><button class="btn" id="spm1" style="background:var(--sky)">1. Ball released</button><button class="btn" id="spm2" style="background:var(--coral)">2. Reaches stumps</button></div>
-    <p class="soft" id="spst" style="text-align:center;margin:10px 0">Step to the exact frame the ball leaves the hand, then tap 1.</p>
+    <p class="soft" id="spst" style="text-align:center;margin:10px 0">Step to the <b>first frame the ball is out of the hand</b>, then tap 1.</p>
     <div id="spres"></div>`;
-    const v = $("spv"), sl = $("spr"), FR = 1 / 60;
-    v.load(); v.addEventListener("loadedmetadata", () => { sl.max = String(Math.round(v.duration * 1000)); try { v.play().then(() => v.pause()).catch(() => {}); } catch (x) {} });
-    sl.oninput = () => { v.currentTime = Number(sl.value) / 1000; };
+    const v = $("spv"), sl = $("spr"), sel = $("sps2");
+    sel.value = String(slow);
+    sel.onchange = () => { slow = Number(sel.value); setPref("slowmo", String(slow)); show(); };
+    // Zoom: tap the video to choose where to zoom, so the ball is easier to see.
+    $("spz").onclick = () => { zoom = !zoom; v.style.transform = zoom ? "scale(2.2)" : "none"; $("spz").textContent = zoom ? "Zoom out" : "Zoom in"; };
+    v.onclick = (ev) => { const r = v.getBoundingClientRect(); v.style.transformOrigin = `${((ev.clientX - r.left) / r.width) * 100}% ${((ev.clientY - r.top) / r.height) * 100}%`; if (!zoom) $("spz").click(); };
+    const frameAt = (t) => Math.max(0, Math.round((t - t0) * fps));
+    const seekFrame = (k) => { v.pause(); const d = v.duration || 0; v.currentTime = Math.max(0, Math.min(d, t0 + (k + 0.3) / fps)); };
+    // Work out the real frame rate so each step is exactly one frame.
+    const detect = () => new Promise((res) => {
+      if (!("requestVideoFrameCallback" in HTMLVideoElement.prototype)) return res(null);
+      const times = []; let done = false;
+      const finish = () => { if (done) return; done = true; v.pause(); res(times); };
+      const cb = (now, m) => { times.push(m.mediaTime); if (times.length >= 24) finish(); else v.requestVideoFrameCallback(cb); };
+      v.requestVideoFrameCallback(cb); v.play().catch(finish); setTimeout(finish, 2500);
+    });
+    v.load();
+    v.addEventListener("loadedmetadata", async () => {
+      sl.max = String(Math.round(v.duration * 1000));
+      const times = await detect();
+      let note = "Couldn't read the frame rate, so assuming 30 frames a second.";
+      if (times && times.length > 6) {
+        const d = []; for (let i = 1; i < times.length; i++) { const x = times[i] - times[i - 1]; if (x > 0.0005) d.push(x); }
+        d.sort((x, y) => x - y);
+        const med = d[Math.floor(d.length / 4)] || 1 / 30; // smallest common gap = one frame (skipped frames give bigger gaps)
+        fps = Math.min(480, Math.max(10, Math.round(1 / med)));
+        t0 = times[0] - Math.floor(times[0] * fps) / fps;
+        hiFps = fps >= 90;
+        note = hiFps ? `${fps} frames a second with real timing. Great, this gives the most accurate reading.` : `${fps} frames a second.`;
+      }
+      if (hiFps) { slow = 1; sel.value = "1"; $("spslw").style.display = "none"; }
+      $("spfps").textContent = note;
+      seekFrame(0);
+    });
+    sl.oninput = () => { v.pause(); v.currentTime = Number(sl.value) / 1000; };
     v.addEventListener("seeked", () => { sl.value = String(Math.round(v.currentTime * 1000)); });
-    body.querySelectorAll("[data-step]").forEach((b) => (b.onclick = () => { v.pause(); v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + Number(b.dataset.step) * FR)); }));
+    body.querySelectorAll("[data-step]").forEach((b) => (b.onclick = () => seekFrame(frameAt(v.currentTime) + Number(b.dataset.step))));
+    const speedFor = (frames, sm) => {
+      const dt = frames / fps / sm;
+      // Release is about 0.6 m in front of the bowler's popping crease, which is 1.22 m from the stumps.
+      const dist = pitch - 1.22 - 0.6;
+      return { dt, dist, avg: dist / dt * 3.6, gun: dist / dt * 3.6 * 1.12 }; // a speed gun reads release speed, about 12% above the average over the pitch
+    };
     const show = () => {
       if (rel === null) return;
-      if (arr === null) { $("spst").textContent = `Release marked at ${rel.toFixed(3)} s. Now step to where the ball reaches the stumps and tap 2.`; return; }
-      const dt = (arr - rel) / slow, dist = pitch - 1.22; // release is roughly at the popping crease, 1.22 m in front of the stumps
-      if (dt <= 0.15) { $("spst").textContent = "That's too quick to be right. Check the two moments and the slo-mo setting."; return; }
-      const avg = dist / dt * 3.6, gun = avg * 1.12; // the ball slows down on the way, so a speed gun at release reads about 10 to 15% higher
-      if (gun > 170 || gun < 30) { $("spst").textContent = `That works out at ${Math.round(gun)} km/h, which doesn't look right. Check the two moments and the slo-mo setting.`; $("spres").innerHTML = ""; return; }
+      if (arr === null) { $("spst").innerHTML = `Release marked. Now step to the <b>first frame the ball reaches the stumps</b> (or passes them) and tap 2.`; return; }
+      const frames = arr - rel;
+      if (frames < 1) { $("spst").textContent = "The stumps moment has to be after the release. Check the two moments."; $("spres").innerHTML = ""; return; }
+      const r = speedFor(frames, slow), hi = speedFor(Math.max(0.5, frames - 1), slow), lo = speedFor(frames + 1, slow);
+      if (r.dt <= 0.2 || r.gun > 170) { $("spst").textContent = `That works out at ${Math.round(r.gun)} km/h, which is faster than anyone bowls. Check the two moments and the "Filmed in" setting.`; $("spres").innerHTML = ""; return; }
+      if (r.gun < 30) { $("spst").textContent = `That works out at ${Math.round(r.gun)} km/h, which looks too slow. If the clip plays in slo-mo, change "Filmed in" above.`; $("spres").innerHTML = ""; return; }
       if (!S.isAdmin && !counted) { counted = true; const n = (num(S.profile.speed_used) || 0) + 1; S.profile.speed_used = n; Store.countSpeed(S.user.id, n).catch(() => {}); }
-      const pb = num(S.profile.speed_pb) || 0, isPb = gun > pb;
-      $("spst").textContent = `Ball took ${dt.toFixed(2)} s over ${dist.toFixed(1)} m.`;
+      const gun = Math.round(r.gun), pb = num(S.profile.speed_pb) || 0, isPb = gun > pb;
+      const spread = Math.max(1, Math.round((hi.gun - lo.gun) / 2));
+      const slowHint = slow === 1 && !hiFps && r.gun < 80
+        ? `<p class="soft" style="margin:10px 0 0">Does the clip play in slo-mo? Then it's really about <b>${Math.round(speedFor(frames, 4).gun)} km/h</b> (4× slower) or <b>${Math.round(speedFor(frames, 8).gun)} km/h</b> (8× slower). Change "Filmed in" above.</p>` : "";
+      $("spst").textContent = `${frames} frames, so the ball took ${r.dt.toFixed(3)} s over about ${r.dist.toFixed(1)} m.`;
       $("spres").innerHTML = `<div class="card" style="background:var(--s1);text-align:center"><div class="muted" style="font-size:13px;font-weight:800;letter-spacing:.08em">ABOUT</div>
-      <div style="font-size:64px;font-weight:800;letter-spacing:-.04em;line-height:1;color:var(--lime)">${Math.round(gun)}<span style="font-size:22px;color:var(--mut)"> km/h</span></div>
-      <p class="soft" style="margin:8px 0 0">${isPb ? "🎉 New PB!" : `Your PB is ${Math.round(pb)} km/h.`} Average over the pitch was ${Math.round(avg)} km/h.</p>
-      <p class="note" style="margin:8px 0 0">${slow === 1 ? "Normal-speed video can be out by 10 km/h or more. Use slo-mo for a better reading." : "Estimate. Could be a few km/h either way."}</p></div>
+      <div style="font-size:64px;font-weight:800;letter-spacing:-.04em;line-height:1;color:var(--lime)">${gun}<span style="font-size:22px;color:var(--mut)"> km/h</span></div>
+      <p class="soft" style="margin:8px 0 0">Give or take about ${spread} km/h. ${isPb ? "🎉 New PB!" : `Your PB is ${Math.round(pb)} km/h.`}</p>
+      ${spread > 6 ? `<p class="note" style="margin:8px 0 0">One frame either way changes this a lot. Film in slo-mo for a tighter reading.</p>` : ""}${slowHint}
+      <p class="note" style="margin:8px 0 0">TV replays are slowed by an unknown amount, so they can't be measured properly.</p></div>
       <p class="err" id="sperr"></p><button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button><button class="btn ghost" id="spagain" style="margin-top:8px">${S.isAdmin ? "Time another ball" : "Re-mark this clip"}</button>`;
-      $("spagain").onclick = () => { if (!S.isAdmin) { rel = arr = null; $("spres").innerHTML = ""; $("spst").textContent = "Step to the exact frame the ball leaves the hand, then tap 1."; return; } URL.revokeObjectURL(url); speedSheet(); };
+      $("spagain").onclick = () => { if (!S.isAdmin) { rel = arr = null; $("spres").innerHTML = ""; $("spst").innerHTML = "Step to the <b>first frame the ball is out of the hand</b>, then tap 1."; return; } URL.revokeObjectURL(url); speedSheet(); };
       $("spsave").onclick = async () => {
         try {
-          await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: `Speed check: about ${Math.round(gun)} km/h${isPb ? " (new PB)" : ""}`, work_on: null });
-          if (isPb) { await Store.saveSpeedPb(S.user.id, Math.round(gun)); S.profile.speed_pb = Math.round(gun); }
+          await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: `Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, work_on: null });
+          if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; }
           URL.revokeObjectURL(url); await refresh(); closeSheet(); render(); toast(isPb ? "New PB saved!" : "Saved to your diary");
         } catch (x) { $("sperr").textContent = /speed_pb/.test(x.message || "") ? "Speed PBs are still being switched on. Try again soon." : "Could not save. Try again."; }
       };
     };
-    $("spm1").onclick = () => { v.pause(); rel = v.currentTime; arr = null; $("spres").innerHTML = ""; show(); };
-    $("spm2").onclick = () => { v.pause(); if (rel === null) { $("spst").textContent = "Mark the release first (button 1)."; return; } arr = v.currentTime; show(); };
+    $("spm1").onclick = () => { v.pause(); rel = frameAt(v.currentTime); arr = null; $("spres").innerHTML = ""; show(); };
+    $("spm2").onclick = () => { v.pause(); if (rel === null) { $("spst").textContent = "Mark the release first (button 1)."; return; } arr = frameAt(v.currentTime); show(); };
   };
 }
 
