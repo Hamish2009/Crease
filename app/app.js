@@ -20,7 +20,7 @@ function ringSvg(frac, color, inner) {
   const r = 52, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac));
   return `<svg viewBox="0 0 130 130" aria-hidden="true"><circle cx="65" cy="65" r="${r}" stroke="#1C2320" stroke-width="12" fill="none"/>
   <circle class="arc" ${f > 0.005 ? "" : 'visibility="hidden"'} cx="65" cy="65" r="${r}" stroke="${color}" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${(f * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 65 65)"/>
-  <foreignObject x="15" y="38" width="100" height="56"><div xmlns="http://www.w3.org/1999/xhtml" style="text-align:center">${inner}</div></foreignObject></svg>`;
+  <foreignObject x="15" y="34" width="100" height="66"><div xmlns="http://www.w3.org/1999/xhtml" style="text-align:center">${inner}</div></foreignObject></svg>`;
 }
 function readinessOf(c) {
   const sleep = Math.min(1, (num(c.sleep_hours) || 0) / 9) * 40;
@@ -170,7 +170,8 @@ function entryHtml(s, del) {
   return `<div class="entry"><div class="tag" style="background:${col}">${esc(label.slice(0, 3).toUpperCase())}</div><div style="flex:1">
   <div class="t">${esc(label)} <span class="m">· ${esc(nice(s.day))}</span></div><div class="m">${esc(bits || "No details")}</div>
   ${s.went_well ? `<p><b style="color:var(--lime)">Went well:</b> ${esc(s.went_well)}</p>` : ""}${s.work_on ? `<p><b style="color:var(--gold)">Work on:</b> ${esc(s.work_on)}</p>` : ""}</div>
-  ${del ? `<button class="x" data-del="${esc(s.id)}" aria-label="Delete this entry">×</button>` : ""}</div>`;
+  <div style="display:flex;flex-direction:column;align-items:flex-end"><button class="x" data-edit="${esc(s.id)}" aria-label="Edit this entry" style="font-size:14px;font-weight:700;color:var(--lime)">Edit</button>
+  <button class="x" data-del="${esc(s.id)}" aria-label="Delete this entry">×</button></div></div>`;
 }
 
 function diary() {
@@ -219,7 +220,7 @@ function checkinSheet() {
   const t = today(), c = S.checkins.find((x) => x.day === t) || {};
   const v = { sleep_hours: num(c.sleep_hours) ?? 8, soreness: c.soreness || null, energy: c.energy || null, mood: c.mood || null };
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Daily check-in</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <p class="muted" style="margin:0 0 16px">Private to you. Takes 30 seconds.</p>
+  <p class="muted" style="margin:0 0 16px">Private to you. Got it wrong? Just change it and save again.</p>
   <div class="f"><span>Sleep last night</span><div class="stepper"><button type="button" id="sm" aria-label="Less sleep">−</button><output id="sv">${fmt(v.sleep_hours)} h</output><button type="button" id="sp" aria-label="More sleep">+</button></div></div>
   <div class="f"><span>How sore are you?</span>${scale("cs", 5, v.soreness)}<div class="scale-l"><span>Not at all</span><span>Very sore</span></div></div>
   <div class="f"><span>Energy</span>${scale("ce", 5, v.energy)}<div class="scale-l"><span>Flat</span><span>Buzzing</span></div></div>
@@ -237,16 +238,21 @@ function checkinSheet() {
   };
 }
 
-function logSheet() {
-  const v = { day: today(), kind: "nets", minutes: "", overs: "", effort: null, went_well: "", work_on: "" };
-  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Log a session</h2><button class="close" data-close aria-label="Close">×</button></div>
+function logSheet(edit) {
+  const v = edit ? { ...edit } : { day: today(), kind: "nets", minutes: "", overs: "", effort: null, went_well: "", work_on: "" };
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">${edit ? "Edit entry" : "Log a session"}</h2><button class="close" data-close aria-label="Close">×</button></div>
   <div class="f"><span>What was it?</span><div class="chips" id="lk">${Object.entries(KINDS).map(([k, [l]]) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === v.kind}">${l}</button>`).join("")}</div></div>
-  <div class="row2"><label class="f">Day<input id="ld" type="date" value="${v.day}" max="${today()}"></label><label class="f">Minutes<input id="lm" type="number" inputmode="numeric" min="0" max="600" placeholder="60"></label></div>
-  <label class="f" id="low">Overs bowled<input id="lo" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0"></label>
-  <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("lf", 10, null)}</div>
-  <label class="f">What went well?<textarea id="lw" maxlength="1000" placeholder="e.g. Hit my yorker 4 out of 6"></textarea></label>
-  <label class="f">What do you want to work on?<textarea id="lx" maxlength="1000" placeholder="e.g. Front foot landing, kept overstepping"></textarea></label>
-  <p class="err" id="lerr" role="alert"></p><button class="btn" id="lsave">Save to diary</button>`);
+  <div class="row2"><label class="f">Day<input id="ld" type="date" value="${v.day}" max="${today()}"></label><label class="f">Minutes<input id="lm" type="number" inputmode="numeric" min="0" max="600" placeholder="60" value="${esc(v.minutes ?? "")}"></label></div>
+  <label class="f" id="low">Overs bowled<input id="lo" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0" value="${esc(v.overs ?? "")}"></label>
+  <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("lf", 10, v.effort)}</div>
+  <label class="f">What went well?<textarea id="lw" maxlength="1000" placeholder="e.g. Hit my yorker 4 out of 6">${esc(v.went_well || "")}</textarea></label>
+  <label class="f">What do you want to work on?<textarea id="lx" maxlength="1000" placeholder="e.g. Front foot landing, kept overstepping">${esc(v.work_on || "")}</textarea></label>
+  <p class="err" id="lerr" role="alert"></p><button class="btn" id="lsave">${edit ? "Save changes" : "Save to diary"}</button>
+  ${edit ? '<button class="btn danger" id="ldel" style="margin-top:8px">Delete this entry</button>' : ""}`);
+  if (edit) $("ldel").onclick = async () => {
+    const b = $("ldel"); if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to delete"; return; }
+    try { await Store.deleteSession(edit.id); S.sessions = S.sessions.filter((x) => x.id !== edit.id); closeSheet(); render(); toast("Entry deleted"); } catch (x) { $("lerr").textContent = "Could not delete. Try again."; }
+  };
   const showOvers = () => ($("low").hidden = !["nets", "match"].includes(v.kind));
   document.querySelectorAll("#lk .chip").forEach((b) => (b.onclick = () => { v.kind = b.dataset.v; document.querySelectorAll("#lk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); showOvers(); }));
   wireScale("lf", (n) => (v.effort = n)); showOvers();
@@ -259,7 +265,7 @@ function logSheet() {
     if (overs !== null && (overs < 0 || overs > 100)) return ($("lerr").textContent = "Overs should be between 0 and 100.");
     const row = { day, kind: v.kind, minutes: mins, overs, effort: v.effort, went_well: $("lw").value.trim() || null, work_on: $("lx").value.trim() || null };
     const b = $("lsave"); b.disabled = true;
-    try { await Store.addSession(row); await refresh(); closeSheet(); render(); toast("Saved to your diary"); }
+    try { if (edit) await Store.updateSession(edit.id, row); else await Store.addSession(row); await refresh(); closeSheet(); render(); toast(edit ? "Entry updated" : "Saved to your diary"); }
     catch (x) { $("lerr").textContent = x.message || "Could not save. Try again."; b.disabled = false; }
   };
 }
@@ -273,10 +279,11 @@ function wipeSheet() {
 
 // ---------- events ----------
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-tab],[data-act],[data-close],[data-del]");
+  const t = e.target.closest("[data-tab],[data-act],[data-close],[data-del],[data-edit]");
   if (!t) return;
   if (t.dataset.close !== undefined) return closeSheet();
   if (t.dataset.tab) { S.tab = t.dataset.tab; render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.edit) { const s = S.sessions.find((x) => x.id === t.dataset.edit); if (s) logSheet(s); return; }
   if (t.dataset.del) {
     if (t.dataset.armed !== "1") { t.dataset.armed = "1"; t.textContent = "Delete?"; t.style.color = "var(--coral)"; t.style.fontSize = "13px"; setTimeout(() => { if (t.isConnected) { t.dataset.armed = ""; t.textContent = "×"; t.style.color = ""; t.style.fontSize = ""; } }, 3000); return; }
     try { await Store.deleteSession(t.dataset.del); S.sessions = S.sessions.filter((s) => s.id !== t.dataset.del); render(); toast("Entry deleted"); } catch (x) { toast("Could not delete. Try again."); }

@@ -79,6 +79,10 @@ window.Store = (() => {
     if (!live) { const d = demo(); d.sessions.push({ id: uid(), created_at: new Date().toISOString(), ...s }); save(d); return; }
     const { error } = await sb.from("sessions").insert(s); fail(error);
   }
+  async function updateSession(id, s) {
+    if (!live) { const d = demo(); d.sessions = d.sessions.map((x) => (x.id === id ? { ...x, ...s } : x)); save(d); return; }
+    const { error } = await sb.from("sessions").update(s).eq("id", id); fail(error);
+  }
   async function deleteSession(id) {
     if (!live) { const d = demo(); d.sessions = d.sessions.filter((s) => s.id !== id); save(d); return; }
     const { error } = await sb.from("sessions").delete().eq("id", id); fail(error);
@@ -89,5 +93,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, deleteSession, deleteAll };
+  return { live, user, signUp, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll };
 })();
