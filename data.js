@@ -230,5 +230,14 @@ window.Crease = (() => {
     return data || { views: 0, visitors: 0, daily: [], sources: [], devices: [] };
   }
 
-  return { checkCode, listCodes, saveCode, deleteCode, trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
+  async function appUsers() {
+    if (!live) {
+      const now = Date.now(), names = ["Sam", "Mia", "Josh", "Ari", "Lachie", "Ruby"];
+      return names.map((n, i) => ({ id: "u" + i, email: n.toLowerCase() + "@example.com", created_at: new Date(now - i * 2.5 * 864e5).toISOString(), last_sign_in_at: new Date(now - i * 864e5).toISOString(), confirmed: i !== 5, name: i === 5 ? null : n, role: i === 2 ? "coach" : "player", club: ["Valleys", "Norths", "", "Wests", "Souths", ""][i], skill: null, sessions: [9, 4, 0, 6, 2, 0][i], sessions7: [3, 1, 0, 2, 0, 0][i], last_day: i < 5 && i !== 2 ? new Date(now - i * 864e5).toISOString().slice(0, 10) : null, analyses: [2, 0, 0, 1, 3, 0][i] }));
+    }
+    const { data, error } = await sb.rpc("app_users_list");
+    if (error) { if (error.code === "PGRST202" || error.code === "42883" || /app_users_list/.test(error.message || "")) return { missing: true }; throw error; }
+    return data || [];
+  }
+  return { appUsers, checkCode, listCodes, saveCode, deleteCode, trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
 })();

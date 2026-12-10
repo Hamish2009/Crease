@@ -84,6 +84,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <div class="tabs" role="tablist" id="tabs" hidden>
 <button role="tab" data-t="dash" aria-selected="true">Dashboard</button>
 <button role="tab" data-t="list" aria-selected="false">Waitlist</button>
+<button role="tab" data-t="users" aria-selected="false">App users</button>
 <button role="tab" data-t="codes" aria-selected="false">Sponsored</button>
 <button role="tab" data-t="content" aria-selected="false">Site content</button>
 </div>
@@ -128,6 +129,17 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </div>
 <p class="msg" id="lcount"></p>
 <div class="scroll"><table><thead><tr><th>Email</th><th>Role</th><th class="hide-s">Club</th><th class="hide-s">Code</th><th style="text-align:right">Joined</th><th><span style="position:absolute;left:-9999px">Remove</span></th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+</section>
+
+<section id="t-users" hidden>
+<div class="panel" id="umissing" style="margin-top:0" hidden><h2>App users aren't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/app_admin.sql</code> in your GitHub repo, and press <strong>Run</strong>. Then refresh this page.</p></div>
+<div id="uwrap">
+<div class="kpis" id="ukpis"></div>
+<div class="panel"><div class="tools"><label for="uq" style="position:absolute;left:-9999px">Search</label><input id="uq" type="search" placeholder="Search name, email or club"><select id="uf" aria-label="Filter"><option value="">Everyone</option><option value="player">Players</option><option value="coach">Coaches</option><option value="active">Active this week</option><option value="unconfirmed">Not confirmed</option></select></div>
+<p class="msg" id="ucount"></p>
+<div class="scroll"><table><thead><tr><th>Name</th><th class="hide-s">Email</th><th>Role</th><th class="hide-s">Club</th><th class="num">Sessions</th><th class="num hide-s">Analyses</th><th class="num">Last active</th><th class="num hide-s">Joined</th></tr></thead><tbody id="urows"></tbody></table></div>
+<p class="msg" style="margin-top:12px">Only you can see this. Players' sleep, check-ins and diary notes are never shown here.</p></div>
 </div>
 </section>
 
@@ -176,7 +188,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="data.js"></script>
+<script src="data.js?v=2"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -189,7 +201,7 @@ let rows=[],content=null;
 // ---------- tabs ----------
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
 for(const t of $('tabs').querySelectorAll('button'))t.setAttribute('aria-selected',String(t===b));
-for(const s of['dash','list','codes','content'])$('t-'+s).hidden=s!==b.dataset.t;
+for(const s of['dash','list','users','codes','content'])$('t-'+s).hidden=s!==b.dataset.t;
 if(location.hash!=='#'+b.dataset.t)history.replaceState(null,'','#'+b.dataset.t)});
 
 // ---------- dashboard ----------
@@ -247,6 +259,22 @@ const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):n
 if(dl){try{await dl.save({filename:fn,data:csv})}catch(x){$('csv').textContent='Download cancelled';setTimeout(()=>$('csv').textContent='Download CSV',1800)}return}
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=fn;document.body.appendChild(a);a.click();a.remove()});
 
+// ---------- app users ----------
+let users=[];
+const ROLE_U={player:'#C8F031',coach:'#6EA8FF'};
+function usersView(){
+if(users&&users.missing){$('umissing').hidden=false;$('uwrap').hidden=true;return}
+$('umissing').hidden=true;$('uwrap').hidden=false;
+const now=Date.now(),day=864e5,wk=users.filter(u=>now-new Date(u.created_at)<7*day).length,act=users.filter(u=>u.sessions7>0).length,coaches=users.filter(u=>u.role==='coach').length;
+$('ukpis').innerHTML=[[users.length,'App accounts',wk+' new this week'],[act,'Active this week','logged a session in the last 7 days'],[coaches,'Coaches',''],[users.reduce((a,u)=>a+(u.analyses||0),0),'Bowling analyses run','']].map(([v,l,d])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div>${d?`<div class="d" style="color:var(--mut)">${esc(d)}</div>`:''}</div>`).join('');
+const q=$('uq').value.trim().toLowerCase(),f=$('uf').value;
+const list=users.filter(u=>(!q||[u.name,u.email,u.club].join(' ').toLowerCase().includes(q))&&(!f||(f==='active'?u.sessions7>0:f==='unconfirmed'?!u.confirmed:(u.role||'player')===f)));
+$('ucount').textContent=list.length+' of '+users.length+' accounts';
+const last=u=>u.last_day?fmtDate(u.last_day+'T12:00:00'):(u.last_sign_in_at?'Signed in '+fmtDate(u.last_sign_in_at):'—');
+$('urows').innerHTML=list.length?list.map(u=>`<tr><td>${esc(u.name||'(no profile yet)')}${u.confirmed?'':' <span class="msg">· email not confirmed</span>'}</td><td class="hide-s" style="overflow-wrap:anywhere">${esc(u.email)}</td><td><span class="pill" style="background:${ROLE_U[u.role]||'#9AA59F'}">${esc(u.role||'—')}</span></td><td class="hide-s">${esc(u.club||'')}</td><td class="num">${u.sessions||0}</td><td class="num hide-s">${u.analyses||0}</td><td class="num">${esc(last(u))}</td><td class="num hide-s">${esc(fmtDate(u.created_at))}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No app accounts yet.</td></tr>'}
+async function loadUsers(){try{users=await Crease.appUsers()}catch(x){users=[]}usersView()}
+$('uq').addEventListener('input',usersView);$('uf').addEventListener('change',usersView);
+
 // ---------- sponsored codes ----------
 let codes=[];
 const SITE='https://creasecricket.app/';
@@ -285,8 +313,8 @@ try{await Crease.saveContent(o);content={...content,...o};$('cmsg').textContent=
 async function load(){
 $('login').hidden=true;$('app').hidden=false;$('tabs').hidden=false;$('out').hidden=Crease.live?false:true;$('demo').hidden=Crease.live;
 try{[rows,content]=await Promise.all([Crease.listWaitlist(),Crease.getContent()])}catch(x){$('app').innerHTML='<p class="empty">Could not load data: '+esc(x.message||'')+'</p>';return}
-dash();list();fillContent();loadVisitors();loadCodes();
-const t=location.hash.slice(1);const b=$('tabs').querySelector(`[data-t="${['dash','list','codes','content'].includes(t)?t:'dash'}"]`);b.click()}
+dash();list();fillContent();loadVisitors();loadCodes();loadUsers();
+const t=location.hash.slice(1);const b=$('tabs').querySelector(`[data-t="${['dash','list','users','codes','content'].includes(t)?t:'dash'}"]`);b.click()}
 async function start(){
 if(window.Crease&&Crease.markAdminBrowser)Crease.markAdminBrowser();
 if(!window.Crease){document.body.insertAdjacentHTML('beforeend','<p class="empty">data.js did not load.</p>');return}
