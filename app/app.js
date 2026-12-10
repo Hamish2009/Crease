@@ -52,6 +52,7 @@ async function refresh() {
   const since = addDays(today(), -35);
   const [c, s, w] = await Promise.all([Store.checkins(since), Store.sessions(addDays(today(), -120)), Store.workouts(addDays(today(), -180))]);
   S.checkins = c; S.sessions = s; S.workouts = w; S.loaded = true;
+  await loadSquads();
 }
 
 // ---------- screens ----------
@@ -120,6 +121,8 @@ function setupView(root, editing) {
   root.innerHTML = `<form class="${editing ? "" : "auth"}" id="pf" novalidate>${editing ? "" : logo}
   <h1 style="${editing ? "font-size:22px;margin-bottom:16px" : ""}">${editing ? "Edit profile" : "Quick set-up."}</h1>
   ${editing ? "" : '<p class="lede">Three questions and you are in.</p>'}
+  <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">I'm a</span>
+  <div class="chips" id="prole" style="margin-top:8px"><button type="button" class="chip" data-v="player" aria-pressed="${p.role !== "coach"}">Player</button><button type="button" class="chip" data-v="coach" aria-pressed="${p.role === "coach"}">Coach</button></div></div>
   <label class="f">First name<input id="pn" maxlength="60" autocomplete="given-name" value="${esc(p.name || "")}" required></label>
   <label class="f">Club (optional)<input id="pc" maxlength="80" value="${esc(p.club || "")}"></label>
   <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">What do you mainly do?</span>
@@ -129,18 +132,20 @@ function setupView(root, editing) {
   <button class="btn" type="submit">${editing ? "Save" : "Let's go"}</button>
   ${editing ? '<button type="button" class="btn ghost" style="margin-top:8px" data-close>Cancel</button>' : ""}
   </form>`;
-  let skill = p.skill || "";
+  let skill = p.skill || "", role = p.role === "coach" ? "coach" : "player";
+  root.querySelectorAll("#prole .chip").forEach((b) => (b.onclick = () => { role = b.dataset.v; root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   root.querySelectorAll("#psk .chip").forEach((b) => (b.onclick = () => { skill = b.dataset.v; root.querySelectorAll("#psk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   $("pf").onsubmit = async (e) => {
     e.preventDefault();
     const name = $("pn").value.trim(); if (!name) return ($("perr").textContent = "Add your first name.");
     const t = $("pt").value === "" ? null : Math.max(0, Math.min(200, Math.round(Number($("pt").value))));
-    try { await Store.saveProfile(S.user.id, { name, club: $("pc").value.trim(), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
+    try { await Store.saveProfile(S.user.id, { name, role, club: $("pc").value.trim(), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
     catch (x) { $("perr").textContent = x.message || "Could not save. Try again."; }
   };
 }
 
 function home() {
+  if (S.profile.role === "coach") return coachHome();
   const t = today(), c = S.checkins.find((x) => x.day === t), L = load();
   const r = c ? (num(c.readiness) ?? readinessOf(c)) : null;
   const first = esc(S.profile.name.split(" ")[0]);
@@ -206,6 +211,7 @@ function me() {
   return `<div class="top"><h1 style="font-size:28px">Me</h1></div>
   <div class="card"><h2>${esc(p.name)}</h2><p class="soft" style="margin:0">${esc([p.skill ? p.skill[0].toUpperCase() + p.skill.slice(1) : "", p.club].filter(Boolean).join(" · ") || "No club yet")}</p>
   <p class="muted" style="margin:6px 0 14px;font-size:14px">${esc(S.user.email || "")}</p><button class="btn ghost" data-act="profile">Edit profile</button></div>
+  ${squadCard()}
   <div class="card"><h2>Add Crease to your home screen</h2><p class="soft" style="margin:0">iPhone: tap Share, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
   <div class="card"><h2>Your privacy</h2><p class="soft" style="margin:0 0 14px">Your check-ins, sleep and diary are private to you. Nobody else can see them.</p>
   <button class="btn danger" data-act="wipe">Delete all my Crease data</button></div>
@@ -351,6 +357,58 @@ function premiumSheet() {
   <button class="btn" data-close>Sounds good</button>`);
 }
 
+// ---------- coach accounts ----------
+async function loadSquads() {
+  try {
+    if (S.profile.role === "coach") {
+      S.squads = await Store.coachSquads();
+      S.overview = {};
+      await Promise.all(S.squads.map(async (q) => { S.overview[q.id] = await Store.squadOverview(q.id).catch(() => []); }));
+    }
+    S.joined = await Store.mySquads();
+  } catch (x) { S.squads = S.squads || []; S.joined = S.joined || []; }
+}
+function playerFlag(r) {
+  const o7 = Number(r.overs7) || 0, prev = Math.max(0, (Number(r.overs28) || 0) - o7) / 3, tgt = r.target || DEFAULT_TARGET[r.skill] || 25;
+  if (o7 > tgt) return ["var(--coral)", "Over limit"];
+  if (prev > 0 && o7 >= 10 && o7 / prev > 1.5) return ["var(--coral)", "Big jump"];
+  if (o7 > tgt * 0.85) return ["var(--gold)", "Near limit"];
+  return ["var(--lime)", "OK"];
+}
+const ago = (d) => { if (!d) return "No sessions yet"; const n = Math.round((new Date(today() + "T12:00:00") - new Date(d + "T12:00:00")) / 864e5); return n <= 0 ? "Trained today" : n === 1 ? "Trained yesterday" : `Last trained ${n} days ago`; };
+function coachHome() {
+  const first = esc(S.profile.name.split(" ")[0]);
+  const sq = S.squads || [];
+  return `<div class="top">${logo}<span class="hello">Coach ${first}</span></div>
+  <button class="cta" data-act="newsquad"><span>New squad<small>Get a code your players join with</small></span><span aria-hidden="true" style="font-size:24px">+</span></button>
+  ${sq.length ? "" : '<div class="card"><p class="empty" style="padding:8px">Make your first squad, then send the code to your players. They enter it under Me → Join a squad.</p></div>'}
+  ${sq.map((q) => { const rows = (S.overview && S.overview[q.id]) || []; return `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2 style="margin-bottom:2px">${esc(q.name)}</h2><span class="muted" style="font-size:14px">${rows.length} player${rows.length === 1 ? "" : "s"}</span></div>
+    <div style="text-align:right"><div class="muted" style="font-size:12px;font-weight:700">JOIN CODE</div><b style="font-size:24px;letter-spacing:.12em;color:var(--lime)">${esc(q.code)}</b></div></div>
+    <div style="display:flex;gap:8px;margin:12px 0 4px"><button class="btn ghost" style="min-height:42px;flex:1;width:auto" data-act="sharecode" data-v="${esc(q.code)}" data-n="${esc(q.name)}">Share code</button><button class="btn ghost" style="min-height:42px;width:auto;flex:none;padding:0 16px;color:var(--mut)" data-act="delsquad" data-v="${esc(q.id)}">Delete</button></div>
+    ${rows.map((r) => { const [c, lbl] = playerFlag(r), tgt = r.target || DEFAULT_TARGET[r.skill] || 25; return `<div class="entry"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:${c};margin-top:6px"></span><div style="flex:1"><div class="t">${esc(r.name || "Player")} <span class="m">· ${esc(r.skill || "")}</span></div>
+      <div class="m">${fmt(Number(r.overs7) || 0)} of ${tgt} overs this week · ${r.sessions7} session${r.sessions7 === 1 ? "" : "s"} · <b style="color:${c}">${lbl}</b></div><div class="m">${esc(ago(r.last_day))}</div></div>
+      <button class="x" data-act="kick" data-v="${esc(q.id)}" data-p="${esc(r.player_id)}" aria-label="Remove ${esc(r.name || "player")}">×</button></div>`; }).join("")}
+  </div>`; }).join("")}
+  <p class="note">You see training numbers only: overs, sessions and load. Players' sleep, check-ins and diary notes stay private to them.</p>`;
+}
+function newSquadSheet() {
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">New squad</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <label class="f">Squad name<input id="sqn" maxlength="60" placeholder="e.g. Under 15 Div 1"></label><p class="err" id="sqerr" role="alert"></p><button class="btn" id="sqsave">Create squad</button>`);
+  $("sqsave").onclick = async () => {
+    const n = $("sqn").value.trim(); if (!n) return ($("sqerr").textContent = "Give the squad a name.");
+    try { await Store.createSquad(n); await loadSquads(); closeSheet(); render(); toast("Squad made. Share the code!"); }
+    catch (x) { $("sqerr").textContent = /coaches/.test(x.message || "") ? "Set your role to Coach in Me → Edit profile first." : /squad|function/i.test(x.message || "") && /not find|does not exist/i.test(x.message || "") ? "Coach accounts are still being switched on. Try again soon." : (x.message || "Could not create. Try again."); }
+  };
+}
+function squadCard() {
+  const j = S.joined || [];
+  return `<div class="card"><h2>My coach</h2>
+  ${j.length ? j.map((q) => `<div class="entry"><div style="flex:1"><div class="t">${esc(q.squad)}</div><div class="m">Coach ${esc(q.coach || "")}</div></div><button class="btn ghost" style="width:auto;min-height:40px" data-act="leave" data-v="${esc(q.squad_id)}">Leave</button></div>`).join("") : '<p class="soft" style="margin:0 0 10px">Got a code from your coach? Join their squad so they can see your training load.</p>'}
+  <div style="display:flex;gap:8px;margin-top:10px"><label style="flex:1"><span style="position:absolute;left:-9999px">Squad code</span><input id="jcode" maxlength="6" autocomplete="off" placeholder="Squad code" style="text-transform:uppercase;letter-spacing:.1em"></label><button class="btn" style="width:auto" data-act="join">Join</button></div>
+  <p class="note" style="margin:10px 0 0">Coaches see your overs, sessions and load. Never your sleep, check-ins or diary notes. You can leave any time.</p></div>`;
+}
+
 // ---------- sheets ----------
 function openSheet(html) { $("sheet-body").innerHTML = html; $("sheet").hidden = false; const f = $("sheet-body").querySelector("input,button"); if (f) f.focus(); }
 function closeSheet() { $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
@@ -435,6 +493,23 @@ document.addEventListener("click", async (e) => {
   else if (a === "log") logSheet();
   else if (a === "wipe") wipeSheet();
   else if (a === "analyse") analyseSheet();
+  else if (a === "newsquad") newSquadSheet();
+  else if (a === "sharecode") { const msg = `Join my squad "${t.dataset.n}" on Crease: open creasecricket.app/app, sign up, then go to Me and enter code ${t.dataset.v}`; try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast("Copied, paste it to your players"); } } catch (x) {} }
+  else if (a === "delsquad" || a === "kick" || a === "leave") {
+    if (t.dataset.armed !== "1") { t.dataset.armed = "1"; t.dataset.old = t.textContent; t.textContent = a === "kick" ? "Remove?" : "Sure?"; t.style.color = "var(--coral)"; setTimeout(() => { if (t.isConnected) { t.dataset.armed = ""; t.textContent = t.dataset.old; t.style.color = ""; } }, 3000); return; }
+    try {
+      if (a === "delsquad") await Store.deleteSquad(t.dataset.v);
+      else if (a === "kick") await Store.removeMember(t.dataset.v, t.dataset.p);
+      else await Store.leaveSquad(t.dataset.v, S.user.id);
+      await loadSquads(); render(); toast(a === "leave" ? "You left the squad" : a === "kick" ? "Player removed" : "Squad deleted");
+    } catch (x) { toast("Could not do that. Try again."); }
+  }
+  else if (a === "join") {
+    const code = ($("jcode").value || "").trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) return toast("Codes are 6 letters and numbers");
+    try { const r = await Store.joinSquad(code); await loadSquads(); render(); toast(`Joined ${r.squad}`); }
+    catch (x) { toast(/no squad/.test(x.message || "") ? "No squad with that code" : /own squad/.test(x.message || "") ? "That's your own squad" : "Could not join. Try again."); }
+  }
   else if (a === "plan") { await choosePlan(t.dataset.v); }
   else if (a === "changeplan") { S.pickPlan = true; render(); }
   else if (a === "cancelplan") { S.pickPlan = false; render(); }

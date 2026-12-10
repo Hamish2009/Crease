@@ -51,7 +51,7 @@ window.Store = (() => {
     fail(error); return data;
   }
   async function saveProfile(id, p) {
-    const row = { id, name: p.name, role: "player", club: p.club || null, skill: p.skill || null, weekly_overs_target: p.weekly_overs_target ?? null };
+    const row = { id, name: p.name, role: p.role === "coach" ? "coach" : "player", club: p.club || null, skill: p.skill || null, weekly_overs_target: p.weekly_overs_target ?? null };
     if (!live) { const d = demo(); d.profile = { ...d.profile, ...row }; save(d); return; }
     const { error } = await sb.from("profiles").upsert(row); fail(error);
   }
@@ -117,11 +117,51 @@ window.Store = (() => {
     const { data, error } = await sb.rpc("is_admin"); if (error) return false; return !!data;
   }
 
+  // ---------- squads (coach accounts) ----------
+  const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); fail(error); return data; };
+  const dq = () => { const d = demo(); d.squads = d.squads || []; return d; };
+  async function coachSquads() {
+    if (!live) return dq().squads;
+    const { data, error } = await sb.from("squads").select("id,name,code,created_at").order("created_at");
+    if (error && /squads/.test(error.message || "")) return [];
+    fail(error); return data || [];
+  }
+  async function createSquad(name) {
+    if (!live) { const d = dq(); const sq = { id: uid(), name, code: Math.random().toString(36).slice(2, 8).toUpperCase(), created_at: new Date().toISOString() }; d.squads.push(sq); save(d); return sq; }
+    return rpc("create_squad", { p_name: name });
+  }
+  async function deleteSquad(id) {
+    if (!live) { const d = dq(); d.squads = d.squads.filter((x) => x.id !== id); save(d); return; }
+    const { error } = await sb.from("squads").delete().eq("id", id); fail(error);
+  }
+  async function squadOverview(id) {
+    if (!live) return [{ player_id: "p1", name: "Sample player", skill: "fast bowler", target: 25, overs7: 28, overs28: 60, sessions7: 4, last_day: new Date().toLocaleDateString("en-CA") }];
+    return (await rpc("squad_overview", { p_squad: id })) || [];
+  }
+  async function removeMember(squadId, playerId) {
+    if (!live) return;
+    const { error } = await sb.from("squad_members").delete().eq("squad_id", squadId).eq("player_id", playerId); fail(error);
+  }
+  async function mySquads() {
+    if (!live) return dq().joined || [];
+    const { data, error } = await sb.rpc("my_squads");
+    if (error && /my_squads/.test(error.message || "")) return [];
+    fail(error); return data || [];
+  }
+  async function joinSquad(code) {
+    if (!live) { const d = dq(); d.joined = (d.joined || []).concat([{ squad_id: uid(), squad: "Demo squad", coach: "Coach", joined_at: new Date().toISOString() }]); save(d); return { squad: "Demo squad", coach: "Coach" }; }
+    return rpc("join_squad", { p_code: code });
+  }
+  async function leaveSquad(squadId, playerId) {
+    if (!live) { const d = dq(); d.joined = (d.joined || []).filter((x) => x.squad_id !== squadId); save(d); return; }
+    const { error } = await sb.from("squad_members").delete().eq("squad_id", squadId).eq("player_id", playerId); fail(error);
+  }
+
   async function deleteAll(id) {
     if (!live) { save({ user: demo().user, profile: null, checkins: [], sessions: [] }); return; }
     for (const t of ["sessions", "checkins", "workouts"]) { const { error } = await sb.from(t).delete().eq("user_id", id); fail(error); }
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, countAnalysis, isAdmin };
+  return { live, user, signUp, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, countAnalysis, isAdmin, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
 })();
