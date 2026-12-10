@@ -260,44 +260,61 @@ function me() {
 }
 
 // ---------- gym ----------
-const P = () => GYM.PLANS[S.profile.gym_plan];
-async function choosePlan(key) {
-  try { await Store.setPlan(S.user.id, key); S.profile = { ...S.profile, gym_plan: key }; S.pickPlan = false; render(); toast(GYM.PLANS[key].name + " plan picked"); }
+// Players can pick more than one plan (e.g. Bowl faster + Fitness). Saved as "faster,fitness".
+const planKeys = () => String(S.profile.gym_plan || "").split(",").filter((k) => GYM.PLANS[k]);
+const P = (k) => GYM.PLANS[k || planKeys()[0]];
+async function savePlans(keys) {
+  const v = keys.join(",");
+  try { await Store.setPlan(S.user.id, v); S.profile = { ...S.profile, gym_plan: v }; S.pickPlan = false; S.planDraft = null; render(); toast(keys.length > 1 ? `${keys.length} plans picked. They take turns.` : GYM.PLANS[keys[0]].name + " plan picked"); }
   catch (x) { toast(/gym_plan/.test(x.message || "") ? "Gym plans are still being switched on. Try again soon." : "Could not save. Try again."); }
 }
 function lastFor(name) {
   for (const w of S.workouts) { const e = (w.sets || []).find((x) => x.ex === name); if (e) return e; }
   return null;
 }
-function nextKey() {
-  const done = S.workouts.filter((w) => w.plan === S.profile.gym_plan);
-  if (!done.length) return "A";
-  return { A: "B", B: "C", C: "A" }[done[0].workout] || "A";
+// One rotation across all your plans: faster A, fitness A, faster B, fitness B, ...
+function rotation() { const ks = planKeys(), out = []; for (const w of ["A", "B", "C"]) for (const k of ks) out.push([k, w]); return out; }
+function nextUp() {
+  const rot = rotation(), ks = planKeys();
+  const last = S.workouts.find((w) => ks.includes(w.plan));
+  if (!last) return rot[0];
+  const i = rot.findIndex(([k, w]) => k === last.plan && w === last.workout);
+  return rot[(i + 1) % rot.length];
 }
+function weekTarget() { return Math.min(5, planKeys().length > 1 ? 4 : 3); }
 function gymView() {
-  if (!P() || S.pickPlan) {
-    return `<div class="top"><h1 style="font-size:28px">Gym plans</h1>${P() ? '<button class="link" data-act="cancelplan">Cancel</button>' : ""}</div>
-    ${P() ? "" : drillsCard()}
-    <p class="soft" style="margin:0 0 14px">Pick a goal. You get three short sessions a week, and Crease tells you exactly what to beat each time.</p>
-    ${Object.entries(GYM.PLANS).map(([k, p]) => `<button class="card" data-act="plan" data-v="${k}" style="display:block;width:100%;text-align:left;border:2px solid ${S.profile.gym_plan === k ? p.color : "transparent"}">
-      <h2 style="color:${p.color}">${esc(p.name)}</h2><p class="soft" style="margin:0 0 8px">${esc(p.blurb)}</p>
-      <p class="muted" style="margin:0;font-size:14px">${Object.values(p.workouts).map((w) => esc(w[0])).join(" · ")}</p></button>`).join("")}
+  const ks = planKeys();
+  if (!ks.length || S.pickPlan) {
+    const draft = S.planDraft || ks.slice();
+    S.planDraft = draft;
+    return `<div class="top"><h1 style="font-size:28px">Gym plans</h1>${ks.length ? '<button class="link" data-act="cancelplan">Cancel</button>' : ""}</div>
+    ${ks.length ? "" : drillsCard()}
+    <p class="soft" style="margin:0 0 14px">Pick one goal, or put a few together (like Bowl faster + Fitness). They take turns, and Crease tells you exactly what to beat each time.</p>
+    ${Object.entries(GYM.PLANS).map(([k, p]) => { const on = draft.includes(k); return `<button class="card" data-act="plan" data-v="${k}" aria-pressed="${on}" style="display:block;width:100%;text-align:left;border:2px solid ${on ? p.color : "transparent"}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="color:${p.color};margin:0">${esc(p.name)}</h2><span aria-hidden="true" style="flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;${on ? `background:${p.color};color:#000` : "border:2px solid var(--line)"}">${on ? "✓" : ""}</span></div>
+      <p class="soft" style="margin:8px 0 8px">${esc(p.blurb)}</p>
+      <p class="muted" style="margin:0;font-size:14px">${Object.values(p.workouts).map((w) => esc(w[0])).join(" · ")}</p></button>`; }).join("")}
+    ${draft.length > 2 ? `<p class="note" style="color:var(--gold)">That's a lot on top of cricket. Two plans is plenty for most players.</p>` : ""}
+    <button class="btn" data-act="saveplans" ${draft.length ? "" : "disabled"}>${draft.length > 1 ? `Use these ${draft.length} plans` : draft.length ? "Use this plan" : "Pick at least one"}</button>
     <p class="note">Learn each exercise from a coach or trained adult first. Under 16? Keep the weights light and make every rep perfect.</p>`;
   }
-  const p = P(), nk = nextKey();
-  const mine = S.workouts.filter((w) => w.plan === S.profile.gym_plan);
+  const [nk, nw] = nextUp();
+  const mine = S.workouts.filter((w) => ks.includes(w.plan));
   const dr = drillsCard();
-  const wk = addDays(today(), -6), thisWeek = mine.filter((w) => w.day >= wk).length;
-  return `<div class="top"><h1 style="font-size:28px">Gym</h1><button class="link" data-act="changeplan">Change plan</button></div>
+  const wk = addDays(today(), -6), thisWeek = mine.filter((w) => w.day >= wk).length, tgt = weekTarget();
+  return `<div class="top"><h1 style="font-size:28px">Gym</h1><button class="link" data-act="changeplan">Change plans</button></div>
   ${dr}
-  <div class="card" style="border:2px solid ${p.color}"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR PLAN</div>
-  <h2 style="color:${p.color};font-size:24px;margin:4px 0 6px">${esc(p.name)}</h2><p class="soft" style="margin:0">${thisWeek} of 3 sessions done this week.</p></div>
-  ${Object.entries(p.workouts).map(([k, [title, exs]]) => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-    <div><div class="muted" style="font-size:13px;font-weight:700">SESSION ${k}${k === nk ? ' · <span style="color:var(--lime)">UP NEXT</span>' : ""}</div><h2 style="margin:2px 0 0">${esc(title)}</h2></div>
-    <button class="btn" style="width:auto;${k === nk ? "" : "background:var(--s2);color:var(--ink)"}" data-act="workout" data-v="${k}">Start</button></div>
-    <p class="muted" style="margin:10px 0 0;font-size:14px">${exs.map((e) => esc(e[0])).join(" · ")}</p></div>`).join("")}
+  <div class="card" style="border:2px solid ${P(nk).color}"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR PLAN${ks.length > 1 ? "S" : ""}</div>
+  <h2 style="font-size:22px;margin:4px 0 6px">${ks.map((k) => `<span style="color:${GYM.PLANS[k].color}">${esc(GYM.PLANS[k].name)}</span>`).join(' <span class="muted">+</span> ')}</h2>
+  <p class="soft" style="margin:0">${thisWeek} of ${tgt} sessions done this week.${ks.length > 1 ? " Your plans take turns, so just do whatever's up next." : ""}</p>
+  <button class="btn" style="margin-top:12px" data-act="workout" data-v="${nk}:${nw}">Start up next: ${esc(P(nk).workouts[nw][0])}</button></div>
+  ${ks.map((k) => { const p = GYM.PLANS[k]; return `${ks.length > 1 ? `<div class="daytitle" style="color:${p.color}">${esc(p.name)}</div>` : ""}
+  ${Object.entries(p.workouts).map(([w, [title, exs]]) => { const up = k === nk && w === nw; return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <div><div class="muted" style="font-size:13px;font-weight:700">SESSION ${w}${up ? ' · <span style="color:var(--lime)">UP NEXT</span>' : ""}</div><h2 style="margin:2px 0 0">${esc(title)}</h2></div>
+    <button class="btn" style="width:auto;${up ? "" : "background:var(--s2);color:var(--ink)"}" data-act="workout" data-v="${k}:${w}">Start</button></div>
+    <p class="muted" style="margin:10px 0 0;font-size:14px">${exs.map((e) => esc(e[0])).join(" · ")}</p></div>`; }).join("")}`; }).join("")}
   <div class="daytitle">Recent workouts</div>
-  <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${esc(nice(w.day))} · ${(w.sets || []).length} exercises</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start session A.</p>'}</div>
+  <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const p = GYM.PLANS[w.plan], wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${ks.length > 1 ? esc(p.name) + " · " : ""}${esc(nice(w.day))} · ${(w.sets || []).length} exercises</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start what\'s up next.</p>'}</div>
   <p class="note">Learn each exercise from a coach or trained adult first. Stop if anything hurts sharply, and tell an adult.</p>`;
 }
 function drillsCard() {
@@ -310,8 +327,10 @@ function drillsCard() {
     <div style="display:flex;flex-direction:column;align-items:flex-end"><button class="x" data-act="drilldone" data-v="${i}" style="font-size:13px;font-weight:700;color:${d.done === t ? "var(--lime)" : "var(--mut)"}" aria-label="Mark ${esc(d.name)} done today">${d.done === t ? "✓ Done" : "Done?"}</button>
     <button class="x" data-act="drilldel" data-v="${i}" aria-label="Remove ${esc(d.name)}">×</button></div></div>`).join("")}</div>`;
 }
-function workoutSheet(key) {
-  const p = P(), [title, exs] = p.workouts[key];
+function workoutSheet(v) {
+  const [pk, key] = String(v).includes(":") ? String(v).split(":") : [planKeys()[0], v];
+  const p = GYM.PLANS[pk]; if (!p || !p.workouts[key]) return;
+  const [title, exs] = p.workouts[key];
   const rows = exs.map((ex, i) => {
     const [name, sets, lo, hi, unit, cue] = ex, last = lastFor(name), sg = GYM.suggest(ex, last);
     const weighted = !GYM.isTime(unit) && !GYM.isDist(unit);
@@ -339,7 +358,7 @@ function workoutSheet(key) {
     const mins = $("wm").value === "" ? null : Math.max(0, Math.min(300, Math.round(Number($("wm").value))));
     const b = $("wsave"); b.disabled = true;
     try {
-      await Store.addWorkout({ day: today(), plan: S.profile.gym_plan, workout: key, sets });
+      await Store.addWorkout({ day: today(), plan: pk, workout: key, sets });
       await Store.addSession({ day: today(), kind: "gym", minutes: mins, overs: null, effort, went_well: `${p.name} · Session ${key}: ${title} (${sets.length} exercises)`, work_on: null });
       await refresh(); closeSheet(); render(); toast("Workout saved. Nice work!");
     } catch (x) { $("werr").textContent = /workouts/.test(x.message || "") ? "Gym plans are still being switched on. Try again soon." : (x.message || "Could not save. Try again."); b.disabled = false; }
@@ -1206,9 +1225,10 @@ document.addEventListener("click", async (e) => {
     try { const r = await Store.joinSquad(code); await loadSquads(); render(); toast(`Joined ${r.squad}`); }
     catch (x) { toast(/no squad/.test(x.message || "") ? "No squad with that code" : /own squad/.test(x.message || "") ? "That's your own squad" : "Could not join. Try again."); }
   }
-  else if (a === "plan") { await choosePlan(t.dataset.v); }
-  else if (a === "changeplan") { S.pickPlan = true; render(); }
-  else if (a === "cancelplan") { S.pickPlan = false; render(); }
+  else if (a === "plan") { const d = S.planDraft || planKeys(), k = t.dataset.v; S.planDraft = d.includes(k) ? d.filter((x) => x !== k) : d.concat(k); render(); }
+  else if (a === "saveplans") { if ((S.planDraft || []).length) await savePlans(S.planDraft); }
+  else if (a === "changeplan") { S.pickPlan = true; S.planDraft = planKeys(); render(); }
+  else if (a === "cancelplan") { S.pickPlan = false; S.planDraft = null; render(); }
   else if (a === "workout") workoutSheet(t.dataset.v);
   else if (a === "planfocus") planFocusSheet(t.dataset.v);
   else if (a === "focusdone" || a === "focusdel") {

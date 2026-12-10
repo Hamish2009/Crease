@@ -76,6 +76,28 @@ window.GYM = (() => {
       }
     }
   };
+  PLANS.fitness = {
+    name: "Fitness", color: "#F5C451",
+    blurb: "Running between wickets, repeat sprints and an engine that lasts all day in the field. No gym needed, just a bit of grass.",
+    workouts: {
+      A: ["Speed between wickets", [
+        ["Sprint starts (20 m)", 4, 4, 6, "reps", "From a batting stance, explode out. Walk back to rest."],
+        ["Run a three (three 20 m lengths)", 3, 2, 4, "reps", "Turn low and fast, bat hand reaching for the crease. Rest 1 minute."],
+        ["Lateral shuffle", 3, 15, 30, "secs", "Low and quick, like moving in the field. Don't cross your feet."],
+        ["A-skips", 3, 20, 30, "metres", "Knee up, quick foot strike under your hip."],
+        ["Plank", 3, 30, 45, "secs", "Squeeze glutes, don't sag."]]],
+      B: ["Repeat sprints", [
+        ["30 m sprints", 2, 5, 8, "reps", "Flat out, walk back slowly as your rest."],
+        ["Field and throw shuttles", 3, 4, 6, "reps", "Sprint 15 m, pick up, turn and pretend to throw. Jog back."],
+        ["Burpees", 3, 6, 10, "reps", "Steady rhythm, land softly."],
+        ["Mountain climbers", 3, 20, 40, "secs", "Hips low, knees drive fast."]]],
+      C: ["Engine", [
+        ["Tempo runs (100 m)", 1, 6, 10, "reps", "Run 100 m at about 70%, walk 50 m, go again."],
+        ["Skipping (rope or pretend)", 3, 60, 120, "secs", "Light on your toes. Good for footwork too."],
+        ["Bear crawl", 3, 10, 20, "metres", "Knees just off the ground, back flat."],
+        ["Side plank", 3, 20, 40, "secs/side", "Straight line from head to heels."]]]
+    }
+  };
   const isTime = (u) => u.startsWith("secs");
   const isDist = (u) => u === "metres";
   const unitShort = (u) => (isTime(u) ? "s" : isDist(u) ? "m" : "reps") + (u.endsWith("/side") ? " each side" : "");
