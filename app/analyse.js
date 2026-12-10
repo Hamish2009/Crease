@@ -10,11 +10,14 @@ async function getLandmarker() {
   const { FilesetResolver, PoseLandmarker } = await import(MP + "/vision_bundle.mjs");
   const files = await FilesetResolver.forVisionTasks(MP + "/wasm");
   const make = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-  try { landmarker = await make("GPU"); } catch (e) { landmarker = await make("CPU"); }
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+  if (!ios) { try { landmarker = await timeout(make("GPU"), 10000); return landmarker; } catch (e) { /* fall back to CPU */ } }
+  landmarker = await make("CPU"); // iPhones are more reliable on CPU
   return landmarker;
 }
 
-const seek = (v, t) => new Promise((res) => { const on = () => { v.removeEventListener("seeked", on); res(); }; v.addEventListener("seeked", on); v.currentTime = t; });
+const seek = (v, t) => new Promise((res) => { let done = false; const on = () => { if (done) return; done = true; v.removeEventListener("seeked", on); res(); }; v.addEventListener("seeked", on); setTimeout(on, 1500); v.currentTime = t; });
 function angle(a, b, c) { // angle at b, in degrees, using x/y (image is not square, so scale x by aspect)
   const v1 = [a.x - b.x, a.y - b.y], v2 = [c.x - b.x, c.y - b.y];
   const d = Math.hypot(...v1) * Math.hypot(...v2); if (!d) return null;
@@ -23,14 +26,25 @@ function angle(a, b, c) { // angle at b, in degrees, using x/y (image is not squ
 
 // Read the clip frame by frame and track the body. opts: { arm: "right" | "left" }
 export async function analyse(file, opts, progress) {
-  progress("Loading body tracking…", 0.02);
-  const lm = await getLandmarker();
+  progress("Loading body tracking (first time can take a minute)…", 0.02);
+  const lm = await Promise.race([getLandmarker(), new Promise((_, rej) => setTimeout(() => rej(new Error("Body tracking didn't load. Check your internet, close the app fully and try again.")), 90000))]);
+  progress("Opening your video…", 0.04);
   const url = URL.createObjectURL(file);
-  const v = document.createElement("video"); v.src = url; v.muted = true; v.playsInline = true; v.preload = "auto";
-  await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("Couldn't open that video. Try an MP4 or a clip filmed on your phone's camera.")); });
+  // iPhones only load video frames for a video that is on the page and has been "played" once.
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.preload = "auto";
+  v.style.cssText = "position:fixed;left:-10px;top:-10px;width:2px;height:2px;opacity:0;pointer-events:none";
+  document.body.appendChild(v); v.src = url; v.load();
+  const cleanup = () => { try { v.pause(); v.remove(); } catch (e) {} URL.revokeObjectURL(url); };
+  try {
+    await Promise.race([
+      new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error("Couldn't open that video. Try a clip filmed on your phone's camera.")); }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("That video took too long to open. Try a shorter clip.")), 20000))]);
+    try { await v.play(); v.pause(); } catch (e) { /* some browsers block this; seeking still works */ }
+  } catch (e) { cleanup(); throw e; }
   const dur = v.duration;
-  if (!isFinite(dur) || dur < 0.5) throw new Error("That clip is too short.");
-  if (dur > 20) throw new Error("Keep clips under 20 seconds: just the run-up and delivery.");
+  if (!isFinite(dur) || dur < 0.5) { cleanup(); throw new Error("That clip is too short."); }
+  if (dur > 20) { cleanup(); throw new Error("Keep clips under 20 seconds: just the run-up and delivery. Trim it in Photos first."); }
   const W = v.videoWidth, H = v.videoHeight;
   let ts = 0; // VIDEO mode needs ever-increasing timestamps, even when we jump back
   const grab = async (t) => {
@@ -46,7 +60,7 @@ export async function analyse(file, opts, progress) {
     if (f.p && f.p[wr].vis > 0.3 && f.p[wr].y < f.p[sh].y && f.p[wr].y < best) { best = f.p[wr].y; tr = t; }
     progress("Finding your delivery…", 0.05 + 0.45 * (t / dur));
   }
-  if (tr === null) { URL.revokeObjectURL(url); throw new Error("Couldn't find your release. Make sure your whole body and bowling arm are in the shot, and check you picked the right arm."); }
+  if (tr === null) { cleanup(); throw new Error("Couldn't find your release. Make sure your whole body and bowling arm are in the shot, and check you picked the right arm."); }
   // Pass 2: 30 frames a second, only around the delivery (0.7 s before to 0.3 s after).
   const frames = [], t0 = Math.max(0, tr - 0.7), t1 = Math.min(dur, tr + 0.3);
   for (let t = t0; t <= t1; t += 1 / 30) {
@@ -55,9 +69,9 @@ export async function analyse(file, opts, progress) {
   }
   progress("Measuring…", 0.95);
   const res = measure(frames, opts, W, H);
-  if (res.error) { URL.revokeObjectURL(url); throw new Error(res.error); }
+  if (res.error) { cleanup(); throw new Error(res.error); }
   res.image = await snapshot(v, frames[res.releaseIdx], res, W, H, opts);
-  URL.revokeObjectURL(url);
+  cleanup();
   return res;
 }
 
