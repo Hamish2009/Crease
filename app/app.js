@@ -647,19 +647,56 @@ function breatheSheet() {
 }
 
 // ---------- share card: an Instagram-story image of a speed ----------
+const CARD_F = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+function cardLogo(g, x, y, size) {
+  const F = CARD_F, k = size / 88;
+  g.save(); g.textAlign = "left"; g.lineWidth = 9 * k; g.strokeStyle = "#C8F031"; g.beginPath(); g.arc(x, y, 40 * k, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "#F2F5F3"; [-11, 0, 11].forEach((dx) => g.fillRect(x + (dx - 3) * k, y - 15 * k, 6 * k, 34 * k));
+  g.font = `800 ${size}px ${F}`; g.fillText("crease", x + 66 * k, y + 30 * k);
+  g.fillStyle = "#C8F031"; g.fillText(".", x + 66 * k + g.measureText("crease").width, y + 30 * k); g.restore();
+}
+function cardDate() { return new Date().toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" }); }
+// Draw a photo or video frame so it fills the whole canvas (like a phone wallpaper).
+function drawCover(g, src, W, H) {
+  const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+  if (!sw || !sh) return;
+  const sc = Math.max(W / sw, H / sh), dw = sw * sc, dh = sh * sc;
+  g.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
+}
+// Strava-style overlay: stats over the bottom of your own photo or video, on a see-through background.
+function drawOverlay(kmh, { isPb = false, name = "" } = {}) {
+  const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"), F = CARD_F;
+  const top = g.createLinearGradient(0, 0, 0, 360); top.addColorStop(0, "rgba(0,0,0,.55)"); top.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = top; g.fillRect(0, 0, W, 360);
+  const bot = g.createLinearGradient(0, H - 900, 0, H); bot.addColorStop(0, "rgba(0,0,0,0)"); bot.addColorStop(1, "rgba(0,0,0,.8)"); g.fillStyle = bot; g.fillRect(0, H - 900, W, 900);
+  cardLogo(g, 110, 170, 70);
+  g.textAlign = "left"; g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 18;
+  g.fillStyle = "#C8F031"; g.font = `800 40px ${F}`; g.fillText(isPb ? "NEW PB · BOWLING SPEED" : "BOWLING SPEED", 80, H - 560);
+  g.fillStyle = "#fff"; g.font = `800 300px ${F}`; g.fillText(String(kmh), 66, H - 290);
+  const w = g.measureText(String(kmh)).width; g.font = `700 72px ${F}`; g.fillText("km/h", 66 + w + 20, H - 300);
+  g.font = `700 44px ${F}`; g.fillStyle = "rgba(255,255,255,.85)"; g.fillText((name ? name + " · " : "") + cardDate(), 80, H - 200);
+  g.fillStyle = "#C8F031"; g.font = `800 44px ${F}`; g.fillText("creasecricket.app", 80, H - 120);
+  return c;
+}
+// Sticker: just the stats with no background, to paste on top of your own Instagram or TikTok story.
+function drawSticker(kmh, { isPb = false, name = "" } = {}) {
+  const W = 900, H = 560, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"), F = CARD_F;
+  g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 22; g.textAlign = "center";
+  cardLogo(g, W / 2 - 120, 70, 56);
+  g.fillStyle = "#C8F031"; g.font = `800 34px ${F}`; g.fillText(isPb ? "NEW PB · BOWLING SPEED" : "BOWLING SPEED", W / 2, 180);
+  g.fillStyle = "#fff"; g.font = `800 230px ${F}`; g.fillText(String(kmh), W / 2 - 70, 400);
+  const w = g.measureText(String(kmh)).width; g.textAlign = "left"; g.font = `700 60px ${F}`; g.fillText("km/h", W / 2 - 70 + w / 2 + 14, 395);
+  g.textAlign = "center"; g.font = `700 36px ${F}`; g.fillStyle = "#fff"; g.fillText((name ? name + " · " : "") + "creasecricket.app", W / 2, 490);
+  return c;
+}
 function drawSpeedCard(kmh, { isPb = false, name = "" } = {}) {
   const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H;
-  const g = c.getContext("2d"), F = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const g = c.getContext("2d"), F = CARD_F;
   const LIME = "#C8F031", INK = "#F2F5F3", MUT = "#9AA59F", TRACK = "#1C2320";
   const bg = g.createRadialGradient(W / 2, 760, 80, W / 2, 760, 1100); bg.addColorStop(0, "#16201A"); bg.addColorStop(1, "#000"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
   g.textAlign = "center"; g.textBaseline = "alphabetic";
-  // logo: three stumps in a ring, then the wordmark
-  const lx = W / 2 - 150, ly = 200;
-  g.lineWidth = 9; g.strokeStyle = LIME; g.beginPath(); g.arc(lx, ly, 40, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = INK; [-11, 0, 11].forEach((dx) => g.fillRect(lx + dx - 3, ly - 15, 6, 34));
-  g.font = `800 88px ${F}`; g.textAlign = "left"; g.fillStyle = INK; g.fillText("crease", lx + 66, ly + 30);
-  g.fillStyle = LIME; g.fillText(".", lx + 66 + g.measureText("crease").width, ly + 30); g.textAlign = "center";
-  // speed ring, filled out of 160 km/h
+  cardLogo(g, W / 2 - 150, 200, 88);
   const cx = W / 2, cy = 860, r = 330, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5, frac = Math.max(0.04, Math.min(1, kmh / 160));
   g.lineCap = "round"; g.lineWidth = 46; g.strokeStyle = TRACK; g.beginPath(); g.arc(cx, cy, r, a0, a0 + sweep); g.stroke();
   g.strokeStyle = LIME; g.beginPath(); g.arc(cx, cy, r, a0, a0 + sweep * frac); g.stroke();
@@ -672,41 +709,115 @@ function drawSpeedCard(kmh, { isPb = false, name = "" } = {}) {
     g.fillStyle = "#000"; g.fillText(t, cx, y);
   }
   if (name) { g.fillStyle = INK; g.font = `800 72px ${F}`; g.fillText(name, cx, 1420); }
-  g.fillStyle = MUT; g.font = `600 44px ${F}`;
-  g.fillText(new Date().toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" }), cx, name ? 1500 : 1440);
+  g.fillStyle = MUT; g.font = `600 44px ${F}`; g.fillText(cardDate(), cx, name ? 1500 : 1440);
   g.fillStyle = INK; g.font = `700 50px ${F}`; g.fillText("How fast do you bowl?", cx, 1700);
   g.fillStyle = LIME; g.font = `800 50px ${F}`; g.fillText("creasecricket.app", cx, 1780);
   return c;
 }
-function shareSpeedSheet(kmh, isPb) {
-  let showName = false; const first = String(S.profile.name || "").trim().split(/\s+/)[0] || "";
+// Record a video with the stats on top (up to 15 seconds), right here on the phone.
+async function recordOverlayVideo(file, overlay, progress) {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw new Error("This phone can't make videos here. Use a photo or the sticker instead.");
+  const types = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+  const mime = types.find((t) => MediaRecorder.isTypeSupported(t));
+  if (!mime) throw new Error("This phone can't make videos here. Use a photo or the sticker instead.");
+  const v = document.createElement("video"); v.src = URL.createObjectURL(file); v.muted = true; v.playsInline = true;
+  v.style.cssText = "position:fixed;left:-9999px;width:2px;height:2px"; document.body.appendChild(v);
+  await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("Couldn't open that video.")); });
+  const W = 720, H = 1280, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+  const rec = new MediaRecorder(c.captureStream(30), { mimeType: mime, videoBitsPerSecond: 6e6 }), chunks = [];
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const len = Math.min(15, v.duration || 15);
+  const draw = () => { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); drawCover(g, v, W, H); g.drawImage(overlay, 0, 0, W, H); };
+  draw(); rec.start(250); v.currentTime = 0; await v.play();
+  await new Promise((res) => {
+    const step = () => { draw(); progress && progress(Math.min(1, v.currentTime / len)); if (v.ended || v.currentTime >= len) return res(); requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  v.pause(); await new Promise((res) => { rec.onstop = res; rec.stop(); });
+  URL.revokeObjectURL(v.src); v.remove();
+  return new Blob(chunks, { type: mime.split(";")[0] });
+}
+function shareSpeedSheet(kmh, isPb, clip) {
+  let showName = false, style = "card", photo = null, video = clip || null, blob = null, busy = false;
+  const first = String(S.profile.name || "").trim().split(/\s+/)[0] || "";
+  const STYLES = [["card", "Card"], ["photo", "My photo"], ["video", "My video"], ["sticker", "Sticker"]];
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Share your speed</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <img id="shimg" alt="Your speed card: ${kmh} km/h" style="display:block;width:62%;margin:0 auto 12px;border-radius:16px;border:1px solid var(--line)">
+  <div role="radiogroup" aria-label="Style" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px">${STYLES.map(([k, l]) => `<button class="btn ${k === style ? "" : "ghost"}" data-st="${k}" role="radio" aria-checked="${k === style}" style="min-height:44px;padding:6px 4px;font-size:14px">${l}</button>`).join("")}</div>
+  <div id="shpick"></div>
+  <div id="shprev" style="display:grid;place-items:center;margin-bottom:12px"></div>
   ${first ? `<label style="display:flex;align-items:center;gap:10px;margin:0 0 12px;font-weight:600;min-height:44px"><input type="checkbox" id="shname" style="width:22px;height:22px"> Put my first name on it</label>` : ""}
   <button class="btn" id="shgo">Share to Instagram or TikTok</button><button class="btn ghost" id="shsave" style="margin-top:8px">Save to camera roll</button>
-  <p class="note" style="margin-top:10px">Tap Share, then pick Instagram or TikTok. The caption is copied for you, so just paste it in. Made for stories. Only the speed, date and Crease logo are on it${first ? ", plus your first name if you tick the box" : ""}.</p>`);
-  let blob = null;
-  const make = () => new Promise((res) => (blob = null, drawSpeedCard)(kmh, { isPb, name: showName ? first : "" }).toBlob((b) => { blob = b; $("shimg").src = URL.createObjectURL(b); res(); }, "image/png"));
-  make();
-  if ($("shname")) $("shname").onchange = (e) => { showName = e.target.checked; make(); };
-  const fname = `crease-speed-${kmh}.png`;
-  const download = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click(); a.remove(); };
-  // Share only the image (no text). With text attached, iPhones often send just the words, so Instagram and TikTok never get the picture.
+  <p class="note" id="shnote" style="margin-top:10px"></p>`);
+  const opts = () => ({ isPb, name: showName ? first : "" });
+  const ext = () => (blob && /mp4/.test(blob.type) ? "mp4" : blob && /webm/.test(blob.type) ? "webm" : "png");
+  const fname = () => `crease-speed-${kmh}.${ext()}`;
+  const notes = {
+    card: "Made for stories. Tap Share, pick Instagram or TikTok, and paste the caption (it's copied for you).",
+    photo: "Pick a photo of you bowling and your speed goes over the top, like Strava.",
+    video: "Your speed goes over the top of your video (up to 15 seconds). It's made on your phone, nothing is uploaded.",
+    sticker: "A see-through sticker. Start an Instagram or TikTok story with your own photo or video, then paste this on top.",
+  };
+  const pickHtml = (k) => k === "photo" ? `<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer;margin-bottom:12px">${photo ? "Change photo" : "Choose a photo"}<input id="shph" type="file" accept="image/*" style="position:absolute;left:-9999px"></label>`
+    : k === "video" ? `<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer;margin-bottom:12px">${video ? "Use a different video" : "Choose a video"}<input id="shvd" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>${video && clip === video ? `<p class="muted" style="margin:-6px 0 12px;font-size:14px;text-align:center">Using the clip you just timed.</p>` : ""}` : "";
+  const showImg = (b, alt, checker) => { $("shprev").innerHTML = `<img alt="${alt}" src="${URL.createObjectURL(b)}" style="display:block;width:${style === "sticker" ? "80%" : "62%"};border-radius:16px;border:1px solid var(--line);${checker ? "background:repeating-conic-gradient(#2C3631 0 25%,#1C2320 0 50%) 0 0/24px 24px" : ""}">`; };
+  const toBlob = (c) => new Promise((res) => c.toBlob(res, "image/png"));
+  const make = async () => {
+    blob = null; const my = Symbol(); make.cur = my;
+    $("shnote").textContent = notes[style];
+    if (style === "card") { const b = await toBlob(drawSpeedCard(kmh, opts())); if (make.cur !== my) return; blob = b; showImg(b, `Your speed card: ${kmh} km/h`); }
+    else if (style === "sticker") { const b = await toBlob(drawSticker(kmh, opts())); if (make.cur !== my) return; blob = b; showImg(b, `Speed sticker: ${kmh} km/h`, true); }
+    else if (style === "photo") {
+      if (!photo) { $("shprev").innerHTML = ""; return; }
+      const img = new Image(); img.src = URL.createObjectURL(photo); await img.decode().catch(() => {});
+      const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const g = c.getContext("2d");
+      g.fillStyle = "#000"; g.fillRect(0, 0, 1080, 1920); drawCover(g, img, 1080, 1920); g.drawImage(drawOverlay(kmh, opts()), 0, 0);
+      const b = await toBlob(c); if (make.cur !== my) return; blob = b; showImg(b, `Your photo with ${kmh} km/h on it`);
+    } else if (style === "video") {
+      if (!video) { $("shprev").innerHTML = ""; return; }
+      busy = true; $("shprev").innerHTML = `<p class="soft" id="shprog" style="text-align:center;margin:20px 0">Making your video… 0%</p>`;
+      try {
+        const b = await recordOverlayVideo(video, drawOverlay(kmh, opts()), (f) => { if ($("shprog")) $("shprog").textContent = `Making your video… ${Math.round(f * 100)}%`; });
+        if (make.cur !== my) return; blob = b;
+        $("shprev").innerHTML = `<video src="${URL.createObjectURL(b)}" playsinline muted loop autoplay controls style="display:block;width:62%;border-radius:16px;border:1px solid var(--line)"></video>`;
+      } catch (x) { if (make.cur === my) $("shprev").innerHTML = `<p class="err" style="text-align:center">${esc(x.message || "Couldn't make the video.")}</p>`; }
+      busy = false;
+    }
+  };
+  const wire = () => {
+    $("shpick").innerHTML = pickHtml(style);
+    if ($("shph")) $("shph").onchange = (e) => { photo = e.target.files && e.target.files[0]; wire(); make(); };
+    if ($("shvd")) $("shvd").onchange = (e) => { video = e.target.files && e.target.files[0]; wire(); make(); };
+  };
+  $("sheet-body").querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => {
+    if (busy) return toast("One sec, still making your video");
+    style = b.dataset.st;
+    $("sheet-body").querySelectorAll("[data-st]").forEach((x) => { x.className = "btn " + (x === b ? "" : "ghost"); x.setAttribute("aria-checked", String(x === b)); });
+    $("shgo").textContent = style === "sticker" ? "Copy sticker" : "Share to Instagram or TikTok";
+    wire(); make();
+  }));
+  if ($("shname")) $("shname").onchange = (e) => { showName = e.target.checked; if (!busy) make(); };
+  wire(); make();
   const caption = `${kmh} km/h${isPb ? ", new PB" : ""} on Crease 🏏 How fast do you bowl? creasecricket.app`;
+  const download = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname(); document.body.appendChild(a); a.click(); a.remove(); };
+  // Share only the file (no text). With text attached, iPhones often send just the words.
   const shareFile = async () => {
-    const file = new File([blob], fname, { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (x) { /* closed the share menu */ } return true; }
+    const f = new File([blob], fname(), { type: blob.type || "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (x) { /* closed the share menu */ } return true; }
     return false;
   };
+  const notReady = () => { if (blob) return false; toast(busy ? "One sec, still making your video" : style === "photo" ? "Choose a photo first" : style === "video" ? "Choose a video first" : "One sec, still making your image"); return true; };
   $("shsave").onclick = async () => {
-    if (!blob) return toast("One sec, still making your image");
-    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) { toast('Tap "Save Image" to put it in your photos'); if (await shareFile()) return; }
-    download(); toast("Image saved");
+    if (notReady()) return;
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) { toast(ext() === "png" ? 'Tap "Save Image" to put it in your photos' : 'Tap "Save Video" to put it in your photos'); if (await shareFile()) return; }
+    download(); toast("Saved");
   };
   $("shgo").onclick = async () => {
-    if (!blob) return toast("One sec, still making your image");
-    try { await navigator.clipboard.writeText(caption); toast("Caption copied. Paste it in your post."); } catch (x) { /* no clipboard, fine */ }
-    if (!(await shareFile())) { download(); toast("Image saved. Post it from your photos."); }
+    if (notReady()) return;
+    if (style === "sticker" && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); toast("Sticker copied. In your story, tap and hold, then Paste."); return; } catch (x) { /* fall back to sharing */ }
+    }
+    if (style !== "sticker") { try { await navigator.clipboard.writeText(caption); toast("Caption copied. Paste it in your post."); } catch (x) { /* fine */ } }
+    if (!(await shareFile())) { download(); toast("Saved. Post it from your photos."); }
   };
 }
 
@@ -823,7 +934,7 @@ async function speedSheet() {
       };
       $("spshare").onclick = async () => {
         try { await addToToday(`Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still let them share */ }
-        URL.revokeObjectURL(url); shareSpeedSheet(gun, isPb);
+        URL.revokeObjectURL(url); shareSpeedSheet(gun, isPb, file);
       };
       $("spsave").onclick = async () => {
         try {
