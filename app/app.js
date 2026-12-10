@@ -164,6 +164,7 @@ function home() {
       <div class="l" style="color:var(--sky)">LOAD</div><div class="s">Last 7 days</div></button>
   </div>
   ${alert}
+  ${focusCard()}
   <button class="card" data-act="analyse" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
     <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--lime);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5zM1 5h15v14H1z"/></svg></span>
     <span style="flex:1"><b style="font-size:17px">Analyse my bowling</b><br><span class="muted" style="font-size:14px">Film a ball. See your front knee, release height and head position.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--lime)">→</span></button>
@@ -177,7 +178,7 @@ function entryHtml(s, del) {
   const bits = [s.minutes ? s.minutes + " min" : "", num(s.overs) ? fmt(num(s.overs)) + " overs" : "", s.effort ? "effort " + s.effort + "/10" : ""].filter(Boolean).join(" · ");
   return `<div class="entry"><div class="tag" style="background:${col}">${esc(label.slice(0, 3).toUpperCase())}</div><div style="flex:1">
   <div class="t">${esc(label)} <span class="m">· ${esc(nice(s.day))}</span></div><div class="m">${esc(bits || "No details")}</div>
-  ${s.went_well ? `<p><b style="color:var(--lime)">Went well:</b> ${esc(s.went_well)}</p>` : ""}${s.work_on ? `<p><b style="color:var(--gold)">Work on:</b> ${esc(s.work_on)}</p>` : ""}</div>
+  ${s.went_well ? `<p><b style="color:var(--lime)">Went well:</b> ${esc(s.went_well)}</p>` : ""}${s.work_on ? `<p><b style="color:var(--gold)">Work on:</b> ${esc(s.work_on)}</p><button class="link" data-act="planfocus" data-v="${esc(s.id)}" style="padding:4px 0;min-height:36px;font-size:14px">📅 Plan when to work on this</button>` : ""}</div>
   <div style="display:flex;flex-direction:column;align-items:flex-end"><button class="x" data-edit="${esc(s.id)}" aria-label="Edit this entry" style="font-size:14px;font-weight:700;color:var(--lime)">Edit</button>
   <button class="x" data-del="${esc(s.id)}" aria-label="Delete this entry">×</button></div></div>`;
 }
@@ -438,6 +439,50 @@ function squadCard() {
   <p class="note" style="margin:10px 0 0">Coaches see your overs, sessions and load. Never your sleep, check-ins or diary notes. You can leave any time.</p></div>`;
 }
 
+// ---------- planned focus ("work on this on Thursday") ----------
+function focusCard() {
+  const t = today(), list = S.profile.focus || [];
+  const due = list.map((f, i) => ({ ...f, i })).filter((f) => !f.done && f.day <= t);
+  const soon = list.map((f, i) => ({ ...f, i })).filter((f) => !f.done && f.day > t && f.day <= addDays(t, 7));
+  if (!due.length && !soon.length) return "";
+  return `<div class="card" style="border:1px solid #5A4520"><h2>${due.length ? "Today's focus" : "Coming up"}</h2>
+  ${due.map((f) => `<div class="entry"><div style="flex:1"><div class="t">${esc(f.text)}</div><div class="m">${f.day < t ? "Planned for " + esc(nice(f.day)) + ", still to do" : "Planned for today"}</div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end"><button class="btn" style="width:auto;min-height:40px;padding:0 16px" data-act="focusdone" data-v="${f.i}">Done</button><button class="x" data-act="focusdel" data-v="${f.i}" aria-label="Remove">×</button></div></div>`).join("")}
+  ${soon.map((f) => `<div class="entry"><div style="flex:1"><div class="t">${esc(f.text)}</div><div class="m">${esc(nice(f.day))}</div></div><button class="x" data-act="focusdel" data-v="${f.i}" aria-label="Remove">×</button></div>`).join("")}</div>`;
+}
+function planFocusSheet(sessionId) {
+  const s = S.sessions.find((x) => x.id === sessionId); if (!s) return;
+  const t = today();
+  const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  let game = Number(pref("gameDay", "6")), picked = new Set();
+  const label = (d) => d === t ? "Today" : d === addDays(t, 1) ? "Tomorrow" : new Date(d + "T12:00:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric" });
+  const daysBeforeGame = () => { // today up to the day before your next game (at most a week)
+    const out = []; for (let i = 0; i < 7; i++) { const d = addDays(t, i); if (new Date(d + "T12:00:00").getDay() === game && i > 0) break; if (new Date(d + "T12:00:00").getDay() !== game) out.push(d); }
+    return out;
+  };
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Plan it in before your game</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <label class="f">What will you work on?<textarea id="fx" maxlength="300">${esc((s.work_on || "").replace(/\s*\(drills:.*?\)/g, "").slice(0, 300))}</textarea></label>
+  <label class="f">Game day<select id="fg">${DOW.map((d, i) => `<option value="${i}" ${i === game ? "selected" : ""}>${d}</option>`).join("")}</select></label>
+  <div class="f"><span>Which days are you free before then? Pick one or more.</span><div class="chips" id="fd"></div></div>
+  <p class="err" id="ferr" role="alert"></p><button class="btn" id="fsave">Add to my week</button>
+  <p class="note" style="margin-top:10px">Each day shows on your Home screen until you tick it off.</p>`);
+  const draw = () => {
+    const ds = daysBeforeGame(); picked = new Set([...picked].filter((d) => ds.includes(d)));
+    $("fd").innerHTML = ds.length ? ds.map((d) => `<button type="button" class="chip" data-v="${d}" aria-pressed="${picked.has(d)}">${esc(label(d))}</button>`).join("") : '<p class="muted" style="margin:0">Game day is today. Pick a different game day, or plan it for next week.</p>';
+    document.querySelectorAll("#fd .chip").forEach((b) => (b.onclick = () => { picked.has(b.dataset.v) ? picked.delete(b.dataset.v) : picked.add(b.dataset.v); b.setAttribute("aria-pressed", String(picked.has(b.dataset.v))); }));
+  };
+  $("fg").onchange = () => { game = Number($("fg").value); setPref("gameDay", String(game)); draw(); };
+  draw();
+  $("fsave").onclick = async () => {
+    const text = $("fx").value.trim(); if (!text) return ($("ferr").textContent = "Write what you'll work on.");
+    if (!picked.size) return ($("ferr").textContent = "Pick at least one day.");
+    const add = [...picked].sort().map((day) => ({ text, day, done: false }));
+    const list = (S.profile.focus || []).filter((f) => !f.done || f.day >= addDays(t, -14)).concat(add).slice(-30);
+    try { await Store.saveFocus(S.user.id, list); S.profile.focus = list; closeSheet(); render(); toast(add.length === 1 ? "Planned for " + label(add[0].day).toLowerCase() : `Planned on ${add.length} days before your game`); }
+    catch (x) { $("ferr").textContent = /focus/.test(x.message || "") ? "Planning is still being switched on. Try again soon." : "Could not save. Try again."; }
+  };
+}
+
 // ---------- sheets ----------
 function openSheet(html) { $("sheet-body").innerHTML = html; $("sheet").hidden = false; const f = $("sheet-body").querySelector("input,button"); if (f) f.focus(); }
 function closeSheet() { $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
@@ -543,6 +588,12 @@ document.addEventListener("click", async (e) => {
   else if (a === "changeplan") { S.pickPlan = true; render(); }
   else if (a === "cancelplan") { S.pickPlan = false; render(); }
   else if (a === "workout") workoutSheet(t.dataset.v);
+  else if (a === "planfocus") planFocusSheet(t.dataset.v);
+  else if (a === "focusdone" || a === "focusdel") {
+    const list = (S.profile.focus || []).slice(), i = Number(t.dataset.v);
+    if (a === "focusdel") list.splice(i, 1); else list[i] = { ...list[i], done: true };
+    try { await Store.saveFocus(S.user.id, list); S.profile.focus = list; render(); if (a === "focusdone") toast("Nice work. Ticked off."); } catch (x) { toast("Could not save. Try again."); }
+  }
   else if (a === "drilldone" || a === "drilldel") {
     const list = (S.profile.drills || []).slice(), i = Number(t.dataset.v);
     if (a === "drilldel") list.splice(i, 1); else list[i] = { ...list[i], done: list[i].done === today() ? null : today() };

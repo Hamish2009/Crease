@@ -22,3 +22,7 @@ alter table public.profiles add column if not exists analyses_used int not null 
 -- Drills added from bowling analysis (shown in Gym → My drills).
 alter table public.profiles add column if not exists drills jsonb not null default '[]'::jsonb
   check (jsonb_typeof(drills) = 'array' and pg_column_size(drills) < 20000);
+
+-- "Work on this" items planned for a day this week (shown on Home).
+alter table public.profiles add column if not exists focus jsonb not null default '[]'::jsonb
+  check (jsonb_typeof(focus) = 'array' and pg_column_size(focus) < 20000);
