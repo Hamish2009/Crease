@@ -10,7 +10,7 @@ async function getLandmarker() {
   if (landmarker) return landmarker;
   const { FilesetResolver, PoseLandmarker } = await import(MP + "/vision_bundle.mjs");
   const files = await FilesetResolver.forVisionTasks(MP + "/wasm");
-  const make = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+  const make = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 3, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
   if (!ios) { try { landmarker = await timeout(make("GPU"), 10000); return landmarker; } catch (e) { /* fall back to CPU */ } }
@@ -47,18 +47,38 @@ export async function analyse(file, opts, progress) {
   if (!isFinite(dur) || dur < 0.5) { cleanup(); throw new Error("That clip is too short."); }
   if (dur > 20) { cleanup(); throw new Error("Keep clips under 20 seconds: just the run-up and delivery. Trim it in Photos first."); }
   const W = v.videoWidth, H = v.videoHeight;
+  // Several people can be in shot (batter, umpire). We follow one person: the bowler.
+  const norm = (p) => p.map((q) => ({ x: q.x * W / H, y: q.y, vis: q.visibility ?? 1 })); // x scaled so angles are true
+  const hip = (p) => ({ x: (p[L.lHip].x + p[L.rHip].x) / 2, y: (p[L.lHip].y + p[L.rHip].y) / 2 });
+  let ref = null, picked = false;
+  const choose = (poses) => {
+    if (!poses.length) return null;
+    if (!ref) return poses[0];
+    let bestP = null, bd = Infinity;
+    for (const p of poses) { const h = hip(p), d = Math.hypot(h.x - ref.x, h.y - ref.y); if (d < bd) { bd = d; bestP = p; } }
+    return bd < 0.35 ? bestP : null; // too far from where the bowler was: treat as not seen
+  };
   const grab = async (t) => {
     await seek(v, t); lastTs += 34;
-    const r = lm.detectForVideo(v, lastTs), p = r.landmarks && r.landmarks[0];
-    return p ? { t, p: p.map((q) => ({ x: q.x * W / H, y: q.y, vis: q.visibility ?? 1 })) } : { t, p: null }; // x scaled so angles are true
+    const r = lm.detectForVideo(v, lastTs);
+    const poses = (r.landmarks || []).map(norm);
+    if (poses.length > 1 && !picked && opts.pickPerson) {
+      picked = true;
+      const idx = await opts.pickPerson(await pickImage(v, poses, W, H), poses.length);
+      ref = hip(poses[Math.max(0, Math.min(poses.length - 1, idx))]);
+    }
+    const p = choose(poses);
+    if (p) ref = hip(p);
+    return p ? { t, p, ref: { ...ref } } : { t, p: null };
   };
-  // Pass 1: quick scan of the whole clip at 8 frames a second to find roughly when the ball is released.
+  // Pass 1: quick scan of the whole clip at 12 frames a second to find roughly when the ball is released.
   const wr = opts.arm !== "left" ? L.rWr : L.lWr, sh = opts.arm !== "left" ? L.rSh : L.lSh;
   let tr = null, best = Infinity, seen = 0, trAny = null, bestAny = Infinity;
+  const track = [];
   for (let t = 0; t < dur; t += 1 / 12) {
     const f = await grab(t);
     if (f.p) {
-      seen++;
+      seen++; track.push({ t, ref: f.ref });
       const w = f.p[wr];
       if (w.vis > 0.2 && w.y < f.p[sh].y && w.y < best) { best = w.y; tr = t; }
       if (w.y < bestAny) { bestAny = w.y; trAny = t; }
@@ -68,6 +88,8 @@ export async function analyse(file, opts, progress) {
   if (seen < 3) { cleanup(); throw new Error("Couldn't spot a person in this clip. The bowler needs to be big enough in the frame, ideally filling about half the height, with nothing blocking them."); }
   if (tr === null) tr = trAny; // arm never clearly above the shoulder: use the highest point of the wrist instead
   if (tr === null) { cleanup(); throw new Error("Couldn't find your release. Make sure your bowling arm is in the shot, and check you picked the right arm."); }
+  // Start pass 2 from where the bowler was just before that moment.
+  { const t0 = Math.max(0, tr - 0.7); const k = track.filter((x) => x.t <= t0 + 0.05).pop() || track[0]; ref = k ? { ...k.ref } : ref; }
   // Pass 2: 30 frames a second, only around the delivery (0.7 s before to 0.3 s after).
   const frames = [], t0 = Math.max(0, tr - 0.7), t1 = Math.min(dur, tr + 0.3);
   for (let t = t0; t <= t1; t += 1 / 30) {
@@ -149,6 +171,23 @@ function measure(frames, opts, W, H) {
   if (!tips.length) tips.push(["Solid action", "Nothing big stood out on this clip. Check it holds up when you're tired.", D.solid]);
 
   return { releaseIdx, ffcIdx: ffc, metrics, tips: tips.slice(0, 3), fps: 30 };
+}
+
+// A still with each detected person numbered, so the player can tap which one is the bowler.
+async function pickImage(v, poses, W, H) {
+  const c = document.createElement("canvas"), sc = Math.min(1, 720 / Math.max(W, H));
+  c.width = Math.round(W * sc); c.height = Math.round(H * sc);
+  const g = c.getContext("2d"); g.drawImage(v, 0, 0, c.width, c.height);
+  const cols = ["#C8F031", "#6EA8FF", "#FF7A59"];
+  poses.forEach((p, i) => {
+    const P = p.map((q) => ({ x: q.x * H / W * c.width, y: q.y * c.height }));
+    g.strokeStyle = cols[i % 3]; g.lineWidth = Math.max(3, c.width / 180); g.lineCap = "round";
+    for (const [a, b] of [[11, 12], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [11, 13], [13, 15], [12, 14], [14, 16]]) { g.beginPath(); g.moveTo(P[a].x, P[a].y); g.lineTo(P[b].x, P[b].y); g.stroke(); }
+    const r = Math.max(16, c.width / 30), x = P[0].x, y = Math.max(r + 2, P[0].y - r * 2.2);
+    g.fillStyle = cols[i % 3]; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.fillStyle = "#000"; g.font = `800 ${Math.round(r * 1.2)}px Inter, system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(i + 1), x, y + 1);
+  });
+  return c.toDataURL("image/jpeg", 0.85);
 }
 
 async function snapshot(v, frame, res, W, H, opts) {

@@ -327,7 +327,14 @@ async function analyseSheet() {
       <p class="note" style="margin:12px 0 0">Keep this screen open. The first time takes longer while body tracking downloads.</p></div>`;
     if (!window.Analyse) { body.innerHTML = '<p class="err">Analysis is still loading. Close this and try again in a few seconds.</p>'; return; }
     try {
-      const r = await window.Analyse.analyse(file, { arm, heightCm: h }, (msg, f) => { if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } });
+      const pickPerson = (img, n) => new Promise((resolve) => {
+        const keep = body.innerHTML;
+        body.innerHTML = `<h2 style="font-size:20px;margin-bottom:8px">Which one is the bowler?</h2><p class="soft" style="margin:0 0 10px">There's more than one person in the clip. Tap the bowler's number.</p>
+        <img src="${img}" alt="Video frame with each person numbered" style="width:100%;border-radius:16px;margin-bottom:10px">
+        <div class="chips">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-pick="${i}" style="flex:1;min-width:70px">Person ${i + 1}</button>`).join("")}</div>`;
+        body.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { body.innerHTML = keep; resolve(Number(b.dataset.pick)); }));
+      });
+      const r = await window.Analyse.analyse(file, { arm, heightCm: h, pickPerson }, (msg, f) => { if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } });
       if (!S.isAdmin) { const n = (num(S.profile.analyses_used) || 0) + 1; S.profile.analyses_used = n; Store.countAnalysis(S.user.id, n).catch(() => {}); }
       const col = { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" };
       body.innerHTML = `<img src="${r.image}" alt="Your action at release, with body tracking lines" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">
