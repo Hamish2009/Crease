@@ -108,11 +108,20 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").update({ gym_plan: plan }).eq("id", id); fail(error);
   }
 
+  async function countAnalysis(id, n) {
+    if (!live) { const d = demo(); d.profile = { ...d.profile, analyses_used: n }; save(d); return; }
+    const { error } = await sb.from("profiles").update({ analyses_used: n }).eq("id", id); fail(error);
+  }
+  async function isAdmin() {
+    if (!live) return false;
+    const { data, error } = await sb.rpc("is_admin"); if (error) return false; return !!data;
+  }
+
   async function deleteAll(id) {
     if (!live) { save({ user: demo().user, profile: null, checkins: [], sessions: [] }); return; }
     for (const t of ["sessions", "checkins", "workouts"]) { const { error } = await sb.from(t).delete().eq("user_id", id); fail(error); }
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan };
+  return { live, user, signUp, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, countAnalysis, isAdmin };
 })();

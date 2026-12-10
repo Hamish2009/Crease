@@ -290,8 +290,14 @@ function workoutSheet(key) {
 // ---------- bowling analysis ----------
 const pref = (k, d) => { try { return localStorage.getItem("crease-" + k) || d; } catch (e) { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem("crease-" + k, v); } catch (e) {} };
-function analyseSheet() {
+const FREE_ANALYSES = 3;
+async function analyseSheet() {
   let arm = pref("arm", "right");
+  if (window.Analyse) window.Analyse.preload();   // start downloading body tracking straight away
+  const used = num(S.profile.analyses_used) || 0;
+  if (S.isAdmin === undefined) S.isAdmin = await Store.isAdmin().catch(() => false);
+  if (!S.isAdmin && used >= FREE_ANALYSES) return premiumSheet();
+  const left = S.isAdmin ? null : FREE_ANALYSES - used;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Analyse my bowling</h2><button class="close" data-close aria-label="Close">×</button></div>
   <div id="an-body">
   <div class="card" style="background:var(--s1)"><h2>How to film it</h2>
@@ -302,6 +308,7 @@ function analyseSheet() {
   <div class="f"><span>Bowling arm</span><div class="chips" id="anarm"><button type="button" class="chip" data-v="right" aria-pressed="${arm === "right"}">Right arm</button><button type="button" class="chip" data-v="left" aria-pressed="${arm === "left"}">Left arm</button></div></div>
   <label class="f">Your height in cm (optional, for release height in metres)<input id="anh" type="number" inputmode="numeric" min="100" max="230" value="${esc(pref("height", ""))}" placeholder="e.g. 175"></label>
   <label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choose or film a clip<input id="anf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
+  ${left === null ? "" : `<p class="soft" style="text-align:center;margin:12px 0 0"><b style="color:var(--lime)">${left} free ${left === 1 ? "analysis" : "analyses"} left.</b> Unlimited with Premium.</p>`}
   <p class="note" style="margin-top:12px">Your video is analysed on this phone and never uploaded. Results are estimates from a 2D video, so use them as a guide alongside your coach.</p>
   </div>`);
   document.querySelectorAll("#anarm .chip").forEach((b) => (b.onclick = () => { arm = b.dataset.v; setPref("arm", arm); document.querySelectorAll("#anarm .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
@@ -311,10 +318,11 @@ function analyseSheet() {
     const body = $("an-body");
     body.innerHTML = `<div class="card" style="background:var(--s1);text-align:center"><p id="anp" class="soft" style="margin:0 0 12px">Starting…</p>
       <div style="height:10px;border-radius:5px;background:var(--s2);overflow:hidden"><i id="anbar" style="display:block;height:100%;width:2%;background:var(--lime);transition:width .2s"></i></div>
-      <p class="note" style="margin:12px 0 0">Keep this screen open. Takes 10 to 40 seconds.</p></div>`;
+      <p class="note" style="margin:12px 0 0">Keep this screen open. The first time takes longer while body tracking downloads.</p></div>`;
     if (!window.Analyse) { body.innerHTML = '<p class="err">Analysis is still loading. Close this and try again in a few seconds.</p>'; return; }
     try {
       const r = await window.Analyse.analyse(file, { arm, heightCm: h }, (msg, f) => { if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } });
+      if (!S.isAdmin) { const n = (num(S.profile.analyses_used) || 0) + 1; S.profile.analyses_used = n; Store.countAnalysis(S.user.id, n).catch(() => {}); }
       const col = { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" };
       body.innerHTML = `<img src="${r.image}" alt="Your action at release, with body tracking lines" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">
       <div class="card" style="background:var(--s1)"><h2>At release</h2>${r.metrics.map((m) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:${col[m.grade]}"></span><span style="flex:1"><b>${esc(m.k)}</b><br><span class="muted" style="font-size:13px">${esc(m.note)}</span></span><b style="font-size:18px">${esc(m.v)}</b></div>`).join("")}</div>
@@ -332,6 +340,15 @@ function analyseSheet() {
       $("anretry").onclick = () => analyseSheet();
     }
   };
+}
+
+function premiumSheet() {
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Go Premium</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft">You've used your ${FREE_ANALYSES} free bowling analyses. Premium gives you unlimited analysis, plus everything else as it lands.</p>
+  <div class="card" style="background:var(--s1);border:2px solid var(--lime)"><b style="font-size:20px">A$14.99</b> <span class="muted">a month</span> · <b style="font-size:20px">A$99</b> <span class="muted">a year</span>
+  <p class="soft" style="margin:8px 0 0">Founding members lock in <b style="color:var(--lime)">A$59 for the first year</b>.</p></div>
+  <p class="soft">Premium is launching soon. You're signed up, so you'll be first to hear, with the founding price held for you.</p>
+  <button class="btn" data-close>Sounds good</button>`);
 }
 
 // ---------- sheets ----------

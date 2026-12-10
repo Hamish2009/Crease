@@ -31,13 +31,27 @@ export async function analyse(file, opts, progress) {
   const dur = v.duration;
   if (!isFinite(dur) || dur < 0.5) throw new Error("That clip is too short.");
   if (dur > 20) throw new Error("Keep clips under 20 seconds: just the run-up and delivery.");
-  const W = v.videoWidth, H = v.videoHeight, step = 1 / 30, frames = [];
-  for (let t = 0, i = 0; t < dur; t += step, i++) {
-    await seek(v, t);
-    const r = lm.detectForVideo(v, Math.round(t * 1000) + 1);
-    const p = r.landmarks && r.landmarks[0];
-    frames.push(p ? { t, p: p.map((q) => ({ x: q.x * W / H, y: q.y, vis: q.visibility ?? 1 })) } : { t, p: null }); // x scaled so angles are true
-    if (i % 5 === 0) progress("Tracking your action…", 0.05 + 0.85 * (t / dur));
+  const W = v.videoWidth, H = v.videoHeight;
+  let ts = 0; // VIDEO mode needs ever-increasing timestamps, even when we jump back
+  const grab = async (t) => {
+    await seek(v, t); ts += 34;
+    const r = lm.detectForVideo(v, ts), p = r.landmarks && r.landmarks[0];
+    return p ? { t, p: p.map((q) => ({ x: q.x * W / H, y: q.y, vis: q.visibility ?? 1 })) } : { t, p: null }; // x scaled so angles are true
+  };
+  // Pass 1: quick scan of the whole clip at 8 frames a second to find roughly when the ball is released.
+  const wr = opts.arm !== "left" ? L.rWr : L.lWr, sh = opts.arm !== "left" ? L.rSh : L.lSh;
+  let tr = null, best = Infinity;
+  for (let t = 0; t < dur; t += 1 / 8) {
+    const f = await grab(t);
+    if (f.p && f.p[wr].vis > 0.3 && f.p[wr].y < f.p[sh].y && f.p[wr].y < best) { best = f.p[wr].y; tr = t; }
+    progress("Finding your delivery…", 0.05 + 0.45 * (t / dur));
+  }
+  if (tr === null) { URL.revokeObjectURL(url); throw new Error("Couldn't find your release. Make sure your whole body and bowling arm are in the shot, and check you picked the right arm."); }
+  // Pass 2: 30 frames a second, only around the delivery (0.7 s before to 0.3 s after).
+  const frames = [], t0 = Math.max(0, tr - 0.7), t1 = Math.min(dur, tr + 0.3);
+  for (let t = t0; t <= t1; t += 1 / 30) {
+    frames.push(await grab(t));
+    progress("Measuring your action…", 0.5 + 0.45 * ((t - t0) / (t1 - t0 || 1)));
   }
   progress("Measuring…", 0.95);
   const res = measure(frames, opts, W, H);
@@ -113,4 +127,5 @@ async function snapshot(v, frame, res, W, H, opts) {
   return c.toDataURL("image/jpeg", 0.85);
 }
 
-window.Analyse = { analyse };
+export function preload() { getLandmarker().catch(() => {}); }
+window.Analyse = { analyse, preload };

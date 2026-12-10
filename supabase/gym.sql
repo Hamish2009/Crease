@@ -15,3 +15,6 @@ drop policy if exists "own workouts" on public.workouts;
 create policy "own workouts" on public.workouts
   for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 alter table public.profiles add column if not exists gym_plan text check (char_length(gym_plan) <= 40);
+
+-- Free bowling analyses used (3 free, then Premium).
+alter table public.profiles add column if not exists analyses_used int not null default 0;
