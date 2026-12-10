@@ -394,9 +394,9 @@ async function analyseSheet() {
   };
 }
 
-function premiumSheet() {
+function premiumSheet(why) {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Go Premium</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <p class="soft">You've used your ${FREE_ANALYSES} free bowling analyses. Premium gives you unlimited analysis, plus everything else as it lands.</p>
+  <p class="soft">${why || `You've used your ${FREE_ANALYSES} free AI analyses.`} Premium gives you unlimited AI analysis and speed checks, plus everything else as it lands.</p>
   <div class="card" style="background:var(--s1);border:2px solid var(--lime)"><b style="font-size:20px">A$14.99</b> <span class="muted">a month</span> · <b style="font-size:20px">A$99</b> <span class="muted">a year</span>
   <p class="soft" style="margin:8px 0 0">Founding members lock in <b style="color:var(--lime)">A$59 for the first year</b>.</p></div>
   <p class="soft">Premium is launching soon. You're signed up, so you'll be first to hear, with the founding price held for you.</p>
@@ -500,11 +500,15 @@ function planFocusSheet(sessionId) {
 }
 
 // ---------- speed check: time the ball over a known distance ----------
-function speedSheet() {
+const FREE_SPEED = 1;
+async function speedSheet() {
+  if (S.isAdmin === undefined) S.isAdmin = await Store.isAdmin().catch(() => false);
+  if (!S.isAdmin && (num(S.profile.speed_used) || 0) >= FREE_SPEED) return premiumSheet("You've used your free speed check.");
+  const freeNote = S.isAdmin ? "" : `<p class="note" style="margin:0 0 12px">Your free speed check. If a reading looks wrong, it won't count, so you can re-mark the clip.</p>`;
   let pitch = Number(pref("pitch", "20.12")), slow = Number(pref("slowmo", "1"));
   const PITCHES = [[20.12, "Full pitch (22 yards)"], [19, "19 m"], [18, "18 m (U13s)"], [17, "17 m"], [16, "16 m (U10 to U12)"]];
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">How fast do I bowl?</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <div id="sp-body">
+  <div id="sp-body">${freeNote}
   <div class="card" style="background:var(--s1)"><h2>How it works</h2>
   <p class="soft" style="margin:0 0 6px">• Film side-on from about square leg so you can see the bowler and the batter's stumps.</p>
   <p class="soft" style="margin:0 0 6px">• Then you'll step through the video and tap the moment the ball leaves the hand, and the moment it reaches the batter's stumps.</p>
@@ -518,7 +522,7 @@ function speedSheet() {
   $("spf").onchange = (e) => {
     const file = e.target.files && e.target.files[0]; if (!file) return;
     const url = URL.createObjectURL(file), body = $("sp-body");
-    let rel = null, arr = null;
+    let rel = null, arr = null, counted = false;
     body.innerHTML = `<video id="spv" src="${url}" playsinline muted preload="auto" style="width:100%;border-radius:16px;background:#111;max-height:50vh"></video>
     <input id="spr" type="range" min="0" max="1000" value="0" aria-label="Scrub through the video" style="width:100%;margin:12px 0 6px;min-height:36px;padding:0;background:none;border:0">
     <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px">
@@ -539,14 +543,15 @@ function speedSheet() {
       if (dt <= 0.15) { $("spst").textContent = "That's too quick to be right. Check the two moments and the slo-mo setting."; return; }
       const avg = dist / dt * 3.6, gun = avg * 1.12; // the ball slows down on the way, so a speed gun at release reads about 10 to 15% higher
       if (gun > 170 || gun < 30) { $("spst").textContent = `That works out at ${Math.round(gun)} km/h, which doesn't look right. Check the two moments and the slo-mo setting.`; $("spres").innerHTML = ""; return; }
+      if (!S.isAdmin && !counted) { counted = true; const n = (num(S.profile.speed_used) || 0) + 1; S.profile.speed_used = n; Store.countSpeed(S.user.id, n).catch(() => {}); }
       const pb = num(S.profile.speed_pb) || 0, isPb = gun > pb;
       $("spst").textContent = `Ball took ${dt.toFixed(2)} s over ${dist.toFixed(1)} m.`;
       $("spres").innerHTML = `<div class="card" style="background:var(--s1);text-align:center"><div class="muted" style="font-size:13px;font-weight:800;letter-spacing:.08em">ABOUT</div>
       <div style="font-size:64px;font-weight:800;letter-spacing:-.04em;line-height:1;color:var(--lime)">${Math.round(gun)}<span style="font-size:22px;color:var(--mut)"> km/h</span></div>
       <p class="soft" style="margin:8px 0 0">${isPb ? "🎉 New PB!" : `Your PB is ${Math.round(pb)} km/h.`} Average over the pitch was ${Math.round(avg)} km/h.</p>
       <p class="note" style="margin:8px 0 0">${slow === 1 ? "Normal-speed video can be out by 10 km/h or more. Use slo-mo for a better reading." : "Estimate. Could be a few km/h either way."}</p></div>
-      <p class="err" id="sperr"></p><button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button><button class="btn ghost" id="spagain" style="margin-top:8px">Time another ball</button>`;
-      $("spagain").onclick = () => { URL.revokeObjectURL(url); speedSheet(); };
+      <p class="err" id="sperr"></p><button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button><button class="btn ghost" id="spagain" style="margin-top:8px">${S.isAdmin ? "Time another ball" : "Re-mark this clip"}</button>`;
+      $("spagain").onclick = () => { if (!S.isAdmin) { rel = arr = null; $("spres").innerHTML = ""; $("spst").textContent = "Step to the exact frame the ball leaves the hand, then tap 1."; return; } URL.revokeObjectURL(url); speedSheet(); };
       $("spsave").onclick = async () => {
         try {
           await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: `Speed check: about ${Math.round(gun)} km/h${isPb ? " (new PB)" : ""}`, work_on: null });
