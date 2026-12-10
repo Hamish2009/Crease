@@ -122,6 +122,10 @@ window.Store = (() => {
     if (!live) { const d = demo(); d.profile = { ...d.profile, focus: list }; save(d); return; }
     const { error } = await sb.from("profiles").update({ focus: list }).eq("id", id); fail(error);
   }
+  async function countPitch(id, n) {
+    if (!live) { const d = demo(); d.profile = { ...d.profile, pitch_used: n }; save(d); return; }
+    const { error } = await sb.from("profiles").update({ pitch_used: n }).eq("id", id); fail(error);
+  }
   async function countSpeed(id, n) {
     if (!live) { const d = demo(); d.profile = { ...d.profile, speed_used: n }; save(d); return; }
     const { error } = await sb.from("profiles").update({ speed_used: n }).eq("id", id); fail(error);
@@ -185,5 +189,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, countAnalysis, saveSpeedPb, countSpeed, saveDrills, saveFocus, isAdmin, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
+  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, countAnalysis, saveSpeedPb, countSpeed, countPitch, saveDrills, saveFocus, isAdmin, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
 })();

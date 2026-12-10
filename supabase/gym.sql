@@ -31,3 +31,5 @@ alter table public.profiles add column if not exists focus jsonb not null defaul
 alter table public.profiles add column if not exists speed_pb int check (speed_pb between 20 and 180);
 -- Free users get one speed check.
 alter table public.profiles add column if not exists speed_used int not null default 0;
+-- Free users get one pitch map.
+alter table public.profiles add column if not exists pitch_used int not null default 0;
