@@ -1,0 +1,93 @@
+// Crease app data layer: Supabase when config.js has keys and the library loads,
+// otherwise a demo saved in this browser only.
+window.Store = (() => {
+  const cfg = window.CREASE_CONFIG || {};
+  const live = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase);
+  const sb = live ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+  const LS = "crease-app-demo";
+  const load = () => { try { return JSON.parse(localStorage.getItem(LS)) || null; } catch (e) { return null; } };
+  const save = (d) => { try { localStorage.setItem(LS, JSON.stringify(d)); } catch (e) {} };
+  const demo = () => load() || { user: null, profile: null, checkins: [], sessions: [] };
+  const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const fail = (error) => { if (error) throw error; };
+
+  // ---------- auth ----------
+  async function user() {
+    if (!live) return demo().user;
+    const { data } = await sb.auth.getSession();
+    return data.session ? data.session.user : null;
+  }
+  async function signUp(email, password) {
+    if (!live) { const d = demo(); d.user = { id: "demo", email }; save(d); return { confirmed: true }; }
+    const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+    fail(error);
+    return { confirmed: !!data.session };
+  }
+  async function signIn(email, password) {
+    if (!live) { const d = demo(); d.user = { id: "demo", email }; save(d); return; }
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    fail(error);
+  }
+  async function resetPassword(email) {
+    if (!live) return;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + "#reset" });
+    fail(error);
+  }
+  async function setPassword(password) {
+    if (!live) return;
+    const { error } = await sb.auth.updateUser({ password });
+    fail(error);
+  }
+  async function signOut() {
+    if (!live) { const d = demo(); d.user = null; save(d); return; }
+    await sb.auth.signOut();
+  }
+  function onAuth(fn) { if (live) sb.auth.onAuthStateChange((ev) => fn(ev)); }
+
+  // ---------- profile ----------
+  async function getProfile(id) {
+    if (!live) return demo().profile;
+    const { data, error } = await sb.from("profiles").select("*").eq("id", id).maybeSingle();
+    fail(error); return data;
+  }
+  async function saveProfile(id, p) {
+    const row = { id, name: p.name, role: "player", club: p.club || null, skill: p.skill || null, weekly_overs_target: p.weekly_overs_target ?? null };
+    if (!live) { const d = demo(); d.profile = { ...d.profile, ...row }; save(d); return; }
+    const { error } = await sb.from("profiles").upsert(row); fail(error);
+  }
+
+  // ---------- check-ins ----------
+  async function checkins(since) {
+    if (!live) return demo().checkins.filter((c) => c.day >= since).sort((a, b) => b.day.localeCompare(a.day));
+    const { data, error } = await sb.from("checkins").select("day,sleep_hours,soreness,energy,mood,readiness").gte("day", since).order("day", { ascending: false });
+    fail(error); return data || [];
+  }
+  async function saveCheckin(id, c) {
+    const row = { user_id: id, ...c };
+    if (!live) { const d = demo(); d.checkins = d.checkins.filter((x) => x.day !== c.day); d.checkins.push(row); save(d); return; }
+    const { error } = await sb.from("checkins").upsert(row); fail(error);
+  }
+
+  // ---------- sessions (diary) ----------
+  async function sessions(since) {
+    if (!live) return demo().sessions.filter((s) => s.day >= since).sort((a, b) => b.day.localeCompare(a.day) || b.created_at.localeCompare(a.created_at));
+    const { data, error } = await sb.from("sessions").select("id,day,kind,minutes,overs,effort,went_well,work_on,created_at")
+      .gte("day", since).order("day", { ascending: false }).order("created_at", { ascending: false }).limit(500);
+    fail(error); return data || [];
+  }
+  async function addSession(s) {
+    if (!live) { const d = demo(); d.sessions.push({ id: uid(), created_at: new Date().toISOString(), ...s }); save(d); return; }
+    const { error } = await sb.from("sessions").insert(s); fail(error);
+  }
+  async function deleteSession(id) {
+    if (!live) { const d = demo(); d.sessions = d.sessions.filter((s) => s.id !== id); save(d); return; }
+    const { error } = await sb.from("sessions").delete().eq("id", id); fail(error);
+  }
+  async function deleteAll(id) {
+    if (!live) { save({ user: demo().user, profile: null, checkins: [], sessions: [] }); return; }
+    for (const t of ["sessions", "checkins"]) { const { error } = await sb.from(t).delete().eq("user_id", id); fail(error); }
+    const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
+  }
+
+  return { live, user, signUp, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, deleteSession, deleteAll };
+})();

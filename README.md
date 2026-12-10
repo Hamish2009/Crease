@@ -59,6 +59,12 @@ No shared password is needed: the function only emails someone who is really on 
 
 The email changes its middle line for players, parents, coaches and clubs. Edit the wording in `supabase/functions/welcome-email/index.ts`.
 
+## 4. The Crease app (v0.1, early access)
+A phone web app at `creasecricket.app/app/`: sign in, daily readiness check-in, log nets/matches/gym with overs, a bowling-load ring with spike warnings, and a training diary. Players can add it to their home screen.
+1. **SQL Editor**: run `supabase/app.sql` (profiles, check-ins and sessions; each player can only see their own).
+2. **Authentication → URL Configuration**: Site URL `https://creasecricket.app/app/`, and add `https://creasecricket.app/**` to Redirect URLs, so confirm and reset-password links open the app.
+3. Supabase's built-in email sender only allows a few emails an hour. Before inviting lots of players, set **Authentication → Emails → SMTP** to Resend (host `smtp.resend.com`, port 465, user `resend`, password = a Resend API key, sender `hello@creasecricket.app`).
+
 ## Before launch
 - Add a privacy policy page (you're collecting emails; under-18s will sign up).
 - Only email people who joined, and include an unsubscribe link (Australian Spam Act).

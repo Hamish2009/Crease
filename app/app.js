@@ -1,0 +1,309 @@
+// Crease app v0.1: sign in, set up, daily check-in, log sessions, load ring, diary.
+(() => {
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dayStr = (d) => d.toLocaleDateString("en-CA");               // YYYY-MM-DD in the phone's time zone
+const today = () => dayStr(new Date());
+const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return dayStr(d); };
+const nice = (s) => { const t = today(); if (s === t) return "Today"; if (s === addDays(t, -1)) return "Yesterday"; return new Date(s + "T12:00:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }); };
+const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
+const fmt = (n) => (Math.round(n * 10) / 10).toString();
+
+const KINDS = { nets: ["Nets", "#C8F031"], match: ["Match", "#F5C451"], gym: ["Gym", "#6EA8FF"], fielding: ["Fielding", "#A9C8FF"], other: ["Other", "#9AA59F"] };
+const SKILLS = ["batter", "fast bowler", "spin bowler", "all-rounder", "keeper"];
+const DEFAULT_TARGET = { "fast bowler": 30, "spin bowler": 35, "all-rounder": 25, batter: 10, keeper: 5 };
+const S = { user: null, profile: null, tab: "home", checkins: [], sessions: [], loaded: false };
+
+// ---------- helpers ----------
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2600); }
+function ringSvg(frac, color, inner) {
+  const r = 52, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac));
+  return `<svg viewBox="0 0 130 130" aria-hidden="true"><circle cx="65" cy="65" r="${r}" stroke="#1C2320" stroke-width="12" fill="none"/>
+  <circle class="arc" ${f > 0.005 ? "" : 'visibility="hidden"'} cx="65" cy="65" r="${r}" stroke="${color}" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${(f * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 65 65)"/>
+  <foreignObject x="15" y="38" width="100" height="56"><div xmlns="http://www.w3.org/1999/xhtml" style="text-align:center">${inner}</div></foreignObject></svg>`;
+}
+function readinessOf(c) {
+  const sleep = Math.min(1, (num(c.sleep_hours) || 0) / 9) * 40;
+  const energy = ((num(c.energy) || 3) - 1) / 4 * 25;
+  const mood = ((num(c.mood) || 3) - 1) / 4 * 15;
+  const sore = (5 - (num(c.soreness) || 3)) / 4 * 20;
+  return Math.round(sleep + energy + mood + sore);
+}
+const readyColor = (r) => (r >= 67 ? "#C8F031" : r >= 34 ? "#F5C451" : "#FF7A59");
+function load() {
+  const t = today(), w1 = addDays(t, -6), w4 = addDays(t, -27);
+  let acute = 0, chronic = 0, mins7 = 0, n7 = 0;
+  for (const s of S.sessions) {
+    const o = num(s.overs) || 0;
+    if (s.day >= w1) { acute += o; mins7 += num(s.minutes) || 0; n7++; }
+    if (s.day >= w4) chronic += o;
+  }
+  const first = S.sessions.reduce((m, s) => (num(s.overs) && s.day < m ? s.day : m), t);
+  const enough = first <= addDays(t, -21);                       // need 3+ weeks of bowling before comparing
+  const weekly = chronic / 4;
+  const target = num(S.profile?.weekly_overs_target) || DEFAULT_TARGET[S.profile?.skill] || 25;
+  const ratio = enough && weekly > 0 ? acute / weekly : null;
+  return { acute, weekly, target, ratio, mins7, n7 };
+}
+function overSixDays() { const t = today(); const out = []; for (let i = 6; i >= 0; i--) out.push(addDays(t, -i)); return out; }
+
+// ---------- data ----------
+async function refresh() {
+  const since = addDays(today(), -35);
+  const [c, s] = await Promise.all([Store.checkins(since), Store.sessions(addDays(today(), -120))]);
+  S.checkins = c; S.sessions = s; S.loaded = true;
+}
+
+// ---------- screens ----------
+function render() {
+  const root = $("root");
+  if (!S.user) return authView(root);
+  if (!S.profile) return setupView(root);
+  const body = { home, diary, load: loadView, me }[S.tab]();
+  root.innerHTML = `<div class="wrap">${Store.live ? "" : '<div class="demo"><b>Demo mode.</b> Data is saved in this browser only.</div>'}${body}</div>
+  <nav class="tabs" aria-label="Main"><div class="in">
+    ${tabBtn("home", "Home", '<path d="M3 11l9-8 9 8v10H3z"/>')}
+    ${tabBtn("diary", "Diary", '<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6"/>')}
+    <button class="plus" data-act="log" aria-label="Log a session">+</button>
+    ${tabBtn("load", "Load", '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')}
+    ${tabBtn("me", "Me", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>')}
+  </div></nav>`;
+}
+const tabBtn = (id, label, path) => `<button data-tab="${id}" ${S.tab === id ? 'aria-current="page"' : ""}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>${label}</button>`;
+const logo = `<span class="logo"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg>crease<b>.</b></span>`;
+
+function authView(root) {
+  const mode = authView.mode || "in";
+  if (location.hash === "#reset" && S.recovering) return resetView(root);
+  root.innerHTML = `<form class="auth" id="af" novalidate>${logo}
+  <h1>${mode === "in" ? "Welcome back." : mode === "up" ? "Let's get you set up." : "Reset your password."}</h1>
+  <p class="lede">${mode === "forgot" ? "We'll email you a link to choose a new password." : "Your training, your load and your diary, all in one place."}</p>
+  <label class="f">Email<input id="ae" type="email" autocomplete="email" required></label>
+  ${mode === "forgot" ? "" : `<label class="f">Password<input id="ap" type="password" autocomplete="${mode === "up" ? "new-password" : "current-password"}" minlength="8" required></label>`}
+  <p class="err" id="aerr" role="alert"></p>
+  <button class="btn" type="submit">${mode === "in" ? "Sign in" : mode === "up" ? "Create account" : "Send reset link"}</button>
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;margin-top:8px">
+    ${mode !== "in" ? '<button type="button" class="link" data-mode="in">I have an account</button>' : '<button type="button" class="link" data-mode="up">Create an account</button>'}
+    ${mode === "in" ? '<button type="button" class="link" data-mode="forgot" style="color:var(--mut)">Forgot password?</button>' : ""}
+  </div>
+  ${mode === "up" ? '<p class="note">Under 18? Check with a parent before you sign up. Your sleep and check-ins stay private to you.</p>' : ""}
+  </form>`;
+  $("af").onsubmit = async (e) => {
+    e.preventDefault();
+    const em = $("ae").value.trim(), pw = $("ap") ? $("ap").value : "", er = $("aerr"), b = e.target.querySelector("button[type=submit]");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = "Enter a valid email.");
+    if (mode !== "forgot" && pw.length < 8) return (er.textContent = "Password needs at least 8 characters.");
+    b.disabled = true; er.textContent = "";
+    try {
+      if (mode === "in") { await Store.signIn(em, pw); await boot(); }
+      else if (mode === "up") { const r = await Store.signUp(em, pw); if (r.confirmed) await boot(); else { er.style.color = "var(--lime)"; er.textContent = "Check your email and tap the link to confirm, then sign in."; authView.mode = "in"; setTimeout(render, 3500); } }
+      else { await Store.resetPassword(em); er.style.color = "var(--lime)"; er.textContent = "If that email has an account, a reset link is on its way."; }
+    } catch (x) { er.textContent = /Invalid login/i.test(x.message || "") ? "Wrong email or password." : (x.message || "Something went wrong. Try again."); }
+    b.disabled = false;
+  };
+  root.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => { authView.mode = b.dataset.mode; render(); }));
+}
+function resetView(root) {
+  root.innerHTML = `<form class="auth" id="rf">${logo}<h1>Choose a new password.</h1>
+  <label class="f">New password<input id="rp" type="password" autocomplete="new-password" minlength="8" required></label>
+  <p class="err" id="rerr" role="alert"></p><button class="btn" type="submit">Save password</button></form>`;
+  $("rf").onsubmit = async (e) => {
+    e.preventDefault(); const pw = $("rp").value;
+    if (pw.length < 8) return ($("rerr").textContent = "Password needs at least 8 characters.");
+    try { await Store.setPassword(pw); S.recovering = false; history.replaceState(null, "", location.pathname); toast("Password saved"); await boot(); }
+    catch (x) { $("rerr").textContent = x.message || "Could not save. Try again."; }
+  };
+}
+
+function setupView(root, editing) {
+  const p = S.profile || {};
+  root.innerHTML = `<form class="${editing ? "" : "auth"}" id="pf" novalidate>${editing ? "" : logo}
+  <h1 style="${editing ? "font-size:22px;margin-bottom:16px" : ""}">${editing ? "Edit profile" : "Quick set-up."}</h1>
+  ${editing ? "" : '<p class="lede">Three questions and you are in.</p>'}
+  <label class="f">First name<input id="pn" maxlength="60" autocomplete="given-name" value="${esc(p.name || "")}" required></label>
+  <label class="f">Club (optional)<input id="pc" maxlength="80" value="${esc(p.club || "")}"></label>
+  <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">What do you mainly do?</span>
+  <div class="chips" id="psk" style="margin-top:8px">${SKILLS.map((s) => `<button type="button" class="chip" data-v="${s}" aria-pressed="${p.skill === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div></div>
+  <label class="f">Weekly overs limit (ask your coach)<input id="pt" type="number" inputmode="numeric" min="0" max="200" value="${esc(p.weekly_overs_target ?? "")}" placeholder="Leave blank for a sensible default"></label>
+  <p class="err" id="perr" role="alert"></p>
+  <button class="btn" type="submit">${editing ? "Save" : "Let's go"}</button>
+  ${editing ? '<button type="button" class="btn ghost" style="margin-top:8px" data-close>Cancel</button>' : ""}
+  </form>`;
+  let skill = p.skill || "";
+  root.querySelectorAll("#psk .chip").forEach((b) => (b.onclick = () => { skill = b.dataset.v; root.querySelectorAll("#psk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  $("pf").onsubmit = async (e) => {
+    e.preventDefault();
+    const name = $("pn").value.trim(); if (!name) return ($("perr").textContent = "Add your first name.");
+    const t = $("pt").value === "" ? null : Math.max(0, Math.min(200, Math.round(Number($("pt").value))));
+    try { await Store.saveProfile(S.user.id, { name, club: $("pc").value.trim(), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
+    catch (x) { $("perr").textContent = x.message || "Could not save. Try again."; }
+  };
+}
+
+function home() {
+  const t = today(), c = S.checkins.find((x) => x.day === t), L = load();
+  const r = c ? (num(c.readiness) ?? readinessOf(c)) : null;
+  const first = esc(S.profile.name.split(" ")[0]);
+  const hr = new Date().getHours(), greet = hr < 12 ? "Morning" : hr < 18 ? "Arvo" : "Evening";
+  let alert = "";
+  if (L.ratio !== null && L.ratio > 1.5 && L.acute >= 10) alert = `<div class="alert bad"><span class="dot" style="background:var(--coral)"></span><div><b>Big jump in overs.</b> You've bowled ${fmt(L.acute)} this week, about ${fmt(L.ratio)}× your usual. Sudden spikes are when bowlers get hurt, so ease back and talk to your coach.</div></div>`;
+  else if (L.acute > L.target) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Over your weekly limit.</b> ${fmt(L.acute)} of ${L.target} overs in the last 7 days. Take a lighter few days.</div></div>`;
+  else if (r !== null && r < 34) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Low readiness today.</b> Keep it light: skills, fielding or recovery. If something hurts, tell a parent or coach.</div></div>`;
+  const lastS = S.sessions[0];
+  return `<div class="top">${logo}<span class="hello">${greet}, ${first}</span></div>
+  ${c ? "" : `<button class="cta" data-act="checkin"><span>Daily check-in<small>30 seconds · how did you sleep and feel?</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`}
+  <div class="rings">
+    <button class="ring" data-act="checkin" aria-label="Readiness ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
+      <div class="l" style="color:${r === null ? "var(--mut)" : readyColor(r)}">READINESS</div><div class="s">${r === null ? "Check in to see it" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy"}</div></button>
+    <button class="ring" data-tab="load" aria-label="Load ${fmt(L.acute)} of ${L.target} overs">${ringSvg(L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", `<div class="v">${fmt(L.acute)}</div><div class="u">of ${L.target} overs</div>`)}
+      <div class="l" style="color:var(--sky)">LOAD</div><div class="s">Last 7 days</div></button>
+  </div>
+  ${alert}
+  <div class="card"><h2>This week</h2><div class="stats">
+    <div class="stat"><b>${L.n7}</b><span>sessions</span></div><div class="stat"><b>${fmt(L.acute)}</b><span>overs</span></div><div class="stat"><b>${Math.round(L.mins7 / 6) / 10}</b><span>hours</span></div></div></div>
+  <div class="card"><h2>Last entry</h2>${lastS ? entryHtml(lastS, false) : `<p class="empty" style="padding:8px">Nothing logged yet. Tap <b style="color:var(--lime)">+</b> after your next session.</p>`}</div>`;
+}
+
+function entryHtml(s, del) {
+  const [label, col] = KINDS[s.kind] || KINDS.other;
+  const bits = [s.minutes ? s.minutes + " min" : "", num(s.overs) ? fmt(num(s.overs)) + " overs" : "", s.effort ? "effort " + s.effort + "/10" : ""].filter(Boolean).join(" · ");
+  return `<div class="entry"><div class="tag" style="background:${col}">${esc(label.slice(0, 3).toUpperCase())}</div><div style="flex:1">
+  <div class="t">${esc(label)} <span class="m">· ${esc(nice(s.day))}</span></div><div class="m">${esc(bits || "No details")}</div>
+  ${s.went_well ? `<p><b style="color:var(--lime)">Went well:</b> ${esc(s.went_well)}</p>` : ""}${s.work_on ? `<p><b style="color:var(--gold)">Work on:</b> ${esc(s.work_on)}</p>` : ""}</div>
+  ${del ? `<button class="x" data-del="${esc(s.id)}" aria-label="Delete this entry">×</button>` : ""}</div>`;
+}
+
+function diary() {
+  if (!S.sessions.length) return `<div class="top"><h1 style="font-size:28px">Diary</h1></div><div class="card"><p class="empty">Your sessions and matches show up here. Tap <b style="color:var(--lime)">+</b> to log one.</p></div>`;
+  const by = {}; for (const s of S.sessions) (by[s.day] = by[s.day] || []).push(s);
+  const seen = new Set(), workOn = S.sessions.filter((s) => { const k = (s.work_on || "").trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
+  return `<div class="top"><h1 style="font-size:28px">Diary</h1><span class="hello">${S.sessions.length} entries</span></div>
+  ${workOn.length ? `<div class="card"><h2>Things you said to work on</h2>${workOn.map((s) => `<p class="soft" style="margin:6px 0">• ${esc(s.work_on)} <span class="muted">(${esc(nice(s.day))})</span></p>`).join("")}</div>` : ""}
+  ${Object.keys(by).map((d) => `<div class="daytitle">${esc(nice(d))}</div><div class="card">${by[d].map((s) => entryHtml(s, true)).join("")}</div>`).join("")}`;
+}
+
+function loadView() {
+  const L = load(), t = today(), days = overSixDays();
+  const per = days.map((d) => S.sessions.filter((s) => s.day === d).reduce((a, s) => a + (num(s.overs) || 0), 0));
+  const mx = Math.max(1, ...per);
+  const weeks = [3, 2, 1, 0].map((w) => { const end = addDays(t, -7 * w), start = addDays(end, -6); return S.sessions.filter((s) => s.day >= start && s.day <= end).reduce((a, s) => a + (num(s.overs) || 0), 0); });
+  const wmx = Math.max(1, ...weeks, L.target);
+  const ratioTxt = L.ratio === null ? "Log 3 weeks of bowling and Crease will compare each week with your usual, to spot risky spikes." : L.ratio > 1.5 ? "Spike: well above your usual. Ease back." : L.ratio < 0.8 ? "Lighter than usual. Build back up gradually." : "Steady. This is the sweet spot.";
+  return `<div class="top"><h1 style="font-size:28px">Bowling load</h1></div>
+  <div class="card"><h2>Overs, last 7 days</h2><div class="bars">${per.map((o, i) => `<div class="b"><span>${o ? fmt(o) : ""}</span><i style="height:${(o / mx) * 100}%"></i><span>${esc(new Date(days[i] + "T12:00:00").toLocaleDateString("en-AU", { weekday: "narrow" }))}</span></div>`).join("")}</div></div>
+  <div class="card"><h2>Week by week</h2><div class="bars">${weeks.map((o, i) => `<div class="b"><span>${fmt(o)}</span><i style="height:${(o / wmx) * 100}%;background:${o > L.target ? "var(--coral)" : "var(--sky)"}"></i><span>${i === 3 ? "This wk" : 3 - i + " ago"}</span></div>`).join("")}</div>
+  <p class="note" style="margin:10px 0 0">Your weekly limit is ${L.target} overs. Change it in Me.</p></div>
+  <div class="card"><h2>This week vs your usual</h2><div style="display:flex;align-items:baseline;gap:10px"><b style="font-size:36px;letter-spacing:-.03em">${L.ratio === null ? "–" : fmt(L.ratio) + "×"}</b><span class="muted">${fmt(L.acute)} overs vs ${fmt(L.weekly)} a week on average</span></div>
+  <p class="soft" style="margin:8px 0 0">${ratioTxt}</p><p class="note" style="margin:10px 0 0">A guide only, not medical advice. Always follow your coach's and club's bowling limits, and tell an adult if anything hurts.</p></div>`;
+}
+
+function me() {
+  const p = S.profile;
+  return `<div class="top"><h1 style="font-size:28px">Me</h1></div>
+  <div class="card"><h2>${esc(p.name)}</h2><p class="soft" style="margin:0">${esc([p.skill ? p.skill[0].toUpperCase() + p.skill.slice(1) : "", p.club].filter(Boolean).join(" · ") || "No club yet")}</p>
+  <p class="muted" style="margin:6px 0 14px;font-size:14px">${esc(S.user.email || "")}</p><button class="btn ghost" data-act="profile">Edit profile</button></div>
+  <div class="card"><h2>Add Crease to your home screen</h2><p class="soft" style="margin:0">iPhone: tap Share, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
+  <div class="card"><h2>Your privacy</h2><p class="soft" style="margin:0 0 14px">Your check-ins, sleep and diary are private to you. Nobody else can see them.</p>
+  <button class="btn danger" data-act="wipe">Delete all my Crease data</button></div>
+  <button class="btn ghost" data-act="out">Sign out</button>
+  <p class="note" style="text-align:center;margin-top:16px">Crease v0.1 · early access</p>`;
+}
+
+// ---------- sheets ----------
+function openSheet(html) { $("sheet-body").innerHTML = html; $("sheet").hidden = false; const f = $("sheet-body").querySelector("input,button"); if (f) f.focus(); }
+function closeSheet() { $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
+const scale = (id, n, v) => `<div class="scale${n === 10 ? " ten" : ""}" id="${id}">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${v === i + 1}">${i + 1}</button>`).join("")}</div>`;
+function wireScale(id, set) { document.querySelectorAll(`#${id} .chip`).forEach((b) => (b.onclick = () => { set(Number(b.dataset.v)); document.querySelectorAll(`#${id} .chip`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); })); }
+
+function checkinSheet() {
+  const t = today(), c = S.checkins.find((x) => x.day === t) || {};
+  const v = { sleep_hours: num(c.sleep_hours) ?? 8, soreness: c.soreness || null, energy: c.energy || null, mood: c.mood || null };
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Daily check-in</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="muted" style="margin:0 0 16px">Private to you. Takes 30 seconds.</p>
+  <div class="f"><span>Sleep last night</span><div class="stepper"><button type="button" id="sm" aria-label="Less sleep">−</button><output id="sv">${fmt(v.sleep_hours)} h</output><button type="button" id="sp" aria-label="More sleep">+</button></div></div>
+  <div class="f"><span>How sore are you?</span>${scale("cs", 5, v.soreness)}<div class="scale-l"><span>Not at all</span><span>Very sore</span></div></div>
+  <div class="f"><span>Energy</span>${scale("ce", 5, v.energy)}<div class="scale-l"><span>Flat</span><span>Buzzing</span></div></div>
+  <div class="f"><span>Mood</span>${scale("cm", 5, v.mood)}<div class="scale-l"><span>Rough</span><span>Great</span></div></div>
+  <p class="err" id="cerr" role="alert"></p><button class="btn" id="csave">Save check-in</button>`);
+  const upd = () => ($("sv").textContent = fmt(v.sleep_hours) + " h");
+  $("sm").onclick = () => { v.sleep_hours = Math.max(0, v.sleep_hours - 0.5); upd(); };
+  $("sp").onclick = () => { v.sleep_hours = Math.min(16, v.sleep_hours + 0.5); upd(); };
+  wireScale("cs", (n) => (v.soreness = n)); wireScale("ce", (n) => (v.energy = n)); wireScale("cm", (n) => (v.mood = n));
+  $("csave").onclick = async () => {
+    if (!v.soreness || !v.energy || !v.mood) return ($("cerr").textContent = "Pick a number for soreness, energy and mood.");
+    const row = { day: t, ...v }; row.readiness = readinessOf(row);
+    try { await Store.saveCheckin(S.user.id, row); S.checkins = S.checkins.filter((x) => x.day !== t).concat([row]); closeSheet(); render(); toast("Readiness " + row.readiness + "%"); }
+    catch (x) { $("cerr").textContent = x.message || "Could not save. Try again."; }
+  };
+}
+
+function logSheet() {
+  const v = { day: today(), kind: "nets", minutes: "", overs: "", effort: null, went_well: "", work_on: "" };
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Log a session</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <div class="f"><span>What was it?</span><div class="chips" id="lk">${Object.entries(KINDS).map(([k, [l]]) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === v.kind}">${l}</button>`).join("")}</div></div>
+  <div class="row2"><label class="f">Day<input id="ld" type="date" value="${v.day}" max="${today()}"></label><label class="f">Minutes<input id="lm" type="number" inputmode="numeric" min="0" max="600" placeholder="60"></label></div>
+  <label class="f" id="low">Overs bowled<input id="lo" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0"></label>
+  <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("lf", 10, null)}</div>
+  <label class="f">What went well?<textarea id="lw" maxlength="1000" placeholder="e.g. Hit my yorker 4 out of 6"></textarea></label>
+  <label class="f">What do you want to work on?<textarea id="lx" maxlength="1000" placeholder="e.g. Front foot landing, kept overstepping"></textarea></label>
+  <p class="err" id="lerr" role="alert"></p><button class="btn" id="lsave">Save to diary</button>`);
+  const showOvers = () => ($("low").hidden = !["nets", "match"].includes(v.kind));
+  document.querySelectorAll("#lk .chip").forEach((b) => (b.onclick = () => { v.kind = b.dataset.v; document.querySelectorAll("#lk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); showOvers(); }));
+  wireScale("lf", (n) => (v.effort = n)); showOvers();
+  $("lsave").onclick = async () => {
+    const day = $("ld").value || today();
+    if (day > today()) return ($("lerr").textContent = "That day hasn't happened yet.");
+    const mins = $("lm").value === "" ? null : Math.round(Number($("lm").value));
+    const overs = $("low").hidden || $("lo").value === "" ? null : Math.round(Number($("lo").value) * 10) / 10;
+    if (mins !== null && (mins < 0 || mins > 600)) return ($("lerr").textContent = "Minutes should be between 0 and 600.");
+    if (overs !== null && (overs < 0 || overs > 100)) return ($("lerr").textContent = "Overs should be between 0 and 100.");
+    const row = { day, kind: v.kind, minutes: mins, overs, effort: v.effort, went_well: $("lw").value.trim() || null, work_on: $("lx").value.trim() || null };
+    const b = $("lsave"); b.disabled = true;
+    try { await Store.addSession(row); await refresh(); closeSheet(); render(); toast("Saved to your diary"); }
+    catch (x) { $("lerr").textContent = x.message || "Could not save. Try again."; b.disabled = false; }
+  };
+}
+
+function wipeSheet() {
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Delete all your data?</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft">This permanently deletes your profile, check-ins and diary. It can't be undone.</p>
+  <button class="btn danger" id="wyes" style="margin-top:8px">Yes, delete everything</button><button class="btn ghost" data-close style="margin-top:8px">Keep my data</button>`);
+  $("wyes").onclick = async () => { try { await Store.deleteAll(S.user.id); S.profile = null; S.sessions = []; S.checkins = []; closeSheet(); render(); toast("Your data was deleted"); } catch (x) { toast("Could not delete. Try again."); } };
+}
+
+// ---------- events ----------
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-tab],[data-act],[data-close],[data-del]");
+  if (!t) return;
+  if (t.dataset.close !== undefined) return closeSheet();
+  if (t.dataset.tab) { S.tab = t.dataset.tab; render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.del) {
+    if (t.dataset.armed !== "1") { t.dataset.armed = "1"; t.textContent = "Delete?"; t.style.color = "var(--coral)"; t.style.fontSize = "13px"; setTimeout(() => { if (t.isConnected) { t.dataset.armed = ""; t.textContent = "×"; t.style.color = ""; t.style.fontSize = ""; } }, 3000); return; }
+    try { await Store.deleteSession(t.dataset.del); S.sessions = S.sessions.filter((s) => s.id !== t.dataset.del); render(); toast("Entry deleted"); } catch (x) { toast("Could not delete. Try again."); }
+    return;
+  }
+  const a = t.dataset.act;
+  if (a === "checkin") checkinSheet();
+  else if (a === "log") logSheet();
+  else if (a === "wipe") wipeSheet();
+  else if (a === "profile") { openSheet(""); setupView($("sheet-body"), true); }
+  else if (a === "out") { await Store.signOut(); S.user = null; S.profile = null; S.loaded = false; authView.mode = "in"; render(); }
+});
+$("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
+
+// ---------- start ----------
+async function boot() {
+  try {
+    S.user = await Store.user();
+    if (S.user) { S.profile = await Store.getProfile(S.user.id); if (S.profile) await refresh(); }
+  } catch (x) {
+    $("root").innerHTML = `<div class="auth"><h1>Can't connect.</h1><p class="lede">${esc(x.message || "Check your internet and try again.")}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
+    return;
+  }
+  render();
+}
+Store.onAuth((ev) => { if (ev === "PASSWORD_RECOVERY") { S.recovering = true; location.hash = "reset"; S.user = null; render(); } });
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+boot();
+})();
