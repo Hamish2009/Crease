@@ -26,3 +26,6 @@ alter table public.profiles add column if not exists drills jsonb not null defau
 -- "Work on this" items planned for a day this week (shown on Home).
 alter table public.profiles add column if not exists focus jsonb not null default '[]'::jsonb
   check (jsonb_typeof(focus) = 'array' and pg_column_size(focus) < 20000);
+
+-- Best bowling speed from the speed check (km/h).
+alter table public.profiles add column if not exists speed_pb int check (speed_pb between 20 and 180);

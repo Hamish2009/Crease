@@ -168,6 +168,9 @@ function home() {
   <button class="card" data-act="analyse" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
     <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--lime);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5zM1 5h15v14H1z"/></svg></span>
     <span style="flex:1"><b style="font-size:17px">AI analysis</b><br><span class="muted" style="font-size:14px">Film a ball or a shot. Pace, spin or batting, with drills to fix it.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--lime)">→</span></button>
+  <button class="card" data-act="speed" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
+    <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--coral);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-6M3 17a9 9 0 1 1 18 0"/></svg></span>
+    <span style="flex:1"><b style="font-size:17px">How fast do I bowl?</b><br><span class="muted" style="font-size:14px">${num(S.profile.speed_pb) ? `Your PB: <b style="color:var(--lime)">${Math.round(num(S.profile.speed_pb))} km/h</b>` : "Film a ball and tap two moments to get your speed."}</span></span><span aria-hidden="true" style="font-size:22px;color:var(--coral)">→</span></button>
   <div class="card"><h2>This week</h2><div class="stats">
     <div class="stat"><b>${L.n7}</b><span>sessions</span></div><div class="stat"><b>${fmt(L.acute)}</b><span>overs</span></div><div class="stat"><b>${Math.round(L.mins7 / 6) / 10}</b><span>hours</span></div></div></div>
   <div class="card"><h2>Last entry</h2>${lastS ? entryHtml(lastS, false) : `<p class="empty" style="padding:8px">Nothing logged yet. Tap <b style="color:var(--lime)">+</b> after your next session.</p>`}</div>`;
@@ -496,6 +499,67 @@ function planFocusSheet(sessionId) {
   };
 }
 
+// ---------- speed check: time the ball over a known distance ----------
+function speedSheet() {
+  let pitch = Number(pref("pitch", "20.12")), slow = Number(pref("slowmo", "1"));
+  const PITCHES = [[20.12, "Full pitch (22 yards)"], [19, "19 m"], [18, "18 m (U13s)"], [17, "17 m"], [16, "16 m (U10 to U12)"]];
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">How fast do I bowl?</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <div id="sp-body">
+  <div class="card" style="background:var(--s1)"><h2>How it works</h2>
+  <p class="soft" style="margin:0 0 6px">• Film side-on from about square leg so you can see the bowler and the batter's stumps.</p>
+  <p class="soft" style="margin:0 0 6px">• Then you'll step through the video and tap the moment the ball leaves the hand, and the moment it reaches the batter's stumps.</p>
+  <p class="soft" style="margin:0">• Slo-mo gives a much more accurate reading.</p></div>
+  <label class="f">Pitch length<select id="spp">${PITCHES.map(([v, l]) => `<option value="${v}" ${v === pitch ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+  <label class="f">Filmed in<select id="sps"><option value="1" ${slow === 1 ? "selected" : ""}>Normal speed</option><option value="4" ${slow === 4 ? "selected" : ""}>Slo-mo 120 fps (4× slower)</option><option value="8" ${slow === 8 ? "selected" : ""}>Slo-mo 240 fps (8× slower)</option></select></label>
+  <label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choose or film a clip<input id="spf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
+  <p class="note" style="margin-top:12px">Your video stays on this phone. It's an estimate: phone timing is less precise than a speed gun.</p></div>`);
+  $("spp").onchange = () => { pitch = Number($("spp").value); setPref("pitch", String(pitch)); };
+  $("sps").onchange = () => { slow = Number($("sps").value); setPref("slowmo", String(slow)); };
+  $("spf").onchange = (e) => {
+    const file = e.target.files && e.target.files[0]; if (!file) return;
+    const url = URL.createObjectURL(file), body = $("sp-body");
+    let rel = null, arr = null;
+    body.innerHTML = `<video id="spv" src="${url}" playsinline muted preload="auto" style="width:100%;border-radius:16px;background:#111;max-height:50vh"></video>
+    <input id="spr" type="range" min="0" max="1000" value="0" aria-label="Scrub through the video" style="width:100%;margin:12px 0 6px;min-height:36px;padding:0;background:none;border:0">
+    <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px">
+      <button class="btn ghost" style="width:auto" data-step="-5" aria-label="Back 5 frames">«</button><button class="btn ghost" style="width:auto" data-step="-1" aria-label="Back 1 frame">‹ frame</button>
+      <button class="btn ghost" style="width:auto" data-step="1" aria-label="Forward 1 frame">frame ›</button><button class="btn ghost" style="width:auto" data-step="5" aria-label="Forward 5 frames">»</button></div>
+    <div class="row2"><button class="btn" id="spm1" style="background:var(--sky)">1. Ball released</button><button class="btn" id="spm2" style="background:var(--coral)">2. Reaches stumps</button></div>
+    <p class="soft" id="spst" style="text-align:center;margin:10px 0">Step to the exact frame the ball leaves the hand, then tap 1.</p>
+    <div id="spres"></div>`;
+    const v = $("spv"), sl = $("spr"), FR = 1 / 60;
+    v.load(); v.addEventListener("loadedmetadata", () => { sl.max = String(Math.round(v.duration * 1000)); try { v.play().then(() => v.pause()).catch(() => {}); } catch (x) {} });
+    sl.oninput = () => { v.currentTime = Number(sl.value) / 1000; };
+    v.addEventListener("seeked", () => { sl.value = String(Math.round(v.currentTime * 1000)); });
+    body.querySelectorAll("[data-step]").forEach((b) => (b.onclick = () => { v.pause(); v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + Number(b.dataset.step) * FR)); }));
+    const show = () => {
+      if (rel === null) return;
+      if (arr === null) { $("spst").textContent = `Release marked at ${rel.toFixed(3)} s. Now step to where the ball reaches the stumps and tap 2.`; return; }
+      const dt = (arr - rel) / slow, dist = pitch - 1.22; // release is roughly at the popping crease, 1.22 m in front of the stumps
+      if (dt <= 0.15) { $("spst").textContent = "That's too quick to be right. Check the two moments and the slo-mo setting."; return; }
+      const avg = dist / dt * 3.6, gun = avg * 1.12; // the ball slows down on the way, so a speed gun at release reads about 10 to 15% higher
+      if (gun > 170 || gun < 30) { $("spst").textContent = `That works out at ${Math.round(gun)} km/h, which doesn't look right. Check the two moments and the slo-mo setting.`; $("spres").innerHTML = ""; return; }
+      const pb = num(S.profile.speed_pb) || 0, isPb = gun > pb;
+      $("spst").textContent = `Ball took ${dt.toFixed(2)} s over ${dist.toFixed(1)} m.`;
+      $("spres").innerHTML = `<div class="card" style="background:var(--s1);text-align:center"><div class="muted" style="font-size:13px;font-weight:800;letter-spacing:.08em">ABOUT</div>
+      <div style="font-size:64px;font-weight:800;letter-spacing:-.04em;line-height:1;color:var(--lime)">${Math.round(gun)}<span style="font-size:22px;color:var(--mut)"> km/h</span></div>
+      <p class="soft" style="margin:8px 0 0">${isPb ? "🎉 New PB!" : `Your PB is ${Math.round(pb)} km/h.`} Average over the pitch was ${Math.round(avg)} km/h.</p>
+      <p class="note" style="margin:8px 0 0">${slow === 1 ? "Normal-speed video can be out by 10 km/h or more. Use slo-mo for a better reading." : "Estimate. Could be a few km/h either way."}</p></div>
+      <p class="err" id="sperr"></p><button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button><button class="btn ghost" id="spagain" style="margin-top:8px">Time another ball</button>`;
+      $("spagain").onclick = () => { URL.revokeObjectURL(url); speedSheet(); };
+      $("spsave").onclick = async () => {
+        try {
+          await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: `Speed check: about ${Math.round(gun)} km/h${isPb ? " (new PB)" : ""}`, work_on: null });
+          if (isPb) { await Store.saveSpeedPb(S.user.id, Math.round(gun)); S.profile.speed_pb = Math.round(gun); }
+          URL.revokeObjectURL(url); await refresh(); closeSheet(); render(); toast(isPb ? "New PB saved!" : "Saved to your diary");
+        } catch (x) { $("sperr").textContent = /speed_pb/.test(x.message || "") ? "Speed PBs are still being switched on. Try again soon." : "Could not save. Try again."; }
+      };
+    };
+    $("spm1").onclick = () => { v.pause(); rel = v.currentTime; arr = null; $("spres").innerHTML = ""; show(); };
+    $("spm2").onclick = () => { v.pause(); if (rel === null) { $("spst").textContent = "Mark the release first (button 1)."; return; } arr = v.currentTime; show(); };
+  };
+}
+
 // ---------- sheets ----------
 function openSheet(html) { $("sheet-body").innerHTML = html; $("sheet").hidden = false; const f = $("sheet-body").querySelector("input,button"); if (f) f.focus(); }
 function closeSheet() { $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
@@ -580,6 +644,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "log") logSheet();
   else if (a === "wipe") wipeSheet();
   else if (a === "analyse") analyseSheet();
+  else if (a === "speed") speedSheet();
   else if (a === "newsquad") newSquadSheet();
   else if (a === "sharecode") { const msg = `Join my squad "${t.dataset.n}" on Crease: open creasecricket.app/app, sign up, then go to Me and enter code ${t.dataset.v}`; try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast("Copied, paste it to your players"); } } catch (x) {} }
   else if (a === "delsquad" || a === "kick" || a === "leave") {
