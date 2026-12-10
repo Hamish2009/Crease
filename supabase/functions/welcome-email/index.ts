@@ -1,11 +1,14 @@
 // Sends the Crease welcome email the moment someone joins the waitlist.
 // Triggered by a Supabase Database Webhook on INSERT into public.waitlist (see README).
-// Needs three secrets: RESEND_API_KEY, FROM_EMAIL, WEBHOOK_SECRET.
+// Needs one secret: RESEND_API_KEY. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are built in.
+// No shared password needed: it only emails someone who is really on the waitlist,
+// joined in the last 15 minutes and hasn't been welcomed yet (welcomed_at, see email.sql).
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
-const FROM_EMAIL = Deno.env.get("FROM_EMAIL") ?? "Hamish at Crease <onboarding@resend.dev>";
-const WEBHOOK_SECRET = Deno.env.get("WEBHOOK_SECRET") ?? "";
+const FROM_EMAIL = Deno.env.get("FROM_EMAIL") ?? "Hamish at Crease <hello@creasecricket.app>";
 const REPLY_TO = Deno.env.get("REPLY_TO") ?? "";
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
 const LINES: Record<string, string> = {
   player: "Crease films your batting and bowling, shows you exactly what to fix, and tracks your bowling load so you stay off the injury list.",
@@ -55,18 +58,21 @@ You're getting this because you joined the Crease waitlist. Reply "unsubscribe" 
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
-  if (!WEBHOOK_SECRET || req.headers.get("x-webhook-secret") !== WEBHOOK_SECRET) {
-    return new Response("Unauthorized", { status: 401 });
-  }
-  let payload: { type?: string; table?: string; record?: { email?: string; role?: string } };
+  let payload: { type?: string; table?: string; record?: { id?: string } };
   try { payload = await req.json(); } catch { return new Response("Bad JSON", { status: 400 }); }
-  if (payload.type !== "INSERT" || payload.table !== "waitlist" || !payload.record?.email) {
-    return new Response("Ignored", { status: 200 });
-  }
-  const email = String(payload.record.email).trim();
+  const id = payload.record?.id;
+  if (payload.type !== "INSERT" || payload.table !== "waitlist" || !id) return new Response("Ignored", { status: 200 });
+
+  // Claim the row: only a real, fresh, not-yet-welcomed sign-up gets an email, and only once.
+  const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const { data: row, error } = await db.from("waitlist").update({ welcomed_at: new Date().toISOString() })
+    .eq("id", id).is("welcomed_at", null).gte("created_at", since).select("email,role").maybeSingle();
+  if (error) { console.error("DB error", error); return new Response("DB error", { status: 500 }); }
+  if (!row) return new Response("Ignored", { status: 200 });
+  const email = String(row.email).trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return new Response("Bad email", { status: 200 });
 
-  const { text, html } = build(String(payload.record.role ?? "player"));
+  const { text, html } = build(String(row.role ?? "player"));
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
@@ -81,6 +87,7 @@ Deno.serve(async (req) => {
   });
   if (!res.ok) {
     console.error("Resend error", res.status, await res.text());
+    await db.from("waitlist").update({ welcomed_at: null }).eq("id", id); // allow a retry
     return new Response("Email failed", { status: 502 });
   }
   return new Response("Sent", { status: 200 });

@@ -47,17 +47,15 @@ Your own visits aren't counted once you've opened the admin page on that browser
 The website only checks whether a code is valid. It never shows the list of codes or the players' names. The discount is held for launch: when payments go live, make the same codes in Stripe.
 
 ## 3. Automatic welcome email (sent the second someone joins)
-Uses [Resend](https://resend.com) (free for up to 3,000 emails a month) and a Supabase Edge Function in `supabase/functions/welcome-email/`.
-1. Make a Resend account and create an **API key**. To send to anyone, add and verify your own domain in Resend (e.g. crease.app). Without a domain, Resend only lets you send test emails to yourself.
-2. Install the [Supabase CLI](https://supabase.com/docs/guides/cli), then in this folder run:
-   ```
-   supabase login
-   supabase link --project-ref YOUR-PROJECT-REF
-   supabase secrets set RESEND_API_KEY=re_xxx FROM_EMAIL="Hamish at Crease <hello@your-domain>" REPLY_TO=hello@your-domain WEBHOOK_SECRET=make-up-a-long-random-password
-   supabase functions deploy welcome-email --no-verify-jwt
-   ```
-3. In Supabase: **Database → Webhooks → Create a new hook**. Table `waitlist`, event **Insert**, type **Supabase Edge Functions**, function `welcome-email`. Under HTTP headers add `x-webhook-secret` with the same password you set above. Save.
-4. Join the waitlist on your site with your own email. The welcome email should land within a few seconds. If not, check **Edge Functions → welcome-email → Logs**.
+Uses [Resend](https://resend.com) (free for up to 3,000 emails a month) and the Supabase Edge Function in `supabase/functions/welcome-email/`.
+1. In Resend, verify your domain (creasecricket.app) and create an **API key**.
+2. In Supabase: **Edge Functions → Secrets**, add `RESEND_API_KEY` with that key. (Optional: `FROM_EMAIL` and `REPLY_TO` to change the sender.)
+3. **SQL Editor**: run `supabase/email.sql`.
+4. **Edge Functions → Deploy a new function → Via editor**, name it `welcome-email`, paste `index.ts`, deploy. In its settings, turn **Enforce JWT verification** off.
+5. **Database → Webhooks → Create a new hook**: table `waitlist`, event **Insert**, type **Supabase Edge Functions**, function `welcome-email`.
+6. Join the waitlist with your own email. The welcome email should land within seconds. If not, check **Edge Functions → welcome-email → Logs**.
+
+No shared password is needed: the function only emails someone who is really on the waitlist, joined in the last 15 minutes and hasn't been welcomed yet.
 
 The email changes its middle line for players, parents, coaches and clubs. Edit the wording in `supabase/functions/welcome-email/index.ts`.
 
