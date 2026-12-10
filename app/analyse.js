@@ -146,21 +146,21 @@ function measure(frames, opts, W, H) {
   metrics.push({ k: "Trunk lean at release", v: trunk + "°", note: "From upright", grade: trunk <= 35 ? "good" : trunk <= 50 ? "ok" : "work" });
 
   const D = {
-    brace: [["Wall brace drill", "Walk in, plant your front foot on a line and freeze in your release position for 2 seconds with the front leg firm.", "3 × 8"],
-            ["3-step bowling", "Short 3-step approach. Only focus: land on a firm front leg and bowl up and over it.", "2 × 6 balls"],
-            ["Split squat hold", "Hold the bottom of a split squat. Builds the strength to stop the knee collapsing.", "3 × 20 s each leg"]],
-    land: [["Front-foot target", "Put a cone or towel where your front foot lands. Hit it heel first with the leg nearly straight.", "2 × 6 balls"],
-           ["Bound and stick", "From your bound, land on your front leg and freeze for 2 seconds without wobbling.", "3 × 5"]],
-    head: [["Eyes on the target", "Put a towel on a good length. Keep your eyes level and locked on it until the ball has gone.", "2 × 6 balls"],
-           ["Chest-over-knee freeze", "Slow walk-through and freeze just after release with your chest and head over your front knee.", "3 × 5"],
-           ["Tall walk-throughs", "Walk through your action at half pace, staying tall with your head still and moving towards the target.", "2 × 8"]],
-    high: [["Reach-tall walk-throughs", "Walk through your action reaching up high with the bowling arm while pulling the front arm down to your hip.", "3 × 8"],
-           ["Front-arm band pull", "Band anchored in front, at head height. Pull the front arm down hard to your hip, like your action.", "3 × 10"],
-           ["Kneeling bowling", "Bowl from one knee to a partner, focusing on a high, straight arm at release.", "2 × 6"]],
-    bend: [["Upright release", "Bowl at 70% with your chest staying more upright through release. Film it to compare.", "2 × 6 balls"],
-           ["Side plank", "Builds the side trunk strength that protects your back.", "3 × 20 to 30 s each side"],
-           ["Pallof press", "Band at chest height, press out and resist the twist.", "3 × 10 each side"]],
-    solid: [["Same action, tired", "Bowl 6 balls at 80%, then 6 flat out late in your session. Film both and compare.", "1 × 12 balls"]]
+    brace: [["Wall brace drill", "Walk in, plant your front foot on a line and freeze in your release position for 2 seconds with the front leg firm.", "3 × 8", "nets"],
+            ["3-step bowling", "Short 3-step approach. Only focus: land on a firm front leg and bowl up and over it.", "2 × 6 balls", "nets"],
+            ["Split squat hold", "Hold the bottom of a split squat. Builds the strength to stop the knee collapsing.", "3 × 20 s each leg", "gym"]],
+    land: [["Front-foot target", "Put a cone or towel where your front foot lands. Hit it heel first with the leg nearly straight.", "2 × 6 balls", "nets"],
+           ["Bound and stick", "From your bound, land on your front leg and freeze for 2 seconds without wobbling.", "3 × 5", "nets"]],
+    head: [["Eyes on the target", "Put a towel on a good length. Keep your eyes level and locked on it until the ball has gone.", "2 × 6 balls", "nets"],
+           ["Chest-over-knee freeze", "Slow walk-through and freeze just after release with your chest and head over your front knee.", "3 × 5", "nets"],
+           ["Tall walk-throughs", "Walk through your action at half pace, staying tall with your head still and moving towards the target.", "2 × 8", "nets"]],
+    high: [["Reach-tall walk-throughs", "Walk through your action reaching up high with the bowling arm while pulling the front arm down to your hip.", "3 × 8", "nets"],
+           ["Front-arm band pull", "Band anchored in front, at head height. Pull the front arm down hard to your hip, like your action.", "3 × 10", "gym"],
+           ["Kneeling bowling", "Bowl from one knee to a partner, focusing on a high, straight arm at release.", "2 × 6", "nets"]],
+    bend: [["Upright release", "Bowl at 70% with your chest staying more upright through release. Film it to compare.", "2 × 6 balls", "nets"],
+           ["Side plank", "Builds the side trunk strength that protects your back.", "3 × 20 to 30 s each side", "gym"],
+           ["Pallof press", "Band at chest height, press out and resist the twist.", "3 × 10 each side", "gym"]],
+    solid: [["Same action, tired", "Bowl 6 balls at 80%, then 6 flat out late in your session. Film both and compare.", "1 × 12 balls", "nets"]]
   };
   const tips = [];
   if (collapse !== null && collapse > 10) tips.push(["Brace that front leg", "Your front knee gives way after landing, which leaks pace. A firm front leg turns your run-up speed into ball speed.", D.brace]);
@@ -178,7 +178,7 @@ async function pickImage(v, poses, W, H) {
   const c = document.createElement("canvas"), sc = Math.min(1, 720 / Math.max(W, H));
   c.width = Math.round(W * sc); c.height = Math.round(H * sc);
   const g = c.getContext("2d"); g.drawImage(v, 0, 0, c.width, c.height);
-  const cols = ["#C8F031", "#6EA8FF", "#FF7A59"];
+  const cols = ["#C8F031", "#6EA8FF", "#FF7A59", "nets"];
   poses.forEach((p, i) => {
     const P = p.map((q) => ({ x: q.x * H / W * c.width, y: q.y * c.height }));
     g.strokeStyle = cols[i % 3]; g.lineWidth = Math.max(3, c.width / 180); g.lineCap = "round";

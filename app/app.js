@@ -237,6 +237,7 @@ function nextKey() {
 function gymView() {
   if (!P() || S.pickPlan) {
     return `<div class="top"><h1 style="font-size:28px">Gym plans</h1>${P() ? '<button class="link" data-act="cancelplan">Cancel</button>' : ""}</div>
+    ${P() ? "" : drillsCard()}
     <p class="soft" style="margin:0 0 14px">Pick a goal. You get three short sessions a week, and Crease tells you exactly what to beat each time.</p>
     ${Object.entries(GYM.PLANS).map(([k, p]) => `<button class="card" data-act="plan" data-v="${k}" style="display:block;width:100%;text-align:left;border:2px solid ${S.profile.gym_plan === k ? p.color : "transparent"}">
       <h2 style="color:${p.color}">${esc(p.name)}</h2><p class="soft" style="margin:0 0 8px">${esc(p.blurb)}</p>
@@ -245,8 +246,10 @@ function gymView() {
   }
   const p = P(), nk = nextKey();
   const mine = S.workouts.filter((w) => w.plan === S.profile.gym_plan);
+  const dr = drillsCard();
   const wk = addDays(today(), -6), thisWeek = mine.filter((w) => w.day >= wk).length;
   return `<div class="top"><h1 style="font-size:28px">Gym</h1><button class="link" data-act="changeplan">Change plan</button></div>
+  ${dr}
   <div class="card" style="border:2px solid ${p.color}"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR PLAN</div>
   <h2 style="color:${p.color};font-size:24px;margin:4px 0 6px">${esc(p.name)}</h2><p class="soft" style="margin:0">${thisWeek} of 3 sessions done this week.</p></div>
   ${Object.entries(p.workouts).map(([k, [title, exs]]) => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
@@ -256,6 +259,16 @@ function gymView() {
   <div class="daytitle">Recent workouts</div>
   <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${esc(nice(w.day))} · ${(w.sets || []).length} exercises</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start session A.</p>'}</div>
   <p class="note">Learn each exercise from a coach or trained adult first. Stop if anything hurts sharply, and tell an adult.</p>`;
+}
+function drillsCard() {
+  const list = S.profile.drills || [];
+  if (!list.length) return "";
+  const t = today();
+  return `<div class="card" style="border:1px solid #3C4F1A"><h2>My drills <span class="muted" style="font-size:14px;font-weight:600">from your bowling analysis</span></h2>
+  ${list.map((d, i) => `<div class="entry"><div class="tag" style="background:${d.type === "gym" ? "var(--sky)" : "var(--lime)"};font-size:10px">${d.type === "gym" ? "GYM" : "NETS"}</div>
+    <div style="flex:1"><div class="t">${esc(d.name)} <span style="color:var(--gold);font-weight:700;font-size:14px">${esc(d.dose)}</span></div><div class="m">${esc(d.how)}</div><div class="m" style="font-size:12px">For: ${esc(d.fix)}</div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end"><button class="x" data-act="drilldone" data-v="${i}" style="font-size:13px;font-weight:700;color:${d.done === t ? "var(--lime)" : "var(--mut)"}" aria-label="Mark ${esc(d.name)} done today">${d.done === t ? "✓ Done" : "Done?"}</button>
+    <button class="x" data-act="drilldel" data-v="${i}" aria-label="Remove ${esc(d.name)}">×</button></div></div>`).join("")}</div>`;
 }
 function workoutSheet(key) {
   const p = P(), [title, exs] = p.workouts[key];
@@ -342,9 +355,16 @@ async function analyseSheet() {
       <h2 style="font-size:20px;margin:18px 0 10px">What to work on</h2>${r.tips.map(([t, d, drills]) => `<div class="card" style="background:var(--s1)"><p style="margin:0 0 4px"><b style="color:var(--lime);font-size:17px">${esc(t)}</b></p><p class="soft" style="margin:0 0 10px">${esc(d)}</p>
         <div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;margin-bottom:4px">DRILLS</div>
         ${(drills || []).map(([n, how, dose]) => `<div style="padding:10px 0;border-top:1px solid var(--s2)"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(n)}</b><span style="color:var(--gold);font-weight:700;white-space:nowrap">${esc(dose)}</span></div><div class="soft" style="font-size:14px;margin-top:2px">${esc(how)}</div></div>`).join("")}</div>`).join("")}
-      <p class="err" id="anerr"></p><button class="btn" id="ansave">Save to my diary</button><button class="btn ghost" id="anagain" style="margin-top:8px">Analyse another ball</button>
+      <p class="err" id="anerr"></p><button class="btn" id="andrills">Add these drills to my plan</button><button class="btn ghost" id="ansave" style="margin-top:8px">Save to my diary</button><button class="btn ghost" id="anagain" style="margin-top:8px">Analyse another ball</button>
       <p class="note" style="margin-top:12px">Estimates from a 2D video. Camera angle changes the numbers, so compare clips filmed the same way.</p>`;
       $("anagain").onclick = () => analyseSheet();
+      $("andrills").onclick = async () => {
+        const have = new Set((S.profile.drills || []).map((d) => d.name));
+        const add = []; for (const [fix, , drills] of r.tips) for (const [name, how, dose, type] of drills || []) if (!have.has(name)) { have.add(name); add.push({ name, how, dose, type: type || "nets", fix, added: today(), done: null }); }
+        const list = (S.profile.drills || []).concat(add).slice(-20);
+        try { await Store.saveDrills(S.user.id, list); S.profile.drills = list; $("andrills").textContent = add.length ? `Added ${add.length} drill${add.length === 1 ? "" : "s"} to Gym → My drills` : "Already in your plan"; $("andrills").disabled = true; }
+        catch (x) { $("anerr").textContent = /drills/.test(x.message || "") ? "Drills are still being switched on. Try again soon." : "Could not save. Try again."; }
+      };
       $("ansave").onclick = async () => {
         const summary = r.metrics.map((m) => `${m.k}: ${m.v}`).join(" · ");
         try { await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: "Video analysis · " + summary, work_on: r.tips.map((t) => t[0] + " (drills: " + (t[2] || []).map((d) => d[0]).join(", ") + ")").join("; ").slice(0, 990) }); await refresh(); closeSheet(); render(); toast("Saved to your diary"); }
@@ -523,6 +543,11 @@ document.addEventListener("click", async (e) => {
   else if (a === "changeplan") { S.pickPlan = true; render(); }
   else if (a === "cancelplan") { S.pickPlan = false; render(); }
   else if (a === "workout") workoutSheet(t.dataset.v);
+  else if (a === "drilldone" || a === "drilldel") {
+    const list = (S.profile.drills || []).slice(), i = Number(t.dataset.v);
+    if (a === "drilldel") list.splice(i, 1); else list[i] = { ...list[i], done: list[i].done === today() ? null : today() };
+    try { await Store.saveDrills(S.user.id, list); S.profile.drills = list; render(); } catch (x) { toast("Could not save. Try again."); }
+  }
   else if (a === "delworkout") {
     if (t.dataset.armed !== "1") { t.dataset.armed = "1"; t.textContent = "Delete?"; t.style.color = "var(--coral)"; t.style.fontSize = "13px"; return; }
     try { await Store.deleteWorkout(t.dataset.v); S.workouts = S.workouts.filter((w) => w.id !== t.dataset.v); render(); toast("Workout deleted"); } catch (x) { toast("Could not delete. Try again."); }

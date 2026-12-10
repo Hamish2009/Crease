@@ -18,3 +18,7 @@ alter table public.profiles add column if not exists gym_plan text check (char_l
 
 -- Free bowling analyses used (3 free, then Premium).
 alter table public.profiles add column if not exists analyses_used int not null default 0;
+
+-- Drills added from bowling analysis (shown in Gym → My drills).
+alter table public.profiles add column if not exists drills jsonb not null default '[]'::jsonb
+  check (jsonb_typeof(drills) = 'array' and pg_column_size(drills) < 20000);
