@@ -4,6 +4,7 @@ const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const L = { nose: 0, lSh: 11, rSh: 12, lEl: 13, rEl: 14, lWr: 15, rWr: 16, lHip: 23, rHip: 24, lKn: 25, rKn: 26, lAn: 27, rAn: 28 };
 let landmarker = null;
+let lastTs = 0; // body tracking needs timestamps that only ever go up, across every clip analysed
 
 async function getLandmarker() {
   if (landmarker) return landmarker;
@@ -46,10 +47,9 @@ export async function analyse(file, opts, progress) {
   if (!isFinite(dur) || dur < 0.5) { cleanup(); throw new Error("That clip is too short."); }
   if (dur > 20) { cleanup(); throw new Error("Keep clips under 20 seconds: just the run-up and delivery. Trim it in Photos first."); }
   const W = v.videoWidth, H = v.videoHeight;
-  let ts = 0; // VIDEO mode needs ever-increasing timestamps, even when we jump back
   const grab = async (t) => {
-    await seek(v, t); ts += 34;
-    const r = lm.detectForVideo(v, ts), p = r.landmarks && r.landmarks[0];
+    await seek(v, t); lastTs += 34;
+    const r = lm.detectForVideo(v, lastTs), p = r.landmarks && r.landmarks[0];
     return p ? { t, p: p.map((q) => ({ x: q.x * W / H, y: q.y, vis: q.visibility ?? 1 })) } : { t, p: null }; // x scaled so angles are true
   };
   // Pass 1: quick scan of the whole clip at 8 frames a second to find roughly when the ball is released.
