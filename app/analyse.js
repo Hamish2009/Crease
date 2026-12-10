@@ -54,13 +54,20 @@ export async function analyse(file, opts, progress) {
   };
   // Pass 1: quick scan of the whole clip at 8 frames a second to find roughly when the ball is released.
   const wr = opts.arm !== "left" ? L.rWr : L.lWr, sh = opts.arm !== "left" ? L.rSh : L.lSh;
-  let tr = null, best = Infinity;
-  for (let t = 0; t < dur; t += 1 / 8) {
+  let tr = null, best = Infinity, seen = 0, trAny = null, bestAny = Infinity;
+  for (let t = 0; t < dur; t += 1 / 12) {
     const f = await grab(t);
-    if (f.p && f.p[wr].vis > 0.3 && f.p[wr].y < f.p[sh].y && f.p[wr].y < best) { best = f.p[wr].y; tr = t; }
+    if (f.p) {
+      seen++;
+      const w = f.p[wr];
+      if (w.vis > 0.2 && w.y < f.p[sh].y && w.y < best) { best = w.y; tr = t; }
+      if (w.y < bestAny) { bestAny = w.y; trAny = t; }
+    }
     progress("Finding your delivery…", 0.05 + 0.45 * (t / dur));
   }
-  if (tr === null) { cleanup(); throw new Error("Couldn't find your release. Make sure your whole body and bowling arm are in the shot, and check you picked the right arm."); }
+  if (seen < 3) { cleanup(); throw new Error("Couldn't spot a person in this clip. The bowler needs to be big enough in the frame, ideally filling about half the height, with nothing blocking them."); }
+  if (tr === null) tr = trAny; // arm never clearly above the shoulder: use the highest point of the wrist instead
+  if (tr === null) { cleanup(); throw new Error("Couldn't find your release. Make sure your bowling arm is in the shot, and check you picked the right arm."); }
   // Pass 2: 30 frames a second, only around the delivery (0.7 s before to 0.3 s after).
   const frames = [], t0 = Math.max(0, tr - 0.7), t1 = Math.min(dur, tr + 0.3);
   for (let t = t0; t <= t1; t += 1 / 30) {
@@ -84,7 +91,7 @@ function measure(frames, opts, W, H) {
 
   // Release: bowling wrist at its highest point (smallest y) while above the shoulder.
   let releaseIdx = -1, best = Infinity;
-  frames.forEach((f, i) => { if (!f.p) return; const w = f.p[wr]; if (w.vis > 0.3 && w.y < f.p[sh].y && w.y < best) { best = w.y; releaseIdx = i; } });
+  frames.forEach((f, i) => { if (!f.p) return; const w = f.p[wr]; if (w.vis > 0.2 && w.y < best) { best = w.y; releaseIdx = i; } });
   if (releaseIdx < 0) return { error: "Couldn't find your release. Make sure your bowling arm is in the shot, and check you picked the right arm." };
 
   // Front-foot landing: in the 0.5 s before release, the first frame where the front ankle reaches the ground (near its lowest point).
