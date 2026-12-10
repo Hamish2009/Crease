@@ -171,6 +171,9 @@ function home() {
   <button class="card" data-act="speed" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
     <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--coral);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-6M3 17a9 9 0 1 1 18 0"/></svg></span>
     <span style="flex:1"><b style="font-size:17px">How fast do I bowl?</b><br><span class="muted" style="font-size:14px">${num(S.profile.speed_pb) ? `Your PB: <b style="color:var(--lime)">${Math.round(num(S.profile.speed_pb))} km/h</b>` : "Film a ball and tap two moments to get your speed."}</span></span><span aria-hidden="true" style="font-size:22px;color:var(--coral)">→</span></button>
+  <button class="card" data-act="breathe" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
+    <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--sky);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/></svg></span>
+    <span style="flex:1"><b style="font-size:17px">Breathe and reset</b><br><span class="muted" style="font-size:14px">One minute to calm nerves before you bat or bowl.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--sky)">→</span></button>
   <div class="card"><h2>This week</h2><div class="stats">
     <div class="stat"><b>${L.n7}</b><span>sessions</span></div><div class="stat"><b>${fmt(L.acute)}</b><span>overs</span></div><div class="stat"><b>${Math.round(L.mins7 / 6) / 10}</b><span>hours</span></div></div></div>
   <div class="card"><h2>Last entry</h2>${lastS ? entryHtml(lastS, false) : `<p class="empty" style="padding:8px">Nothing logged yet. Tap <b style="color:var(--lime)">+</b> after your next session.</p>`}</div>`;
@@ -268,7 +271,7 @@ function drillsCard() {
   const list = S.profile.drills || [];
   if (!list.length) return "";
   const t = today();
-  return `<div class="card" style="border:1px solid #3C4F1A"><h2>My drills <span class="muted" style="font-size:14px;font-weight:600">from your bowling analysis</span></h2>
+  return `<div class="card" style="border:1px solid #3C4F1A"><h2>My drills <span class="muted" style="font-size:14px;font-weight:600">tick one off to add it to your diary</span></h2>
   ${list.map((d, i) => `<div class="entry"><div class="tag" style="background:${d.type === "gym" ? "var(--sky)" : "var(--lime)"};font-size:10px">${d.type === "gym" ? "GYM" : "NETS"}</div>
     <div style="flex:1"><div class="t">${esc(d.name)} <span style="color:var(--gold);font-weight:700;font-size:14px">${esc(d.dose)}</span></div><div class="m">${esc(d.how)}</div><div class="m" style="font-size:12px">For: ${esc(d.fix)}</div></div>
     <div style="display:flex;flex-direction:column;align-items:flex-end"><button class="x" data-act="drilldone" data-v="${i}" style="font-size:13px;font-weight:700;color:${d.done === t ? "var(--lime)" : "var(--mut)"}" aria-label="Mark ${esc(d.name)} done today">${d.done === t ? "✓ Done" : "Done?"}</button>
@@ -499,6 +502,96 @@ function planFocusSheet(sessionId) {
   };
 }
 
+// ---------- bowl faster: drills to add to My drills ----------
+const FASTER = "Bowling faster";
+const SPEED_DRILLS = [
+  ["Run-up build", "Mark your run-up. Start slow and build smoothly so your fastest strides are the last three into the crease. No sprint-then-slow-down.", "6 balls", "nets"],
+  ["Front-leg block", "From 3 steps, land on a long, straight front leg and stop over it, like hitting a wall. Then do it off your full run.", "3 short + 6 full balls", "nets"],
+  ["Coil and fire", "Stand in your load-up position, side-on. Turn the hips first, then let the chest and arm follow fast. Feel the stretch across your middle.", "2 × 6 balls", "nets"],
+  ["Max-intent six", "Six balls as fast as you can with good form, resting a minute between. Film one and check your speed. These count towards your overs.", "6 balls", "nets"],
+  ["Towel whips", "Hold a small towel like a ball and go through your action. Make the towel snap at the front. Fast arm, relaxed grip.", "2 × 10", "nets"],
+  ["Med ball side throws", "Stand side-on to a wall with a light (2 to 3 kg) med ball. Turn hips then shoulders and throw it hard into the wall.", "3 × 6 each side", "gym"],
+  ["Broad jumps", "Jump forward as far as you can, land softly, reset. Builds the power you push off with.", "3 × 5", "gym"],
+  ["Sprint starts", "Sprint 20 m flat out from a standing start. Walk back to rest.", "6 × 20 m", "gym"],
+];
+async function addDrills(list) {
+  const have = new Set((S.profile.drills || []).map((d) => d.name));
+  const add = list.filter(([name]) => !have.has(name)).map(([name, how, dose, type]) => ({ name, how, dose, type, fix: FASTER, added: today(), done: null }));
+  const all = (S.profile.drills || []).concat(add).slice(-20);
+  await Store.saveDrills(S.user.id, all); S.profile.drills = all; return add.length;
+}
+function fasterSheet(kmh) {
+  const have = () => new Set((S.profile.drills || []).map((d) => d.name));
+  const draw = () => {
+    const h = have();
+    $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Want to bowl faster?</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <p class="soft" style="margin-top:0">${kmh ? `You're at about ${kmh} km/h. ` : ""}Speed comes from a smooth run-up, a strong front leg, a fast turn of the hips, and power from the gym. Add these to your plan, then tick them off. Each one you tick goes in your diary.</p>
+    ${SPEED_DRILLS.map(([name, how, dose, type], i) => `<div class="card" style="background:var(--s1);margin-bottom:8px"><div style="display:flex;gap:10px;align-items:flex-start">
+      <div style="background:${type === "gym" ? "var(--sky)" : "var(--lime)"};font-size:10px;flex:none;color:#000;font-weight:800;padding:4px 7px;border-radius:8px;margin-top:2px">${type === "gym" ? "GYM" : "NETS"}</div>
+      <div style="flex:1"><b>${esc(name)}</b> <span style="color:var(--gold);font-weight:700;font-size:14px">${esc(dose)}</span><div class="soft" style="font-size:14px;margin-top:2px">${esc(how)}</div></div>
+      <button class="btn ${h.has(name) ? "" : "ghost"}" data-fd="${i}" style="width:auto;min-height:40px;padding:6px 12px;font-size:14px" ${h.has(name) ? "disabled" : ""} aria-label="Add ${esc(name)} to my drills">${h.has(name) ? "✓ Added" : "Add"}</button></div></div>`).join("")}
+    <p class="err" id="fderr"></p>
+    <button class="btn" id="fdall">Add all to my drills</button>
+    <p class="note" style="margin-top:10px">Fast bowling is hard on young bodies. Warm up first, keep within your weekly overs, and learn gym moves from a coach. Stop if anything hurts.</p>`;
+    const fail = (x) => { $("fderr").textContent = /drills/.test(x.message || "") ? "Drills are still being switched on. Try again soon." : "Could not save. Try again."; };
+    $("sheet-body").querySelectorAll("[data-fd]").forEach((b) => (b.onclick = async () => { try { await addDrills([SPEED_DRILLS[Number(b.dataset.fd)]]); draw(); toast("Added to Gym → My drills"); } catch (x) { fail(x); } }));
+    $("fdall").onclick = async () => { try { const n = await addDrills(SPEED_DRILLS); draw(); toast(n ? `Added ${n} drills to Gym → My drills` : "They're all in your plan already"); } catch (x) { fail(x); } };
+  };
+  openSheet(""); draw();
+}
+
+// ---------- breathing: a guided reset before you bat or bowl ----------
+const BREATHS = {
+  box: { name: "Box breathing", use: "Calms nerves before you bat or bowl.", steps: [["Breathe in", 4], ["Hold", 4], ["Breathe out", 4], ["Hold", 4]], rounds: 5 },
+  calm: { name: "Long breath out", use: "Settles you down fast after a bad ball or getting out.", steps: [["Breathe in", 4], ["Breathe out slowly", 6]], rounds: 6 },
+};
+function breatheSheet() {
+  let timer = null, kind = pref("breath", "box");
+  const stop = () => { clearTimeout(timer); timer = null; };
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const draw = () => {
+    stop();
+    const b = BREATHS[kind];
+    $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Breathe and reset</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <div class="chips" role="radiogroup" aria-label="Type of breathing" style="display:flex;gap:8px;margin-bottom:12px">${Object.entries(BREATHS).map(([k, v]) => `<button class="btn ${k === kind ? "" : "ghost"}" data-bk="${k}" role="radio" aria-checked="${k === kind}" style="flex:1;min-height:44px;font-size:15px">${v.name}</button>`).join("")}</div>
+    <p class="soft" style="margin:0 0 8px;text-align:center">${b.use}</p>
+    <div style="display:grid;place-items:center;height:280px">
+      <div id="bcirc" style="width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#C8F031 0%,#6E8A16 100%);display:grid;place-items:center;transition:transform 4s ease-in-out;transform:scale(1)">
+      <div style="text-align:center;color:#000"><div id="bword" style="font-weight:800;font-size:17px">Ready?</div><div id="bnum" style="font-weight:800;font-size:28px"></div></div></div></div>
+    <p class="muted" id="bround" style="text-align:center;margin:0 0 12px" aria-live="polite">${b.rounds} rounds, about ${Math.round(b.rounds * b.steps.reduce((a, x) => a + x[1], 0) / 6) / 10} minutes.</p>
+    <button class="btn" id="bgo">Start</button>
+    <div class="card" style="background:var(--s1);margin-top:12px"><h2>Between balls</h2>
+    <p class="soft" style="margin:0 0 6px">• One slow breath out as you walk back or reset.</p>
+    <p class="soft" style="margin:0 0 6px">• Pick one small target: a spot on the pitch, or where the ball's coming from.</p>
+    <p class="soft" style="margin:0">• Last ball's gone. Only the next one counts.</p></div>`;
+    $("sheet-body").querySelectorAll("[data-bk]").forEach((x) => (x.onclick = () => { kind = x.dataset.bk; setPref("breath", kind); draw(); }));
+    $("bgo").onclick = () => { if (timer) { draw(); return; } $("bgo").textContent = "Stop"; run(0, 0); };
+  };
+  const run = (round, step) => {
+    const b = BREATHS[kind], c = $("bcirc"); if (!c) return stop();
+    if (round >= b.rounds) {
+      $("bword").textContent = "Nice."; $("bnum").textContent = ""; c.style.transform = "scale(1)";
+      $("bround").textContent = "Done. Ready to go.";
+      $("bgo").textContent = "Save to my diary"; timer = null;
+      $("bgo").onclick = async () => { try { await Store.addSession({ day: today(), kind: "other", minutes: Math.max(1, Math.round(b.rounds * b.steps.reduce((a, x) => a + x[1], 0) / 60)), overs: null, effort: null, went_well: `Breathing: ${b.name}`, work_on: null }); await refresh(); closeSheet(); render(); toast("Saved to your diary"); } catch (x) { toast("Could not save. Try again."); } };
+      return;
+    }
+    const [word, secs] = b.steps[step];
+    c.style.transitionDuration = reduce ? "0s" : `${secs}s`;
+    if (/in/i.test(word)) c.style.transform = "scale(2)"; else if (/out/i.test(word)) c.style.transform = "scale(1)";
+    $("bword").textContent = word; $("bround").textContent = `Round ${round + 1} of ${b.rounds}`;
+    let left = secs;
+    const tick = () => {
+      if (!$("bnum")) return stop();
+      $("bnum").textContent = left;
+      if (left-- > 1) { timer = setTimeout(tick, 1000); return; }
+      timer = setTimeout(() => { const ns = (step + 1) % b.steps.length; run(ns === 0 ? round + 1 : round, ns); }, 1000);
+    };
+    tick();
+  };
+  openSheet(""); draw();
+}
+
 // ---------- share card: an Instagram-story image of a speed ----------
 function drawSpeedCard(kmh, { isPb = false, name = "" } = {}) {
   const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H;
@@ -561,6 +654,7 @@ async function speedSheet() {
   if (!S.isAdmin && (num(S.profile.speed_used) || 0) >= FREE_SPEED) {
     premiumSheet("You've used your free speed check.");
     const pb = Math.round(num(S.profile.speed_pb) || 0);
+    $("sheet-body").insertAdjacentHTML("beforeend", `<button class="btn ghost" id="spfast2" style="margin-top:8px">Want to bowl faster? Get drills</button>`); $("spfast2").onclick = () => fasterSheet(pb);
     if (pb) { $("sheet-body").insertAdjacentHTML("beforeend", `<button class="btn ghost" id="sppb2" style="margin-top:8px">Share my PB (${pb} km/h)</button>`); $("sppb2").onclick = () => shareSpeedSheet(pb, false); }
     return;
   }
@@ -568,7 +662,7 @@ async function speedSheet() {
   let pitch = Number(pref("pitch", "20.12")), slow = Number(pref("slowmo", "1"));
   const PITCHES = [[20.12, "Full pitch (22 yards)"], [19, "19 m"], [18, "18 m (U13s)"], [17, "17 m"], [16, "16 m (U10 to U12)"]];
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">How fast do I bowl?</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <div id="sp-body">${num(S.profile.speed_pb) ? `<button class="btn ghost" id="sppbshare" style="margin-bottom:12px">Share my PB (${Math.round(num(S.profile.speed_pb))} km/h)</button>` : ""}${freeNote}
+  <div id="sp-body">${num(S.profile.speed_pb) ? `<button class="btn ghost" id="sppbshare" style="margin-bottom:12px">Share my PB (${Math.round(num(S.profile.speed_pb))} km/h)</button>` : ""}<button class="btn ghost" id="spfast0" style="margin-bottom:12px">Want to bowl faster? Get drills</button>${freeNote}
   <div class="card" style="background:var(--s1)"><h2>How it works</h2>
   <p class="soft" style="margin:0 0 6px">• Film side-on from about square leg so you can see the bowler and the batter's stumps.</p>
   <p class="soft" style="margin:0 0 6px">• Then you'll step through the video and tap the moment the ball leaves the hand, and the moment it reaches the batter's stumps.</p>
@@ -577,6 +671,7 @@ async function speedSheet() {
   <label class="f">Pitch length<select id="spp">${PITCHES.map(([v, l]) => `<option value="${v}" ${v === pitch ? "selected" : ""}>${l}</option>`).join("")}</select></label>
   <label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choose or film a clip<input id="spf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
   <p class="note" style="margin-top:12px">Your video stays on this phone. It's an estimate: phone timing is less precise than a speed gun.</p></div>`);
+  $("spfast0").onclick = () => fasterSheet(Math.round(num(S.profile.speed_pb) || 0));
   if ($("sppbshare")) $("sppbshare").onclick = () => shareSpeedSheet(Math.round(num(S.profile.speed_pb)), false);
   $("spp").onchange = () => { pitch = Number($("spp").value); setPref("pitch", String(pitch)); };
   $("spf").onchange = (e) => {
@@ -657,8 +752,12 @@ async function speedSheet() {
       <p class="soft" style="margin:8px 0 0">Give or take about ${spread} km/h. ${isPb ? "🎉 New PB!" : `Your PB is ${Math.round(pb)} km/h.`}</p>
       ${spread > 6 ? `<p class="note" style="margin:8px 0 0">One frame either way changes this a lot. Film in slo-mo for a tighter reading.</p>` : ""}${slowHint}
       <p class="note" style="margin:8px 0 0">TV replays are slowed by an unknown amount, so they can't be measured properly.</p></div>
-      <p class="err" id="sperr"></p><button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button><button class="btn ghost" id="spshare" style="margin-top:8px">Share my speed</button><button class="btn ghost" id="spagain" style="margin-top:8px">${S.isAdmin ? "Time another ball" : "Re-mark this clip"}</button>`;
+      <p class="err" id="sperr"></p><button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button><button class="btn ghost" id="spshare" style="margin-top:8px">Share my speed</button><button class="btn ghost" id="spfaster" style="margin-top:8px;border-color:var(--coral);color:var(--coral)">Want to bowl faster? Get drills</button><button class="btn ghost" id="spagain" style="margin-top:8px">${S.isAdmin ? "Time another ball" : "Re-mark this clip"}</button>`;
       $("spagain").onclick = () => { if (!S.isAdmin) { rel = arr = null; $("spres").innerHTML = ""; $("spst").innerHTML = "Step to the <b>first frame the ball is out of the hand</b>, then tap 1."; return; } URL.revokeObjectURL(url); speedSheet(); };
+      $("spfaster").onclick = async () => {
+        try { await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: `Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, work_on: null }); if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still show drills */ }
+        URL.revokeObjectURL(url); fasterSheet(gun);
+      };
       $("spshare").onclick = async () => {
         try { await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: `Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, work_on: null }); if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still let them share */ }
         URL.revokeObjectURL(url); shareSpeedSheet(gun, isPb);
@@ -761,6 +860,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "wipe") wipeSheet();
   else if (a === "analyse") analyseSheet();
   else if (a === "speed") speedSheet();
+  else if (a === "breathe") breatheSheet();
   else if (a === "newsquad") newSquadSheet();
   else if (a === "sharecode") { const msg = `Join my squad "${t.dataset.n}" on Crease: open creasecricket.app/app, sign up, then go to Me and enter code ${t.dataset.v}`; try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast("Copied, paste it to your players"); } } catch (x) {} }
   else if (a === "delsquad" || a === "kick" || a === "leave") {
@@ -790,8 +890,13 @@ document.addEventListener("click", async (e) => {
   }
   else if (a === "drilldone" || a === "drilldel") {
     const list = (S.profile.drills || []).slice(), i = Number(t.dataset.v);
-    if (a === "drilldel") list.splice(i, 1); else list[i] = { ...list[i], done: list[i].done === today() ? null : today() };
-    try { await Store.saveDrills(S.user.id, list); S.profile.drills = list; render(); } catch (x) { toast("Could not save. Try again."); }
+    const nowDone = a === "drilldone" && list[i].done !== today();
+    if (a === "drilldel") list.splice(i, 1); else list[i] = { ...list[i], done: nowDone ? today() : null };
+    try {
+      await Store.saveDrills(S.user.id, list); S.profile.drills = list;
+      if (nowDone) { const d = list[i]; await Store.addSession({ day: today(), kind: d.type === "gym" ? "gym" : "nets", minutes: null, overs: null, effort: null, went_well: `Drill: ${d.name} (${d.dose})`, work_on: null }); await refresh(); toast("Done. Added to your diary."); }
+      render();
+    } catch (x) { toast("Could not save. Try again."); }
   }
   else if (a === "delworkout") {
     if (t.dataset.armed !== "1") { t.dataset.armed = "1"; t.textContent = "Delete?"; t.style.color = "var(--coral)"; t.style.fontSize = "13px"; return; }
