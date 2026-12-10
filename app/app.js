@@ -629,21 +629,30 @@ function shareSpeedSheet(kmh, isPb) {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Share your speed</h2><button class="close" data-close aria-label="Close">×</button></div>
   <img id="shimg" alt="Your speed card: ${kmh} km/h" style="display:block;width:62%;margin:0 auto 12px;border-radius:16px;border:1px solid var(--line)">
   ${first ? `<label style="display:flex;align-items:center;gap:10px;margin:0 0 12px;font-weight:600;min-height:44px"><input type="checkbox" id="shname" style="width:22px;height:22px"> Put my first name on it</label>` : ""}
-  <button class="btn" id="shgo">Share</button><button class="btn ghost" id="shsave" style="margin-top:8px">Save image</button>
-  <p class="note" style="margin-top:10px">Made for Instagram and TikTok stories. Only the speed, date and Crease logo are on it${first ? ", plus your first name if you tick the box" : ""}.</p>`);
+  <button class="btn" id="shgo">Share to Instagram or TikTok</button><button class="btn ghost" id="shsave" style="margin-top:8px">Save to camera roll</button>
+  <p class="note" style="margin-top:10px">Tap Share, then pick Instagram or TikTok. The caption is copied for you, so just paste it in. Made for stories. Only the speed, date and Crease logo are on it${first ? ", plus your first name if you tick the box" : ""}.</p>`);
   let blob = null;
   const make = () => new Promise((res) => (blob = null, drawSpeedCard)(kmh, { isPb, name: showName ? first : "" }).toBlob((b) => { blob = b; $("shimg").src = URL.createObjectURL(b); res(); }, "image/png"));
   make();
   if ($("shname")) $("shname").onchange = (e) => { showName = e.target.checked; make(); };
   const fname = `crease-speed-${kmh}.png`;
   const download = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click(); a.remove(); };
-  $("shsave").onclick = () => { if (!blob) return toast("One sec, still making your image"); download(); toast("Image saved"); };
+  // Share only the image (no text). With text attached, iPhones often send just the words, so Instagram and TikTok never get the picture.
+  const caption = `${kmh} km/h${isPb ? ", new PB" : ""} on Crease 🏏 How fast do you bowl? creasecricket.app`;
+  const shareFile = async () => {
+    const file = new File([blob], fname, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (x) { /* closed the share menu */ } return true; }
+    return false;
+  };
+  $("shsave").onclick = async () => {
+    if (!blob) return toast("One sec, still making your image");
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent)) { toast('Tap "Save Image" to put it in your photos'); if (await shareFile()) return; }
+    download(); toast("Image saved");
+  };
   $("shgo").onclick = async () => {
     if (!blob) return toast("One sec, still making your image");
-    const file = new File([blob], fname, { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], text: `${kmh} km/h${isPb ? ", new PB" : ""} on Crease. How fast do you bowl? creasecricket.app` }); } catch (x) { /* closed the share menu */ }
-    } else { download(); toast("Image saved. Post it from your photos."); }
+    try { await navigator.clipboard.writeText(caption); toast("Caption copied. Paste it in your post."); } catch (x) { /* no clipboard, fine */ }
+    if (!(await shareFile())) { download(); toast("Image saved. Post it from your photos."); }
   };
 }
 
