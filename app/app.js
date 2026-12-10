@@ -332,13 +332,15 @@ async function analyseSheet() {
       const col = { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" };
       body.innerHTML = `<img src="${r.image}" alt="Your action at release, with body tracking lines" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">
       <div class="card" style="background:var(--s1)"><h2>At release</h2>${r.metrics.map((m) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:${col[m.grade]}"></span><span style="flex:1"><b>${esc(m.k)}</b><br><span class="muted" style="font-size:13px">${esc(m.note)}</span></span><b style="font-size:18px">${esc(m.v)}</b></div>`).join("")}</div>
-      <div class="card" style="background:var(--s1)"><h2>What to work on</h2>${r.tips.map(([t, d]) => `<p style="margin:0 0 4px"><b style="color:var(--lime)">${esc(t)}</b></p><p class="soft" style="margin:0 0 12px">${esc(d)}</p>`).join("")}</div>
+      <h2 style="font-size:20px;margin:18px 0 10px">What to work on</h2>${r.tips.map(([t, d, drills]) => `<div class="card" style="background:var(--s1)"><p style="margin:0 0 4px"><b style="color:var(--lime);font-size:17px">${esc(t)}</b></p><p class="soft" style="margin:0 0 10px">${esc(d)}</p>
+        <div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;margin-bottom:4px">DRILLS</div>
+        ${(drills || []).map(([n, how, dose]) => `<div style="padding:10px 0;border-top:1px solid var(--s2)"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(n)}</b><span style="color:var(--gold);font-weight:700;white-space:nowrap">${esc(dose)}</span></div><div class="soft" style="font-size:14px;margin-top:2px">${esc(how)}</div></div>`).join("")}</div>`).join("")}
       <p class="err" id="anerr"></p><button class="btn" id="ansave">Save to my diary</button><button class="btn ghost" id="anagain" style="margin-top:8px">Analyse another ball</button>
       <p class="note" style="margin-top:12px">Estimates from a 2D video. Camera angle changes the numbers, so compare clips filmed the same way.</p>`;
       $("anagain").onclick = () => analyseSheet();
       $("ansave").onclick = async () => {
         const summary = r.metrics.map((m) => `${m.k}: ${m.v}`).join(" · ");
-        try { await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: "Video analysis · " + summary, work_on: r.tips.map((t) => t[0]).join(", ") }); await refresh(); closeSheet(); render(); toast("Saved to your diary"); }
+        try { await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: "Video analysis · " + summary, work_on: r.tips.map((t) => t[0] + " (drills: " + (t[2] || []).map((d) => d[0]).join(", ") + ")").join("; ").slice(0, 990) }); await refresh(); closeSheet(); render(); toast("Saved to your diary"); }
         catch (x) { $("anerr").textContent = "Could not save. Try again."; }
       };
     } catch (x) {

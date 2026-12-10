@@ -120,16 +120,33 @@ function measure(frames, opts, W, H) {
   if (kneeFfc !== null) metrics.push({ k: "Front knee at landing", v: Math.round(kneeFfc) + "°", note: "180° is dead straight", grade: kneeFfc >= 155 ? "good" : kneeFfc >= 140 ? "ok" : "work" });
   if (collapse !== null) metrics.push({ k: "Front-leg brace", v: collapse <= 5 ? "Braced" : collapse + "° bend", note: "How much the knee gives way from landing to release", grade: collapse <= 10 ? "good" : collapse <= 25 ? "ok" : "work" });
   if (relRatio) metrics.push({ k: "Release height", v: relM ? relM.toFixed(2) + " m" : Math.round(relRatio * 100) + "% of height", note: relM ? "Estimate from your height" : "Add your height for metres", grade: relRatio >= 1.12 ? "good" : relRatio >= 1.02 ? "ok" : "work" });
-  if (headOff !== null) metrics.push({ k: "Head over front foot", v: headOff < 0.12 ? "Yes" : "Falling away", note: "At release", grade: headOff < 0.12 ? "good" : headOff < 0.2 ? "ok" : "work" });
+  if (headOff !== null) metrics.push({ k: "Head over front foot", v: headOff < 0.12 ? "Yes" : headOff < 0.2 ? "Close" : "Behind it", note: "Forward and back, at release. Film front-on to check falling away sideways", grade: headOff < 0.12 ? "good" : headOff < 0.2 ? "ok" : "work" });
   metrics.push({ k: "Trunk lean at release", v: trunk + "°", note: "From upright", grade: trunk <= 35 ? "good" : trunk <= 50 ? "ok" : "work" });
 
+  const D = {
+    brace: [["Wall brace drill", "Walk in, plant your front foot on a line and freeze in your release position for 2 seconds with the front leg firm.", "3 × 8"],
+            ["3-step bowling", "Short 3-step approach. Only focus: land on a firm front leg and bowl up and over it.", "2 × 6 balls"],
+            ["Split squat hold", "Hold the bottom of a split squat. Builds the strength to stop the knee collapsing.", "3 × 20 s each leg"]],
+    land: [["Front-foot target", "Put a cone or towel where your front foot lands. Hit it heel first with the leg nearly straight.", "2 × 6 balls"],
+           ["Bound and stick", "From your bound, land on your front leg and freeze for 2 seconds without wobbling.", "3 × 5"]],
+    head: [["Eyes on the target", "Put a towel on a good length. Keep your eyes level and locked on it until the ball has gone.", "2 × 6 balls"],
+           ["Chest-over-knee freeze", "Slow walk-through and freeze just after release with your chest and head over your front knee.", "3 × 5"],
+           ["Tall walk-throughs", "Walk through your action at half pace, staying tall with your head still and moving towards the target.", "2 × 8"]],
+    high: [["Reach-tall walk-throughs", "Walk through your action reaching up high with the bowling arm while pulling the front arm down to your hip.", "3 × 8"],
+           ["Front-arm band pull", "Band anchored in front, at head height. Pull the front arm down hard to your hip, like your action.", "3 × 10"],
+           ["Kneeling bowling", "Bowl from one knee to a partner, focusing on a high, straight arm at release.", "2 × 6"]],
+    bend: [["Upright release", "Bowl at 70% with your chest staying more upright through release. Film it to compare.", "2 × 6 balls"],
+           ["Side plank", "Builds the side trunk strength that protects your back.", "3 × 20 to 30 s each side"],
+           ["Pallof press", "Band at chest height, press out and resist the twist.", "3 × 10 each side"]],
+    solid: [["Same action, tired", "Bowl 6 balls at 80%, then 6 flat out late in your session. Film both and compare.", "1 × 12 balls"]]
+  };
   const tips = [];
-  if (collapse !== null && collapse > 10) tips.push(["Brace that front leg", "Your front knee gives way after landing, which leaks pace. Drill: walk-through bowls focusing on landing on a firm front leg and 'bouncing' up over it. Single-leg strength (split squats, Nordic curls) helps too."]);
-  if (kneeFfc !== null && kneeFfc < 145) tips.push(["Land taller", "You're landing with a bent knee. Aim to hit the crease with the front leg nearly straight, heel first, and let it stay firm."]);
-  if (headOff !== null && headOff >= 0.12) tips.push(["Keep your head over your front foot", "Your head is falling away at release, which costs accuracy and puts load on your back. Pick a spot on the pitch and keep your eyes level and on it through the crease."]);
-  if (relRatio && relRatio < 1.02) tips.push(["Get up taller at release", "Your hand is releasing fairly low. Reach up tall with your bowling arm and pull the front arm down hard to your hip."]);
-  if (trunk > 50) tips.push(["Ease the side bend", "You're leaning a long way sideways at release. Big side bends are hard on the lower back for young quicks, so stay a bit more upright and run it past your coach."]);
-  if (!tips.length) tips.push(["Solid action", "Nothing big stood out on this clip. Film a few more balls, including tired ones late in a spell, to check it holds up."]);
+  if (collapse !== null && collapse > 10) tips.push(["Brace that front leg", "Your front knee gives way after landing, which leaks pace. A firm front leg turns your run-up speed into ball speed.", D.brace]);
+  if (kneeFfc !== null && kneeFfc < 145) tips.push(["Land taller", "You're landing with a bent knee. Aim to hit the crease with the front leg nearly straight, heel first, and keep it firm.", D.land]);
+  if (headOff !== null && headOff >= 0.2) tips.push(["Get your head forward", "At release your head is well behind your front foot. Getting your chest and head moving forward over the front leg helps pace and accuracy.", D.head]);
+  if (relRatio && relRatio < 1.02) tips.push(["Get up taller at release", "Your hand is releasing fairly low. Reach up tall with the bowling arm and pull the front arm down hard to your hip.", D.high]);
+  if (trunk > 50) tips.push(["Ease the side bend", "You're leaning a long way at release. Big side bends are hard on a young bowler's lower back, so stay a bit more upright and run it past your coach.", D.bend]);
+  if (!tips.length) tips.push(["Solid action", "Nothing big stood out on this clip. Check it holds up when you're tired.", D.solid]);
 
   return { releaseIdx, ffcIdx: ffc, metrics, tips: tips.slice(0, 3), fps: 30 };
 }
