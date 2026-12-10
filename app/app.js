@@ -502,6 +502,18 @@ function planFocusSheet(sessionId) {
   };
 }
 
+// Add a note to today's latest diary entry instead of making a new one. Only makes a new entry if there's nothing logged today.
+async function addToToday(note, fallback) {
+  const t = today(), s = S.sessions.find((x) => x.day === t);
+  if (s) {
+    const ww = s.went_well || "";
+    const next = (ww ? ww + " · " : "") + note;
+    if (!ww.includes(note) && next.length <= 1000) await Store.updateSession(s.id, { went_well: next });
+  } else await Store.addSession({ day: t, kind: "other", minutes: null, overs: null, effort: null, work_on: null, ...fallback, went_well: note });
+  await refresh();
+  return s;
+}
+
 // ---------- bowl faster: drills to add to My drills ----------
 const FASTER = "Bowling faster";
 const SPEED_DRILLS = [
@@ -572,8 +584,17 @@ function breatheSheet() {
     if (round >= b.rounds) {
       $("bword").textContent = "Nice."; $("bnum").textContent = ""; c.style.transform = "scale(1)";
       $("bround").textContent = "Done. Ready to go.";
-      $("bgo").textContent = "Save to my diary"; timer = null;
-      $("bgo").onclick = async () => { try { await Store.addSession({ day: today(), kind: "other", minutes: Math.max(1, Math.round(b.rounds * b.steps.reduce((a, x) => a + x[1], 0) / 60)), overs: null, effort: null, went_well: `Breathing: ${b.name}`, work_on: null }); await refresh(); closeSheet(); render(); toast("Saved to your diary"); } catch (x) { toast("Could not save. Try again."); } };
+      timer = null;
+      const t = today(), cur = S.sessions.find((x) => x.day === t), label = cur ? (KINDS[cur.kind] || KINDS.other)[0] : "";
+      const note = `${b.name} done`;
+      $("bgo").textContent = cur ? `Add to today's ${label} session` : "Add to my next session";
+      $("bgo").onclick = async () => {
+        try {
+          if (cur) { await addToToday(note); toast(`Added to today's ${label} session`); }
+          else { setPref("pendingNote", note); toast("It'll go on your next session"); }
+          closeSheet(); render();
+        } catch (x) { toast("Could not save. Try again."); }
+      };
       return;
     }
     const [word, secs] = b.steps[step];
@@ -764,16 +785,16 @@ async function speedSheet() {
       <p class="err" id="sperr"></p><button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button><button class="btn ghost" id="spshare" style="margin-top:8px">Share my speed</button><button class="btn ghost" id="spfaster" style="margin-top:8px;border-color:var(--coral);color:var(--coral)">Want to bowl faster? Get drills</button><button class="btn ghost" id="spagain" style="margin-top:8px">${S.isAdmin ? "Time another ball" : "Re-mark this clip"}</button>`;
       $("spagain").onclick = () => { if (!S.isAdmin) { rel = arr = null; $("spres").innerHTML = ""; $("spst").innerHTML = "Step to the <b>first frame the ball is out of the hand</b>, then tap 1."; return; } URL.revokeObjectURL(url); speedSheet(); };
       $("spfaster").onclick = async () => {
-        try { await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: `Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, work_on: null }); if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still show drills */ }
+        try { await addToToday(`Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still show drills */ }
         URL.revokeObjectURL(url); fasterSheet(gun);
       };
       $("spshare").onclick = async () => {
-        try { await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: `Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, work_on: null }); if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still let them share */ }
+        try { await addToToday(`Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still let them share */ }
         URL.revokeObjectURL(url); shareSpeedSheet(gun, isPb);
       };
       $("spsave").onclick = async () => {
         try {
-          await Store.addSession({ day: today(), kind: "nets", minutes: null, overs: null, effort: null, went_well: `Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, work_on: null });
+          await addToToday(`Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" });
           if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; }
           URL.revokeObjectURL(url); await refresh(); closeSheet(); render(); toast(isPb ? "New PB saved!" : "Saved to your diary");
         } catch (x) { $("sperr").textContent = /speed_pb/.test(x.message || "") ? "Speed PBs are still being switched on. Try again soon." : "Could not save. Try again."; }
@@ -839,7 +860,9 @@ function logSheet(edit) {
     if (overs !== null && (overs < 0 || overs > 100)) return ($("lerr").textContent = "Overs should be between 0 and 100.");
     const row = { day, kind: v.kind, minutes: mins, overs, effort: v.effort, went_well: $("lw").value.trim() || null, work_on: $("lx").value.trim() || null };
     const b = $("lsave"); b.disabled = true;
-    try { if (edit) await Store.updateSession(edit.id, row); else await Store.addSession(row); await refresh(); closeSheet(); render(); toast(edit ? "Entry updated" : "Saved to your diary"); }
+    const pend = edit ? "" : pref("pendingNote", "");
+    if (pend && row.day === today()) row.went_well = ((row.went_well ? row.went_well + " · " : "") + pend).slice(0, 1000);
+    try { if (edit) await Store.updateSession(edit.id, row); else { await Store.addSession(row); if (pend && row.day === today()) setPref("pendingNote", ""); } await refresh(); closeSheet(); render(); toast(edit ? "Entry updated" : "Saved to your diary"); }
     catch (x) { $("lerr").textContent = x.message || "Could not save. Try again."; b.disabled = false; }
   };
 }
@@ -903,7 +926,7 @@ document.addEventListener("click", async (e) => {
     if (a === "drilldel") list.splice(i, 1); else list[i] = { ...list[i], done: nowDone ? today() : null };
     try {
       await Store.saveDrills(S.user.id, list); S.profile.drills = list;
-      if (nowDone) { const d = list[i]; await Store.addSession({ day: today(), kind: d.type === "gym" ? "gym" : "nets", minutes: null, overs: null, effort: null, went_well: `Drill: ${d.name} (${d.dose})`, work_on: null }); await refresh(); toast("Done. Added to your diary."); }
+      if (nowDone) { const d = list[i]; const had = await addToToday(`Drill: ${d.name} (${d.dose})`, { kind: d.type === "gym" ? "gym" : "nets" }); toast(had ? "Done. Added to today's session." : "Done. Added to your diary."); }
       render();
     } catch (x) { toast("Could not save. Try again."); }
   }
