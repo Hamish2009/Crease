@@ -58,6 +58,7 @@ textarea{padding:10px 14px;resize:vertical;width:100%}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--s2)}
 th{color:var(--mut);font-weight:600;font-size:13px}
+th.num{text-align:right}
 td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;color:#000}
 .x{background:none;border:0;color:var(--mut);cursor:pointer;min-width:44px;min-height:44px;font-size:18px}.x:hover{color:var(--coral)}
@@ -83,6 +84,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <div class="tabs" role="tablist" id="tabs" hidden>
 <button role="tab" data-t="dash" aria-selected="true">Dashboard</button>
 <button role="tab" data-t="list" aria-selected="false">Waitlist</button>
+<button role="tab" data-t="codes" aria-selected="false">Sponsored</button>
 <button role="tab" data-t="content" aria-selected="false">Site content</button>
 </div>
 <button class="btn ghost" id="out" hidden>Sign out</button>
@@ -119,13 +121,33 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <section id="t-list" hidden>
 <div class="panel" style="margin-top:0">
 <div class="tools">
-<label for="q" style="position:absolute;left:-9999px">Search</label><input id="q" type="search" placeholder="Search email or club">
+<label for="q" style="position:absolute;left:-9999px">Search</label><input id="q" type="search" placeholder="Search email, club or code">
 <label for="rf" style="position:absolute;left:-9999px">Role</label><select id="rf"><option value="">All roles</option><option>player</option><option>parent</option><option>coach</option><option>club</option></select>
 <button class="btn ghost" id="copy">Copy emails</button>
 <button class="btn" id="csv">Download CSV</button>
 </div>
 <p class="msg" id="lcount"></p>
-<div class="scroll"><table><thead><tr><th>Email</th><th>Role</th><th class="hide-s">Club</th><th style="text-align:right">Joined</th><th><span style="position:absolute;left:-9999px">Remove</span></th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Email</th><th>Role</th><th class="hide-s">Club</th><th class="hide-s">Code</th><th style="text-align:right">Joined</th><th><span style="position:absolute;left:-9999px">Remove</span></th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+</section>
+
+<section id="t-codes" hidden>
+<div class="panel" id="pmissing" style="margin-top:0" hidden><h2>Sponsored codes aren't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/codes.sql</code> in your GitHub repo, and press <strong>Run</strong>. Then refresh this page.</p></div>
+<div id="pwrap">
+<div class="kpis" id="pkpis"></div>
+<form class="panel" id="pf">
+<h2>Add a sponsored player</h2>
+<div class="form">
+<label>Player's name (only you see this)<input name="player_name" required maxlength="80" placeholder="Jake Smith"></label>
+<label>Their code<input name="code" required maxlength="20" pattern="[A-Za-z0-9]{3,20}" placeholder="JAKE10" style="text-transform:uppercase"></label>
+<label>Discount for their followers (%)<input name="discount_pct" type="number" min="1" max="100" step="1" value="10" required></label>
+</div>
+<div class="tools" style="margin:14px 0 0"><button class="btn" type="submit">Create code</button><span class="msg" id="pmsg">Letters and numbers only, 3 to 20 characters.</span></div>
+</form>
+<div class="panel"><h2>Codes</h2>
+<p class="msg" style="margin:-6px 0 12px">Each player shares their link. Anyone who joins through it is counted here, and the discount is held for launch.</p>
+<div class="scroll"><table><thead><tr><th>Code</th><th>Player</th><th class="num">Off</th><th class="num">Sign-ups</th><th class="hide-s">Link</th><th><span style="position:absolute;left:-9999px">Actions</span></th></tr></thead><tbody id="prows"></tbody></table></div>
+</div>
 </div>
 </section>
 
@@ -167,7 +189,7 @@ let rows=[],content=null;
 // ---------- tabs ----------
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
 for(const t of $('tabs').querySelectorAll('button'))t.setAttribute('aria-selected',String(t===b));
-for(const s of['dash','list','content'])$('t-'+s).hidden=s!==b.dataset.t;
+for(const s of['dash','list','codes','content'])$('t-'+s).hidden=s!==b.dataset.t;
 if(location.hash!=='#'+b.dataset.t)history.replaceState(null,'','#'+b.dataset.t)});
 
 // ---------- dashboard ----------
@@ -209,21 +231,43 @@ $('vdev').innerHTML=bar(v.devices||[],'device',()=>'var(--sky)');
 async function loadVisitors(){try{visitors(await Crease.viewStats(30))}catch(x){$('vmissing').hidden=false;$('vmissing').querySelector('h2').textContent='Could not load visitor stats';for(const id of['vpanel','vtwo','vkpis'])$(id).hidden=true}}
 
 // ---------- waitlist ----------
-function filtered(){const q=$('q').value.trim().toLowerCase(),rf=$('rf').value;return rows.filter(r=>(!rf||r.role===rf)&&(!q||(r.email+' '+(r.club||'')).toLowerCase().includes(q)))}
+function filtered(){const q=$('q').value.trim().toLowerCase(),rf=$('rf').value;return rows.filter(r=>(!rf||r.role===rf)&&(!q||(r.email+' '+(r.club||'')+' '+(r.ref_code||'')).toLowerCase().includes(q)))}
 function list(){const f=filtered();
 $('lcount').textContent=f.length+' of '+rows.length+' sign-ups';
-$('rows').innerHTML=f.length?f.map(r=>`<tr><td style="overflow-wrap:anywhere">${esc(r.email)}</td><td><span class="pill" style="background:${ROLE_C[r.role]||'#9AA59F'}">${esc(r.role||'—')}</span></td><td class="hide-s">${esc(r.club||'')}</td><td class="num">${esc(fmtDate(r.created_at))}</td><td><button class="x" data-id="${esc(r.id)}" aria-label="Remove ${esc(r.email)}">×</button></td></tr>`).join(''):'<tr><td colspan="5" class="empty">No sign-ups match.</td></tr>'}
+$('rows').innerHTML=f.length?f.map(r=>`<tr><td style="overflow-wrap:anywhere">${esc(r.email)}</td><td><span class="pill" style="background:${ROLE_C[r.role]||'#9AA59F'}">${esc(r.role||'—')}</span></td><td class="hide-s">${esc(r.club||'')}</td><td class="hide-s">${esc(r.ref_code||'')}</td><td class="num">${esc(fmtDate(r.created_at))}</td><td><button class="x" data-id="${esc(r.id)}" aria-label="Remove ${esc(r.email)}">×</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No sign-ups match.</td></tr>'}
 $('q').addEventListener('input',list);$('rf').addEventListener('change',list);
 $('rows').addEventListener('click',async e=>{const b=e.target.closest('.x');if(!b)return;
 if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Remove?';b.style.color='var(--coral)';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='×';b.style.color=''}},3000);return}
 try{await Crease.deleteSignup(b.dataset.id);rows=rows.filter(r=>r.id!==b.dataset.id);list();dash()}catch(x){$('lcount').textContent='Could not remove that one. Try again.'}});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(filtered().map(r=>r.email).join(', '));$('copy').textContent='Copied!'}catch(x){$('copy').textContent='Copy blocked'}setTimeout(()=>$('copy').textContent='Copy emails',1800)});
 $('csv').addEventListener('click',async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-const csv='email,role,club,joined\n'+filtered().map(r=>[r.email,r.role,r.club,r.created_at].map(q).join(',')).join('\n');
+const csv='email,role,club,code,joined\n'+filtered().map(r=>[r.email,r.role,r.club,r.ref_code,r.created_at].map(q).join(',')).join('\n');
 const fn='crease-waitlist-'+dayKey(new Date())+'.csv';
 const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
 if(dl){try{await dl.save({filename:fn,data:csv})}catch(x){$('csv').textContent='Download cancelled';setTimeout(()=>$('csv').textContent='Download CSV',1800)}return}
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=fn;document.body.appendChild(a);a.click();a.remove()});
+
+// ---------- sponsored codes ----------
+let codes=[];
+const SITE='https://creasecricket.app/';
+function codesView(){
+if(codes&&codes.missing){$('pmissing').hidden=false;$('pwrap').hidden=true;return}
+$('pmissing').hidden=true;$('pwrap').hidden=false;
+const used={};for(const r of rows)if(r.ref_code)used[r.ref_code]=(used[r.ref_code]||0)+1;
+const total=Object.values(used).reduce((a,b)=>a+b,0),top=codes.slice().sort((a,b)=>(used[b.code]||0)-(used[a.code]||0))[0];
+$('pkpis').innerHTML=[[codes.filter(c=>c.active).length,'Active codes',''],[total,'Sign-ups from codes',rows.length?Math.round(total/rows.length*100)+'% of all sign-ups':''],[top&&used[top.code]?top.code:'—','Top code',top&&used[top.code]?used[top.code]+' sign-ups':'none yet']].map(([v,l,d])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div>${d?`<div class="d" style="color:var(--mut)">${esc(d)}</div>`:''}</div>`).join('');
+$('prows').innerHTML=codes.length?codes.map(c=>`<tr style="${c.active?'':'opacity:.5'}"><td><strong>${esc(c.code)}</strong>${c.active?'':' <span class="msg">(paused)</span>'}</td><td>${esc(c.player_name)}</td><td class="num">${Number(c.discount_pct)}%</td><td class="num">${used[c.code]||0}</td><td class="hide-s"><button class="btn ghost" style="min-height:36px" data-copy="${esc(c.code)}">Copy link</button></td><td style="white-space:nowrap"><button class="btn ghost" style="min-height:36px" data-toggle="${esc(c.code)}">${c.active?'Pause':'Resume'}</button><button class="x" data-del="${esc(c.code)}" aria-label="Delete ${esc(c.code)}">×</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No codes yet. Add your first sponsored player above.</td></tr>'}
+async function loadCodes(){try{codes=await Crease.listCodes()}catch(x){codes=[]}codesView()}
+$('pf').addEventListener('submit',async e=>{e.preventDefault();const f=$('pf'),c={player_name:f.player_name.value,code:f.code.value.trim().toUpperCase(),discount_pct:f.discount_pct.value};
+if(!/^[A-Z0-9]{3,20}$/.test(c.code)){$('pmsg').textContent='Codes can only use letters and numbers (3 to 20).';return}
+if(codes.some(x=>x.code===c.code)){$('pmsg').textContent=c.code+' already exists.';return}
+$('pmsg').textContent='Saving…';
+try{await Crease.saveCode(c);f.reset();f.discount_pct.value=10;$('pmsg').textContent='Created. Copy the link and send it to them.';loadCodes()}catch(x){$('pmsg').textContent='Could not save: '+(x.message||'try again')}});
+$('prows').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.copy){try{await navigator.clipboard.writeText(SITE+'?code='+b.dataset.copy);b.textContent='Copied!'}catch(x){b.textContent=SITE+'?code='+b.dataset.copy}setTimeout(()=>{if(b.isConnected)b.textContent='Copy link'},2500);return}
+if(b.dataset.toggle){const c=codes.find(x=>x.code===b.dataset.toggle);try{await Crease.saveCode({...c,active:!c.active});loadCodes()}catch(x){$('pmsg').textContent='Could not update that code.'}return}
+if(b.dataset.del){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Delete?';b.style.color='var(--coral)';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='×';b.style.color=''}},3000);return}
+try{await Crease.deleteCode(b.dataset.del);loadCodes()}catch(x){$('pmsg').textContent='Could not delete that code.'}}});
 
 // ---------- content ----------
 function faqRow(q='',a=''){const d=document.createElement('div');d.className='q';
@@ -241,8 +285,8 @@ try{await Crease.saveContent(o);content={...content,...o};$('cmsg').textContent=
 async function load(){
 $('login').hidden=true;$('app').hidden=false;$('tabs').hidden=false;$('out').hidden=Crease.live?false:true;$('demo').hidden=Crease.live;
 try{[rows,content]=await Promise.all([Crease.listWaitlist(),Crease.getContent()])}catch(x){$('app').innerHTML='<p class="empty">Could not load data: '+esc(x.message||'')+'</p>';return}
-dash();list();fillContent();loadVisitors();
-const t=location.hash.slice(1);const b=$('tabs').querySelector(`[data-t="${['dash','list','content'].includes(t)?t:'dash'}"]`);b.click()}
+dash();list();fillContent();loadVisitors();loadCodes();
+const t=location.hash.slice(1);const b=$('tabs').querySelector(`[data-t="${['dash','list','codes','content'].includes(t)?t:'dash'}"]`);b.click()}
 async function start(){
 if(window.Crease&&Crease.markAdminBrowser)Crease.markAdminBrowser();
 if(!window.Crease){document.body.insertAdjacentHTML('beforeend','<p class="empty">data.js did not load.</p>');return}

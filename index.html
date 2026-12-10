@@ -42,6 +42,12 @@ form .btn{height:56px;padding:0 26px}
 .note strong{color:var(--ink)}
 .ok{display:none;max-width:540px;background:var(--s1);border:1px solid var(--lime);border-radius:20px;padding:16px 20px}
 .ok.show{display:block}
+.code{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:540px;margin-top:12px;font-size:15px;color:var(--mut)}
+.code button.link{background:none;border:0;color:var(--mut);font:600 15px Inter,sans-serif;text-decoration:underline;cursor:pointer;padding:0;min-height:44px}
+.code input{height:48px;border-radius:999px;border:1px solid var(--line);background:var(--s1);color:var(--ink);padding:0 18px;font:16px Inter,sans-serif;text-transform:uppercase;flex:0 1 200px}
+.code .btn{min-height:48px;background:var(--s1);color:var(--ink)!important;border:1px solid var(--line)}
+.applied{display:inline-flex;align-items:center;gap:8px;background:var(--s1);border:1px solid var(--lime);color:var(--ink);border-radius:999px;padding:8px 16px;font-weight:700}
+.applied b{color:var(--lime)}
 /* phone */
 .phone{justify-self:center;width:min(340px,100%);aspect-ratio:9/19;border-radius:46px;padding:10px;background:#1a201d;box-shadow:0 40px 120px rgba(200,240,49,.16),inset 0 0 0 1px #2b332f}
 .scr{height:100%;border-radius:37px;background:#000;overflow:hidden;padding:22px 16px;display:flex;flex-direction:column;gap:12px}
@@ -126,6 +132,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <input id="club" type="text" placeholder="Club (optional)" autocomplete="organization">
 <button class="btn" type="submit" id="wbtn">Join the waitlist</button>
 </form>
+<div class="code" id="codebox"><button type="button" class="link" id="havecode">Have a code from a Crease player?</button></div>
 <div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> We'll email you before launch with your founding-member price.</div>
 <p class="note" id="err" role="alert" style="display:none;color:var(--coral)">Please enter a valid email address.</p>
 <p class="note">First <span class="c-limit">500</span> sign-ups lock in <strong>A$<span class="c-fprice">59</span> for their first year</strong> (normally A$<span class="c-yprice">99</span>). No payment until launch. <span id="spots"></span></p>
@@ -213,9 +220,19 @@ const wf=document.getElementById('wf'),em=document.getElementById('em'),ok=docum
 const wb=document.getElementById('wbtn');
 wf.addEventListener('submit',async e=>{e.preventDefault();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())){er.textContent='Please enter a valid email address.';er.style.display='block';em.focus();return}
 er.style.display='none';wb.disabled=true;wb.textContent='Joining…';
-try{const r=await Crease.joinWaitlist({email:em.value,role:document.getElementById('role').value,club:document.getElementById('club').value.trim()});
+try{const r=await Crease.joinWaitlist({email:em.value,role:document.getElementById('role').value,club:document.getElementById('club').value.trim(),ref_code:applied?applied.code:null});
+document.getElementById('codebox').style.display='none';
 wf.style.display='none';ok.classList.add('show');if(r.already)ok.innerHTML='<strong style="color:var(--lime)">You\'re already on the list.</strong> We\'ll be in touch before launch.';}
 catch(x){er.textContent='Sorry, that didn\'t go through. Please try again in a minute.';er.style.display='block';wb.disabled=false;wb.textContent='Join the waitlist';}});
+// ---------- sponsored-player codes ----------
+let applied=null;const cb=document.getElementById('codebox');
+function showApplied(c){applied=c;cb.innerHTML=`<span class="applied">Code <b>${esc(c.code)}</b> applied · ${Number(c.discount_pct)}% off at launch</span>`;try{sessionStorage.setItem('crease-code',c.code)}catch(e){}}
+function codeForm(msg){cb.innerHTML=`<label for="cin" style="position:absolute;left:-9999px">Code</label><input id="cin" maxlength="20" autocomplete="off" placeholder="Enter code"><button type="button" class="btn" id="capply">Apply</button><span id="cmsg" role="status">${esc(msg||'')}</span>`;
+const ci=document.getElementById('cin'),go=async()=>{const v=ci.value.trim();if(!v)return;document.getElementById('cmsg').textContent='Checking…';const c=window.Crease?await Crease.checkCode(v):null;if(c)showApplied(c);else document.getElementById('cmsg').textContent="That code isn't valid."};
+document.getElementById('capply').onclick=go;ci.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});ci.focus()}
+document.getElementById('havecode').onclick=()=>codeForm();
+{let q='';try{q=new URLSearchParams(location.search).get('code')||sessionStorage.getItem('crease-code')||''}catch(e){}
+if(q&&window.Crease)Crease.checkCode(q).then(c=>{if(c)showApplied(c)}).catch(()=>{});}
 const SP=[108,111,109,113,110,115,112,117];let n=7,best=117;
 const kv=document.getElementById('kv'),kb=document.getElementById('kb'),kmh=document.getElementById('kmh'),pb=document.getElementById('pb');
 const rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;

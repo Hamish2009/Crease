@@ -34,9 +34,17 @@ The anon key is meant to be public. The rules in `schema.sql` let anyone *join* 
 ## 2b. Visitor stats on the dashboard
 1. In Supabase, open **SQL Editor**, paste everything from `supabase/analytics.sql`, press **Run**.
 2. Refresh `admin.html`. The dashboard now shows visitors per day, sign-up rate, where visitors came from and phone vs computer.
-3. Add `?ref=` to the links you share so you can tell them apart, e.g. `https://hamish2009.github.io/Crease/?ref=instagram` in your Instagram bio and `?ref=tiktok` on TikTok.
+3. Add `?ref=` to the links you share so you can tell them apart, e.g. `https://creasecricket.app/?ref=instagram` in your Instagram bio and `?ref=tiktok` on TikTok.
 
 Your own visits aren't counted once you've opened the admin page on that browser. No IP addresses or emails are stored for visitors.
+
+## 2c. Sponsored-player codes
+1. In Supabase, open **SQL Editor**, paste everything from `supabase/codes.sql`, press **Run**.
+2. In `admin.html`, open the **Sponsored** tab and add the player: their name, a code like `JAKE10`, and the discount for their followers.
+3. Press **Copy link** and send it to them. It looks like `https://creasecricket.app/?code=JAKE10`. Followers can also type the code under the sign-up form.
+4. Every sign-up through a code shows up in the Sponsored tab and in a Code column on the Waitlist (and in the CSV). Pause a code to stop it working without losing its sign-ups.
+
+The website only checks whether a code is valid. It never shows the list of codes or the players' names. The discount is held for launch: when payments go live, make the same codes in Stripe.
 
 ## 3. Automatic welcome email (sent the second someone joins)
 Uses [Resend](https://resend.com) (free for up to 3,000 emails a month) and a Supabase Edge Function in `supabase/functions/welcome-email/`.

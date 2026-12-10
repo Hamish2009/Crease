@@ -15,7 +15,7 @@ window.Crease = (() => {
     yearly_price: 99,
     family_price: 149,
     club_price: 300,
-    contact_email: "hello@crease.app",
+    contact_email: "hello@creasecricket.app",
     faq: [
       ["When does Crease launch?", "We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in."],
       ["Do I pay now?", "No. Joining the waitlist is free. Your founding-member price is held for you, and you only pay once the app is live."],
@@ -26,7 +26,9 @@ window.Crease = (() => {
   };
 
   // ---------- demo storage ----------
-  const LS_W = "crease-demo-waitlist", LS_C = "crease-demo-content";
+  const LS_W = "crease-demo-waitlist", LS_C = "crease-demo-content", LS_P = "crease-demo-codes";
+  const DEMO_CODES = [{ code: "JAKE10", player_name: "Jake (sample)", discount_pct: 10, active: true, created_at: new Date(Date.now() - 20 * 864e5).toISOString() }, { code: "MIA15", player_name: "Mia (sample)", discount_pct: 15, active: true, created_at: new Date(Date.now() - 9 * 864e5).toISOString() }];
+  const demoCodes = () => lsGet(LS_P, null) || (lsSet(LS_P, DEMO_CODES), DEMO_CODES);
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   function seed() {
@@ -44,6 +46,7 @@ window.Crease = (() => {
           email: names[n % names.length] + "." + (100 + n) + "@example.com",
           role: roles[(n * 3 + (n % 5)) % roles.length],
           club: clubs[(n * 3) % clubs.length],
+          ref_code: n % 6 === 0 ? (d < 9 && n % 12 === 0 ? "MIA15" : "JAKE10") : null,
           created_at: new Date(now - d * 864e5 - i * 3.6e6).toISOString()
         });
       }
@@ -71,19 +74,53 @@ window.Crease = (() => {
     const { error } = await sb.from("site_content").upsert(rows);
     if (error) throw error;
   }
-  async function joinWaitlist({ email, role, club }) {
+  async function joinWaitlist({ email, role, club, ref_code }) {
     email = String(email || "").trim().toLowerCase();
+    ref_code = ref_code ? String(ref_code).toUpperCase() : null;
     if (!live) {
       const w = demoList();
       if (w.some((r) => r.email === email)) return { already: true };
-      w.push({ id: "demo-" + Date.now(), email, role, club, created_at: new Date().toISOString() });
+      w.push({ id: "demo-" + Date.now(), email, role, club, ref_code, created_at: new Date().toISOString() });
       lsSet(LS_W, w);
       return { ok: true };
     }
-    const { error } = await sb.from("waitlist").insert({ email, role, club: club || null });
+    const row = { email, role, club: club || null };
+    if (ref_code) row.ref_code = ref_code;
+    let { error } = await sb.from("waitlist").insert(row);
+    // code was removed, or codes.sql not run yet: still sign them up
+    if (error && ref_code && (error.code === "23503" || error.code === "42703" || error.code === "PGRST204")) {
+      delete row.ref_code; ({ error } = await sb.from("waitlist").insert(row));
+    }
     if (error && error.code === "23505") return { already: true };
     if (error) throw error;
     return { ok: true };
+  }
+  async function checkCode(code) {
+    code = String(code || "").trim().toUpperCase();
+    if (!/^[A-Z0-9]{3,20}$/.test(code)) return null;
+    if (!live) { const c = demoCodes().find((x) => x.code === code && x.active); return c ? { code: c.code, discount_pct: c.discount_pct } : null; }
+    const { data, error } = await sb.rpc("check_code", { p_code: code });
+    if (error) return null;
+    return data && data[0] ? data[0] : null;
+  }
+  const missingErr = (e) => e && (e.code === "42P01" || e.code === "42703" || e.code === "PGRST205" || e.code === "PGRST204" || /promo_codes|ref_code/.test(e.message || ""));
+  async function listCodes() {
+    if (!live) return demoCodes();
+    const { data, error } = await sb.from("promo_codes").select("code,player_name,discount_pct,active,created_at").order("created_at", { ascending: false });
+    if (missingErr(error)) return { missing: true };
+    if (error) throw error;
+    return data || [];
+  }
+  async function saveCode(c) {
+    const row = { code: String(c.code).trim().toUpperCase(), player_name: String(c.player_name).trim(), discount_pct: Number(c.discount_pct), active: c.active !== false };
+    if (!live) { const l = demoCodes().filter((x) => x.code !== row.code); l.unshift({ ...row, created_at: c.created_at || new Date().toISOString() }); lsSet(LS_P, l); return; }
+    const { error } = await sb.from("promo_codes").upsert(row);
+    if (error) throw error;
+  }
+  async function deleteCode(code) {
+    if (!live) { lsSet(LS_P, demoCodes().filter((x) => x.code !== code)); return; }
+    const { error } = await sb.from("promo_codes").delete().eq("code", code);
+    if (error) throw error;
   }
   async function waitlistCount() {
     if (!live) return demoList().length;
@@ -95,8 +132,10 @@ window.Crease = (() => {
     if (!live) return demoList().slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
     const out = [];
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await sb.from("waitlist").select("id,email,role,club,created_at")
+      let { data, error } = await sb.from("waitlist").select("id,email,role,club,ref_code,created_at")
         .order("created_at", { ascending: false }).range(from, from + 999);
+      if (missingErr(error)) ({ data, error } = await sb.from("waitlist").select("id,email,role,club,created_at")
+        .order("created_at", { ascending: false }).range(from, from + 999));
       if (error) throw error;
       out.push(...(data || []));
       if (!data || data.length < 1000) break;
@@ -108,7 +147,7 @@ window.Crease = (() => {
     const { error } = await sb.from("waitlist").delete().eq("id", id);
     if (error) throw error;
   }
-  async function resetDemo() { lsSet(LS_W, seed()); lsSet(LS_C, {}); }
+  async function resetDemo() { lsSet(LS_W, seed()); lsSet(LS_C, {}); lsSet(LS_P, DEMO_CODES); }
 
   // ---------- admin sign-in ----------
   async function session() {
@@ -191,5 +230,5 @@ window.Crease = (() => {
     return data || { views: 0, visitors: 0, daily: [], sources: [], devices: [] };
   }
 
-  return { trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
+  return { checkCode, listCodes, saveCode, deleteCode, trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
 })();
