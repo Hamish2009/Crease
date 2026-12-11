@@ -1,21 +1,24 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const MODELS = {
+  lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
+  full: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task", // more accurate: used around the delivery
+};
 const L = { nose: 0, lSh: 11, rSh: 12, lEl: 13, rEl: 14, lWr: 15, rWr: 16, lHip: 23, rHip: 24, lKn: 25, rKn: 26, lAn: 27, rAn: 28 };
-let landmarker = null;
+const landmarkers = {};
 let lastTs = 0; // body tracking needs timestamps that only ever go up, across every clip analysed
 
-async function getLandmarker() {
-  if (landmarker) return landmarker;
+async function getLandmarker(kind = "lite") {
+  if (landmarkers[kind]) return landmarkers[kind];
   const { FilesetResolver, PoseLandmarker } = await import(MP + "/vision_bundle.mjs");
   const files = await FilesetResolver.forVisionTasks(MP + "/wasm");
-  const make = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 3, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+  const make = (delegate) => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODELS[kind], delegate }, runningMode: "VIDEO", numPoses: 3, minPoseDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
-  if (!ios) { try { landmarker = await timeout(make("GPU"), 10000); return landmarker; } catch (e) { /* fall back to CPU */ } }
-  landmarker = await make("CPU"); // iPhones are more reliable on CPU
-  return landmarker;
+  if (!ios) { try { landmarkers[kind] = await timeout(make("GPU"), 10000); return landmarkers[kind]; } catch (e) { /* fall back to CPU */ } }
+  landmarkers[kind] = await make("CPU"); // iPhones are more reliable on CPU
+  return landmarkers[kind];
 }
 
 const seek = (v, t) => new Promise((res) => { let done = false; const on = () => { if (done) return; done = true; v.removeEventListener("seeked", on); res(); }; v.addEventListener("seeked", on); setTimeout(on, 1500); v.currentTime = t; });
@@ -23,6 +26,39 @@ function angle(a, b, c) { // angle at b, in degrees, using x/y (image is not squ
   const v1 = [a.x - b.x, a.y - b.y], v2 = [c.x - b.x, c.y - b.y];
   const d = Math.hypot(...v1) * Math.hypot(...v2); if (!d) return null;
   return Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / d))) * 180 / Math.PI;
+}
+
+// The clip's real frame rate (phones film at 30, 60, 120 or 240), read while it plays for a moment.
+function frameRate(v) {
+  return new Promise((res) => {
+    if (!("requestVideoFrameCallback" in HTMLVideoElement.prototype)) return res(30);
+    const ts = []; let done = false;
+    const finish = () => {
+      if (done) return; done = true; try { v.pause(); } catch (e) {}
+      const d = []; for (let i = 1; i < ts.length; i++) { const x = ts[i] - ts[i - 1]; if (x > 0.0005) d.push(x); }
+      d.sort((a, b) => a - b);
+      const one = d[Math.floor(d.length / 4)];
+      res(one ? Math.max(15, Math.min(240, Math.round(1 / one))) : 30);
+    };
+    const cb = (now, m) => { ts.push(m.mediaTime); if (ts.length >= 16) finish(); else v.requestVideoFrameCallback(cb); };
+    try { v.requestVideoFrameCallback(cb); v.currentTime = 0; v.play().catch(finish); } catch (e) { finish(); }
+    setTimeout(finish, 1500);
+  });
+}
+// Take the wobble out of the tracking: each point becomes the middle value of itself and its neighbours.
+// The raw points are kept (f.raw) for finding the highest point of the bowling hand.
+function smooth(frames) {
+  const ps = frames.map((f) => f.p);
+  frames.forEach((f, i) => {
+    if (!f.p) return;
+    f.raw = f.p;
+    const a = ps[i - 1], b = ps[i + 1];
+    if (!a || !b) return;
+    f.p = f.p.map((q, j) => {
+      const med = (k) => [a[j][k], q[k], b[j][k]].sort((x, y) => x - y)[1];
+      return { x: med("x"), y: med("y"), vis: Math.min(q.vis, Math.max(a[j].vis, b[j].vis)) };
+    });
+  });
 }
 
 // Read the clip frame by frame and track the body. opts: { arm: "right" | "left" }
@@ -43,6 +79,7 @@ export async function analyse(file, opts, progress) {
       new Promise((_, rej) => setTimeout(() => rej(new Error("That video took too long to open. Try a shorter clip.")), 20000))]);
     try { await v.play(); v.pause(); } catch (e) { /* some browsers block this; seeking still works */ }
   } catch (e) { cleanup(); throw e; }
+  const fps = await frameRate(v);
   const dur = v.duration;
   if (!isFinite(dur) || dur < 0.5) { cleanup(); throw new Error("That clip is too short."); }
   if (dur > 20) { cleanup(); throw new Error("Keep clips under 20 seconds: just the run-up and delivery. Trim it in Photos first."); }
@@ -58,9 +95,10 @@ export async function analyse(file, opts, progress) {
     for (const p of poses) { const h = hip(p), d = Math.hypot(h.x - ref.x, h.y - ref.y); if (d < bd) { bd = d; bestP = p; } }
     return bd < 0.35 ? bestP : null; // too far from where the bowler was: treat as not seen
   };
+  let det = lm;
   const grab = async (t) => {
     await seek(v, t); lastTs += 34;
-    const r = lm.detectForVideo(v, lastTs);
+    const r = det.detectForVideo(v, lastTs);
     const poses = (r.landmarks || []).map(norm);
     if (poses.length > 1 && !picked && opts.pickPerson) {
       picked = true;
@@ -93,14 +131,20 @@ export async function analyse(file, opts, progress) {
   if (tr === null) { cleanup(); throw new Error(bat ? "Couldn't find your shot. Make sure your hands and bat are in the shot." : "Couldn't find your release. Make sure your bowling arm is in the shot, and check you picked the right arm."); }
   // Start pass 2 from where the bowler was just before that moment.
   { const t0 = Math.max(0, tr - (opts.mode === "bat" ? 0.4 : 0.7)); const k = track.filter((x) => x.t <= t0 + 0.05).pop() || track[0]; ref = k ? { ...k.ref } : ref; }
-  // Pass 2: 30 frames a second, only around the key moment.
+  // Pass 2: only around the key moment, at the clip's own frame rate (up to 120 a second) with the more accurate model.
+  // A fast arm moves a long way between frames, so more frames means a truer release and landing.
+  progress("Loading the detailed tracker…", 0.5);
+  try { det = await Promise.race([getLandmarker("full"), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 45000))]); } catch (e) { det = lm; }
   const frames = [], t0 = Math.max(0, tr - (bat ? 0.4 : 0.7)), t1 = Math.min(dur, tr + (bat ? 0.8 : 0.3));
-  for (let t = t0; t <= t1; t += 1 / 30) {
+  const step = Math.max(1 / Math.min(fps, 120), (t1 - t0) / 120);
+  for (let t = t0; t <= t1 + 1e-6; t += step) {
     frames.push(await grab(t));
     progress(bat ? "Measuring your shot…" : "Measuring your action…", 0.5 + 0.45 * ((t - t0) / (t1 - t0 || 1)));
   }
   progress("Measuring…", 0.95);
+  smooth(frames);
   const res = bat ? measureBat(frames, opts) : measure(frames, opts, W, H);
+  if (!res.error) { res.fps = Math.round(1 / step); res.model = det === lm ? "lite" : "full"; }
   if (res.error) { cleanup(); throw new Error(res.error); }
   res.image = await snapshot(v, frames[res.releaseIdx], res, W, H, opts);
   cleanup();
@@ -118,7 +162,7 @@ function measureBat(frames, opts) {
   let top = -1, ty = Infinity;
   frames.forEach((f, i) => { if (f.p && hands(f.p) < ty) { ty = hands(f.p); top = i; } });
   let hit = -1, hy = -Infinity;
-  frames.forEach((f, i) => { if (f.p && i > top && i <= top + 21 && hands(f.p) > hy) { hy = hands(f.p); hit = i; } });
+  const tTop = frames[top].t; frames.forEach((f, i) => { if (f.p && i > top && f.t <= tTop + 0.7 && hands(f.p) > hy) { hy = hands(f.p); hit = i; } });
   if (top < 0 || hit < 0) return { error: "Couldn't find your shot. Make sure the whole swing of the bat is in the clip." };
   const T = frames[top].p, C = frames[hit].p;
   const bodyH = (a) => { const ankle = Math.max(a[L.lAn].y, a[L.rAn].y), headTop = a[L.nose].y - (ankle - a[L.nose].y) * 0.06; return ankle - headTop; };
@@ -172,17 +216,29 @@ function measure(frames, opts, W, H) {
 
   // Release: bowling wrist at its highest point (smallest y) while above the shoulder.
   let releaseIdx = -1, best = Infinity;
-  frames.forEach((f, i) => { if (!f.p) return; const w = f.p[wr]; if (w.vis > 0.2 && w.y < best) { best = w.y; releaseIdx = i; } });
+  frames.forEach((f, i) => { if (!f.p) return; const w = (f.raw || f.p)[wr]; if (w.vis > 0.3 && w.y < best) { best = w.y; releaseIdx = i; } });
+  if (releaseIdx < 0) frames.forEach((f, i) => { if (!f.p) return; const w = (f.raw || f.p)[wr]; if (w.y < best) { best = w.y; releaseIdx = i; } });
   if (releaseIdx < 0) return { error: "Couldn't find your release. Make sure your bowling arm is in the shot, and check you picked the right arm." };
+  const tRel = frames[releaseIdx].t;
 
-  // Front-foot landing: in the 0.5 s before release, the first frame where the front ankle reaches the ground (near its lowest point).
-  const win = frames.slice(Math.max(0, releaseIdx - 15), releaseIdx + 1).map((f, k) => ({ f, i: Math.max(0, releaseIdx - 15) + k })).filter((x) => x.f.p);
-  const groundY = Math.max(...win.map((x) => x.f.p[fAn].y));
-  const ffc = (win.find((x) => x.f.p[fAn].y >= groundY - 0.015) || win[0]).i;
+  // Front-foot landing: the moment the front foot comes down for the last time before release (within 0.6 s).
+  // Uses the lower of the heel and ankle, and the start of the final run of frames with that foot on the ground.
+  const fHeel = right ? 29 : 30;
+  const footY = (p) => Math.max(p[fAn].y, p[fHeel] ? p[fHeel].y : 0);
+  const win = frames.map((f, i) => ({ f, i })).filter((x) => x.f.p && x.i <= releaseIdx && x.f.t >= tRel - 0.6);
+  if (win.length < 3) return { error: "Couldn't see your front foot land. Film side-on with your feet in the shot, and start filming earlier in your run-up." };
+  const groundY = Math.max(...win.map((x) => footY(x.f.p)));
+  const tol = 0.012;
+  let k = win.length - 1; while (k > 0 && footY(win[k].f.p) < groundY - tol) k--; // last frame on the ground
+  while (k > 0 && footY(win[k - 1].f.p) >= groundY - tol) k--;                    // back to when it landed
+  const ffc = win[k].i;
 
   const R = frames[releaseIdx].p, F = frames[ffc].p;
-  const kneeFfc = angle(F[fHip], F[fKn], F[fAn]), kneeRel = angle(R[fHip], R[fKn], R[fAn]);
-  const collapse = kneeFfc !== null && kneeRel !== null ? Math.round(kneeFfc - kneeRel) : null; // + means the knee bent more after landing
+  const kneeAt = (p) => angle(p[fHip], p[fKn], p[fAn]);
+  const kneeFfc = kneeAt(F);
+  // Brace: how far the knee bends between landing and release (its most-bent point, not just at release).
+  let kneeMin = null; for (let i = ffc; i <= releaseIdx; i++) { const p = frames[i].p; if (!p || p[fKn].vis < 0.3) continue; const a = kneeAt(p); if (a !== null && (kneeMin === null || a < kneeMin)) kneeMin = a; }
+  const collapse = kneeFfc !== null && kneeMin !== null ? Math.max(0, Math.round(kneeFfc - kneeMin)) : null; // + means the knee bent more after landing
 
   // Release height as a share of standing height (ankle to top of head ~ nose height + 6%).
   const ankleY = R[fAn].y, headTop = R[L.nose].y - (ankleY - R[L.nose].y) * 0.06;
@@ -231,7 +287,8 @@ function measure(frames, opts, W, H) {
   if (!spin && trunk > 50) tips.push(["Ease the side bend", "You're leaning a long way at release. Big side bends are hard on a young bowler's lower back, so stay a bit more upright and run it past your coach.", D.bend]);
   if (!tips.length) tips.push(["Solid action", "Nothing big stood out on this clip. Check it holds up when you're tired.", D.solid]);
 
-  return { releaseIdx, ffcIdx: ffc, metrics, tips: tips.slice(0, 3), fps: 30 };
+  const seen = frames.filter((f) => f.p).length / frames.length;
+  return { releaseIdx, ffcIdx: ffc, metrics, tips: tips.slice(0, 3), confidence: seen > 0.85 && R[fKn].vis > 0.5 && R[wr].vis > 0.5 ? "high" : seen > 0.6 ? "medium" : "low" };
 }
 
 // A still with each detected person numbered, so the player can tap which one is the bowler.
@@ -265,5 +322,5 @@ async function snapshot(v, frame, res, W, H, opts) {
   return c.toDataURL("image/jpeg", 0.85);
 }
 
-export function preload() { getLandmarker().catch(() => {}); }
+export function preload() { getLandmarker("lite").then(() => getLandmarker("full")).catch(() => {}); }
 window.Analyse = { analyse, preload };
