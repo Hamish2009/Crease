@@ -136,7 +136,7 @@ export async function analyse(file, opts, progress) {
   progress("Loading the detailed tracker…", 0.5);
   try { det = await Promise.race([getLandmarker("full"), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 45000))]); } catch (e) { det = lm; }
   const frames = [], t0 = Math.max(0, tr - (bat ? 0.4 : 0.7)), t1 = Math.min(dur, tr + (bat ? 0.8 : 0.3));
-  const step = Math.max(1 / Math.min(fps, 120), (t1 - t0) / 120);
+  const step = Math.max(1 / Math.min(fps, 120), (t1 - t0) / 90); // at most about 90 frames, so phones stay quick
   for (let t = t0; t <= t1 + 1e-6; t += step) {
     frames.push(await grab(t));
     progress(bat ? "Measuring your shot…" : "Measuring your action…", 0.5 + 0.45 * ((t - t0) / (t1 - t0 || 1)));
