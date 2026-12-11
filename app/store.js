@@ -138,6 +138,13 @@ window.Store = (() => {
     if (!live) { const d = demo(); d.profile = { ...d.profile, analyses_used: n }; save(d); return; }
     const { error } = await sb.from("profiles").update({ analyses_used: n }).eq("id", id); fail(error);
   }
+  // Admins and founding members get everything free.
+  async function unlimited() {
+    if (!live) return false;
+    const { data, error } = await sb.rpc("has_premium");
+    if (error) return isAdmin();
+    return !!data;
+  }
   async function isAdmin() {
     if (!live) return false;
     const { data, error } = await sb.rpc("is_admin"); if (error) return false; return !!data;
@@ -189,5 +196,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, countAnalysis, saveSpeedPb, countSpeed, countPitch, saveDrills, saveFocus, isAdmin, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
+  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, saveDrills, saveFocus, isAdmin, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
 })();

@@ -253,6 +253,7 @@ function me() {
   <p class="muted" style="margin:6px 0 14px;font-size:14px">${esc(S.user.email || "")}</p><button class="btn ghost" data-act="profile">Edit profile</button></div>
   ${squadCard()}
   <div class="card"><h2>Add Crease to your home screen</h2><p class="soft" style="margin:0">iPhone: tap Share, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
+  ${S.isAdmin ? `<div class="card" style="border:2px solid var(--lime)"><h2 style="color:var(--lime)">⭐ Founding member</h2><p class="soft" style="margin:0">You joined early, so everything in Crease is free for you: AI analysis, speed checks, pitch maps and whatever comes next. Thanks for being one of the first.</p></div>` : ""}
   <div class="card"><h2>Your privacy</h2><p class="soft" style="margin:0 0 14px">Your check-ins, sleep and diary are private to you. Nobody else can see them.</p>
   <button class="btn danger" data-act="wipe">Delete all my Crease data</button></div>
   <button class="btn ghost" data-act="out">Sign out</button>
@@ -376,7 +377,7 @@ async function analyseSheet() {
   let arm = pref("arm", "right");
   if (window.Analyse) window.Analyse.preload();   // start downloading body tracking straight away
   const used = Math.max(num(S.profile.analyses_used) || 0, devUsed("analysis"));
-  if (S.isAdmin === undefined) S.isAdmin = await Store.isAdmin().catch(() => false);
+  if (S.isAdmin === undefined) S.isAdmin = await Store.unlimited().catch(() => false);
   if (!S.isAdmin && used >= FREE_ANALYSES) return premiumSheet();
   const left = S.isAdmin ? null : FREE_ANALYSES - used;
   let mode = pref("mode", "bowl"), style = pref("style", S.profile.skill === "spin bowler" ? "spin" : "pace");
@@ -575,7 +576,7 @@ async function addToToday(note, fallback, workOn) {
 const FREE_MAPS = 1;
 async function hawkSheet() {
   if (!window.HAWK) return toast("Pitch map is still loading. Try again in a sec.");
-  if (S.isAdmin === undefined) S.isAdmin = await Store.isAdmin().catch(() => false);
+  if (S.isAdmin === undefined) S.isAdmin = await Store.unlimited().catch(() => false);
   if (!S.isAdmin && Math.max(num(S.profile.pitch_used) || 0, devUsed("pitch")) >= FREE_MAPS) return premiumSheet("You've used your free pitch map.");
   let pitch = Number(pref("pitch", "20.12")), style = pref("hawkStyle", "pace"), hand = pref("hawkHand", "right");
   let balls = []; try { const saved = JSON.parse(pref("hawkBalls", "null")); if (saved && saved.day === today()) balls = saved.balls; } catch (x) {}
@@ -998,7 +999,7 @@ function shareSpeedSheet(kmh, isPb, clip) {
 // ---------- speed check: time the ball over a known distance ----------
 const FREE_SPEED = 1;
 async function speedSheet() {
-  if (S.isAdmin === undefined) S.isAdmin = await Store.isAdmin().catch(() => false);
+  if (S.isAdmin === undefined) S.isAdmin = await Store.unlimited().catch(() => false);
   if (!S.isAdmin && Math.max(num(S.profile.speed_used) || 0, devUsed("speed")) >= FREE_SPEED) {
     premiumSheet("You've used your free speed check.");
     const pb = Math.round(num(S.profile.speed_pb) || 0);
@@ -1269,7 +1270,7 @@ function hideSplash() {
 async function boot() {
   try {
     S.user = await Store.user();
-    if (S.user) { S.profile = await Store.getProfile(S.user.id); if (S.profile) await refresh(); }
+    if (S.user) { S.profile = await Store.getProfile(S.user.id); if (S.profile) await refresh(); S.isAdmin = await Store.unlimited().catch(() => undefined); }
   } catch (x) {
     $("root").innerHTML = `<div class="auth"><h1>Can't connect.</h1><p class="lede">${esc(x.message || "Check your internet and try again.")}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
     hideSplash(); return;
