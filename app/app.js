@@ -887,7 +887,7 @@ function drawSpeedCard(kmh, { isPb = false, name = "" } = {}) {
 // Record a video with the stats on top (up to 15 seconds), right here on the phone.
 async function recordOverlayVideo(file, overlay, progress) {
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw new Error("This phone can't make videos here. Use a photo or the sticker instead.");
-  const types = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+  const types = ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
   const mime = types.find((t) => MediaRecorder.isTypeSupported(t));
   if (!mime) throw new Error("This phone can't make videos here. Use a photo or the sticker instead.");
   const v = document.createElement("video"); v.src = URL.createObjectURL(file); v.muted = true; v.playsInline = true;
@@ -896,11 +896,14 @@ async function recordOverlayVideo(file, overlay, progress) {
   const W = 720, H = 1280, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
   const rec = new MediaRecorder(c.captureStream(30), { mimeType: mime, videoBitsPerSecond: 6e6 }), chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  const len = Math.min(15, v.duration || 15);
+  // Instagram Reels and TikTok want at least a few seconds, so short clips loop until 6 seconds.
+  const len = Math.max(6, Math.min(15, v.duration || 6));
+  v.loop = (v.duration || 0) < len;
   const draw = () => { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); drawCover(g, v, W, H); g.drawImage(overlay, 0, 0, W, H); };
-  draw(); rec.start(250); v.currentTime = 0; await v.play();
+  draw(); rec.start(); v.currentTime = 0; await v.play();
+  const t0 = performance.now();
   await new Promise((res) => {
-    const step = () => { draw(); progress && progress(Math.min(1, v.currentTime / len)); if (v.ended || v.currentTime >= len) return res(); requestAnimationFrame(step); };
+    const step = () => { draw(); const el = (performance.now() - t0) / 1000; progress && progress(Math.min(1, el / len)); if (el >= len || (!v.loop && v.ended)) return res(); requestAnimationFrame(step); };
     requestAnimationFrame(step);
   });
   v.pause(); await new Promise((res) => { rec.onstop = res; rec.stop(); });
@@ -925,7 +928,7 @@ function shareSpeedSheet(kmh, isPb, clip) {
     card: "Made for stories. Tap Share, pick Instagram or TikTok, and paste the caption (it's copied for you).",
     photo: "Pick a photo of you bowling and your speed goes over the top, like Strava.",
     video: "Your speed goes over the top of your video (up to 15 seconds). It's made on your phone, nothing is uploaded.",
-    sticker: "A see-through sticker. Start an Instagram or TikTok story with your own photo or video, then paste this on top.",
+    sticker: "Story: tap Copy sticker, open your story, tap and hold, then Paste. Reel: tap Save sticker, then in your Reel tap Stickers, then Photo (or Cutout) and pick it.",
   };
   const pickHtml = (k) => k === "photo" ? `<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer;margin-bottom:12px">${photo ? "Change photo" : "Choose a photo"}<input id="shph" type="file" accept="image/*" style="position:absolute;left:-9999px"></label>`
     : k === "video" ? `<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer;margin-bottom:12px">${video ? "Use a different video" : "Choose a video"}<input id="shvd" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>${video && clip === video ? `<p class="muted" style="margin:-6px 0 12px;font-size:14px;text-align:center">Using the clip you just timed.</p>` : ""}` : "";
@@ -962,7 +965,8 @@ function shareSpeedSheet(kmh, isPb, clip) {
     if (busy) return toast("One sec, still making your video");
     style = b.dataset.st;
     $("sheet-body").querySelectorAll("[data-st]").forEach((x) => { x.className = "btn " + (x === b ? "" : "ghost"); x.setAttribute("aria-checked", String(x === b)); });
-    $("shgo").textContent = style === "sticker" ? "Copy sticker" : "Share to Instagram or TikTok";
+    $("shgo").textContent = style === "sticker" ? "Copy sticker (for Stories)" : "Share to Instagram or TikTok";
+    $("shsave").textContent = style === "sticker" ? "Save sticker to camera roll (for Reels)" : "Save to camera roll";
     wire(); make();
   }));
   if ($("shname")) $("shname").onchange = (e) => { showName = e.target.checked; if (!busy) make(); };
@@ -984,7 +988,7 @@ function shareSpeedSheet(kmh, isPb, clip) {
   $("shgo").onclick = async () => {
     if (notReady()) return;
     if (style === "sticker" && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
-      try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); toast("Sticker copied. In your story, tap and hold, then Paste."); return; } catch (x) { /* fall back to sharing */ }
+      try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); toast("Sticker copied. In your story, tap and hold, then Paste."); return; } catch (x) { toast("Couldn't copy it, so here's the share menu instead"); }
     }
     if (style !== "sticker") { try { await navigator.clipboard.writeText(caption); toast("Caption copied. Paste it in your post."); } catch (x) { /* fine */ } }
     if (!(await shareFile())) { download(); toast("Saved. Post it from your photos."); }
