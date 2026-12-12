@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Crease – cricket coaching app</title>
 <link rel="icon" href="logo.svg">
-<meta name="claude:search" content="Pre-order website for Crease, an AI cricket coaching app for players, coaches and parents. Visitors read about AI technique analysis, live bowling speed, injury risk and gym plans, see a phone preview of the app, compare pricing and join a waitlist. Dark, sporty landing page in black and lime, like a fitness wearable's product site.">
+<meta name="claude:search" content="Waitlist website for Crease, an AI cricket coaching app for players, coaches and parents. Visitors read about AI technique analysis, live bowling speed, injury risk and gym plans, see a phone preview of the app, compare pricing and join a waitlist. Dark, sporty landing page in black and lime, like a fitness wearable's product site.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800&display=swap">
 <style>
@@ -113,7 +113,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <body>
 <nav><div class="wrap">
 <a class="logo" href="#top" aria-label="Crease home"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg><span>crease<b>.</b></span></a>
-<div class="links"><a href="#features">Features</a><a href="#who">Who it's for</a><a href="#pricing">Pricing</a><a class="btn" href="#join">Pre-order</a></div>
+<div class="links"><a href="#features">Features</a><a href="#who">Who it's for</a><a href="#pricing">Pricing</a><a class="btn" href="#join">Join waitlist</a></div>
 </div></nav>
 
 <main id="top">
@@ -133,9 +133,9 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <button class="btn" type="submit" id="wbtn">Join the waitlist</button>
 </form>
 <div class="code" id="codebox"><button type="button" class="link" id="havecode">Have a code from a Crease player?</button></div>
-<div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> We'll email you before launch with your founding-member price.</div>
+<div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> We'll email you when Crease launches. You're a founding member, so it's free for you.</div>
 <p class="note" id="err" role="alert" style="display:none;color:var(--coral)">Please enter a valid email address.</p>
-<p class="note">First <span class="c-limit">500</span> sign-ups lock in <strong>A$<span class="c-fprice">59</span> for their first year</strong> (normally A$<span class="c-yprice">99</span>). No payment until launch. <span id="spots"></span></p>
+<p class="note">Everyone who joins before launch is a <strong>founding member and gets Crease free</strong>. No payment, no card. <span id="spots"></span></p>
 </div>
 </div>
 
@@ -168,7 +168,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <h2 class="h2">Simple pricing.</h2>
 <p class="sub">Start free. Go Premium when you want the full AI coach.</p>
 <div class="grid" id="pg"></div>
-<div class="offer"><h3>Founding members: A$<span class="c-fprice">59</span> for your first year. First <span class="c-limit">500</span> only.</h3><a class="btn" href="#join">Claim your spot</a></div>
+<div class="offer"><h3>Join before launch and Crease is free for you as a founding member.</h3><a class="btn" href="#join">Join the waitlist</a></div>
 <p class="note" style="margin-top:18px">Club and team plans from A$<span class="c-cprice">300</span> a season. Prices in Australian dollars.</p>
 </div></section>
 
@@ -205,8 +205,8 @@ function render(c){
 const save=Math.round((1-Number(c.yearly_price)/(Number(c.monthly_price)*12))*100);
 const P=[['Free','A$0','forever','Diary, coach messages, training calendar and 3 AI clips a month.',0],['Monthly','A$'+money(c.monthly_price),'per month','Everything in Premium. Cancel anytime.',0],['Yearly','A$'+money(c.yearly_price),'per year'+(save>0?' · save '+save+'%':''),'Unlimited AI, live nets, injury risk, gym plans and mindset.',1],['Family','A$'+money(c.family_price),'per year · up to 4','Premium for the whole family, plus the parent app.',0]];
 document.getElementById('pg').innerHTML=P.map(([n,p,per,d,hi])=>`<div class="plan${hi?' hi':''}"><span class="n">${esc(n)}</span><span class="p">${esc(p)}</span><span class="per">${esc(per)}</span><span>${esc(d)}</span></div>`).join('');
-const Qd=[['When does Crease launch?','We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in.'],['Do I pay now?','No. Joining the waitlist is free. Your founding-member price of A$59 for the first year is held for you, and you only pay once the app is live.'],['Is it safe for juniors?','Parents approve every coach, see every coach message and control video and recognition settings. Sleep and health data stay private to the player.'],['Does it work for whole clubs?','Yes. Coaches bring a whole team in with one code, and club plans start from A$300 a season.'],['Which phones does it run on?','Crease is being built for iPhone and Android, and syncs with Apple Health, Google Health Connect and Garmin.']];
-const Q=Array.isArray(c.faq)&&c.faq.length?c.faq:Qd;
+const Qd=[['When does Crease launch?','We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in.'],['Do I pay now?','No. Joining the waitlist is free, and everyone who joins before launch gets Crease free as a founding member.'],['Is it safe for juniors?','Parents approve every coach, see every coach message and control video and recognition settings. Sleep and health data stay private to the player.'],['Does it work for whole clubs?','Yes. Coaches bring a whole team in with one code, and club plans start from A$300 a season.'],['Which phones does it run on?','Crease is being built for iPhone and Android, and syncs with Apple Health, Google Health Connect and Garmin.']];
+const Q=(Array.isArray(c.faq)&&c.faq.length?c.faq:Qd).map(([q,a])=>/pay now/i.test(q)?[q,'No. Joining the waitlist is free, and everyone who joins before launch gets Crease free as a founding member.']:[q,a]);
 document.getElementById('fq').innerHTML=Q.map(([q,a],i)=>`<details${i===0?' open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
 const set=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.textContent=v);
 document.getElementById('c-launch').textContent=c.launch_text;document.getElementById('c-headline').textContent=c.headline;document.getElementById('c-lede').textContent=c.lede;
@@ -215,7 +215,7 @@ const ce=document.getElementById('c-email');ce.textContent=c.contact_email;ce.hr
 }
 render(window.Crease?Crease.DEFAULT_CONTENT:{});
 if(window.Crease){setTimeout(()=>{try{Crease.trackView()}catch(e){}},0);Crease.getContent().then(render).catch(()=>{});
-Crease.waitlistCount().then(n=>{const c=document.querySelector('.c-limit');const lim=Number(c&&c.textContent)||500;const left=Math.max(0,lim-n);document.getElementById('spots').textContent=left>0?left+' founding spots left.':'Founding spots are full, but join for launch news.'}).catch(()=>{});}
+Crease.waitlistCount().then(n=>{const c=document.querySelector('.c-limit');const lim=Number(c&&c.textContent)||500;const left=Math.max(0,lim-n);document.getElementById('spots').textContent=n>0?n+' players already on the list.':''}).catch(()=>{});}
 const wf=document.getElementById('wf'),em=document.getElementById('em'),ok=document.getElementById('ok'),er=document.getElementById('err');
 const wb=document.getElementById('wbtn');
 wf.addEventListener('submit',async e=>{e.preventDefault();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())){er.textContent='Please enter a valid email address.';er.style.display='block';em.focus();return}

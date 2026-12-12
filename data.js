@@ -18,7 +18,7 @@ window.Crease = (() => {
     contact_email: "hello@creasecricket.app",
     faq: [
       ["When does Crease launch?", "We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in."],
-      ["Do I pay now?", "No. Joining the waitlist is free. Your founding-member price is held for you, and you only pay once the app is live."],
+      ["Do I pay now?", "No. Joining the waitlist is free, and everyone who joins before launch gets Crease free as a founding member."],
       ["Is it safe for juniors?", "Parents approve every coach, see every coach message and control video and recognition settings. Sleep and health data stay private to the player."],
       ["Does it work for whole clubs?", "Yes. Coaches bring a whole team in with one code, and club plans are available per season."],
       ["Which phones does it run on?", "Crease is being built for iPhone and Android, and syncs with Apple Health, Google Health Connect and Garmin."]

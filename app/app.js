@@ -201,6 +201,9 @@ function home() {
   <button class="card" data-act="speed" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
     <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--coral);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-6M3 17a9 9 0 1 1 18 0"/></svg></span>
     <span style="flex:1"><b style="font-size:17px">How fast do I bowl?</b><br><span class="muted" style="font-size:14px">${num(S.profile.speed_pb) ? `Your PB: <b style="color:var(--lime)">${Math.round(num(S.profile.speed_pb))} km/h</b>` : "Film a ball and tap two moments to get your speed."}</span></span><span aria-hidden="true" style="font-size:22px;color:var(--coral)">→</span></button>
+  <button class="card" data-act="week" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:${[0, 5, 6].includes(new Date().getDay()) ? "2px solid var(--lime)" : "1px solid #2C3631"}">
+    <span style="flex:none;width:48px;height:48px;border-radius:16px;background:#B08CFF;display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M14 7h7v7"/></svg></span>
+    <span style="flex:1"><b style="font-size:17px">Weekly check-in</b><br><span class="muted" style="font-size:14px">${[0, 5, 6].includes(new Date().getDay()) ? "It's the weekend: see how you've improved this week." : "How you've improved, and your goal for the week."}</span></span><span aria-hidden="true" style="font-size:22px;color:#B08CFF">→</span></button>
   <button class="card" data-act="leader" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
     <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--gold);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></span>
     <span style="flex:1"><b style="font-size:17px">Leaderboard</b><br><span class="muted" style="font-size:14px">Fastest ball and most sessions, in your squad or everyone.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--gold)">→</span></button>
@@ -427,6 +430,7 @@ async function analyseSheet() {
         body.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { body.innerHTML = keep; resolve(Number(b.dataset.pick)); }));
       });
       const r = await window.Analyse.analyse(file, { mode, style, arm, heightCm: mode === "bat" ? null : h, pickPerson }, (msg, f) => { if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } });
+      try { Store.logAnalysis(mode, mode === "bat" ? null : style, { raw: r.raw || null, speed: r.rawSpeed || null, metrics: (r.metrics || []).map((m) => ({ k: m.k, v: m.v, g: m.grade })) }).catch(() => {}); if (r.ballKmh) Store.logSpeed(r.ballKmh, "ai").catch(() => {}); } catch (x) {}
       if (!S.isAdmin) { devUse("analysis"); const n = (num(S.profile.analyses_used) || 0) + 1; S.profile.analyses_used = n; Store.countAnalysis(S.user.id, n).catch(() => {}); }
       const col = { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" };
       body.innerHTML = `<img src="${r.image}" alt="Your action at release, with body tracking lines" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">
@@ -480,9 +484,7 @@ async function analyseSheet() {
 function premiumSheet(why) {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Go Premium</h2><button class="close" data-close aria-label="Close">×</button></div>
   <p class="soft">${why || `You've used your ${FREE_ANALYSES} free AI analyses.`} Premium gives you unlimited AI analysis and speed checks, plus everything else as it lands.</p>
-  <div class="card" style="background:var(--s1);border:2px solid var(--lime)"><b style="font-size:20px">A$14.99</b> <span class="muted">a month</span> · <b style="font-size:20px">A$99</b> <span class="muted">a year</span>
-  <p class="soft" style="margin:8px 0 0">Founding members lock in <b style="color:var(--lime)">A$59 for the first year</b>.</p></div>
-  <p class="soft">Premium is launching soon. You're signed up, so you'll be first to hear, with the founding price held for you.</p>
+  <p class="soft">Premium isn't on sale yet. You're signed up, so you'll be first to hear when it is.</p>
   <button class="btn" data-close>Sounds good</button>`);
 }
 
@@ -742,9 +744,68 @@ async function hawkSheet() {
   openSheet(""); intro();
 }
 
+// ---------- weekly check-in: how have you improved? (Monday to Sunday) ----------
+const weekStart = (d = today()) => { const x = new Date(d + "T12:00:00"); const k = (x.getDay() + 6) % 7; return addDays(d, -k); };
+// Which way is better for each measured number
+const BETTER = { relRatio: 1, kneeFfc: 1, collapse: -1, headOff: -1, trunk: -1, bob: -1, headOver: -1, stride: 1, ball: 1, hand: 1, runup: 1 };
+const LABEL = { relRatio: ["Release height", (v) => Math.round(v * 100) + "%"], kneeFfc: ["Front knee at landing", (v) => Math.round(v) + "°"], collapse: ["Front-leg bend", (v) => Math.round(v) + "°"], headOff: ["Head behind front foot", (v) => Math.round(v * 100) + "%"], trunk: ["Side lean", (v) => Math.round(v) + "°"],
+  bob: ["Head movement", (v) => Math.round(v * 100) + "%"], headOver: ["Head past front knee", (v) => Math.round(v * 100) + "%"], stride: ["Stride", (v) => Math.round(v * 100) + "%"], ball: ["Ball speed (AI)", (v) => Math.round(v) + " km/h"], hand: ["Hand speed", (v) => Math.round(v) + " km/h"], runup: ["Run-up speed", (v) => Math.round(v) + " km/h"] };
+async function weekSheet() {
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Weekly check-in</h2><button class="close" data-close aria-label="Close">×</button></div><p class="muted" style="text-align:center">Loading your week…</p>`);
+  const ws = weekStart(), lws = addDays(ws, -7), prevStart = addDays(ws, -56);
+  let speeds = [], ans = [];
+  try { [speeds, ans] = await Promise.all([Store.speeds(prevStart).catch(() => []), Store.analyses(prevStart).catch(() => [])]); } catch (x) {}
+  const inW = (d) => d >= ws, inL = (d) => d >= lws && d < ws;
+  const ses = S.sessions || [], wo = S.workouts || [];
+  const stat = (f) => ({ now: f(inW), last: f(inL) });
+  const sessions = stat((w) => ses.filter((x) => w(x.day)).length);
+  const overs = stat((w) => Math.round(ses.filter((x) => w(x.day)).reduce((a, x) => a + (num(x.overs) || 0), 0) * 10) / 10);
+  const gym = stat((w) => wo.filter((x) => w(x.day)).length);
+  const fast = stat((w) => speeds.filter((x) => w(x.day)).reduce((a, x) => Math.max(a, x.kmh), 0));
+  const arrow = (n, l, up = 1) => n === l ? `<span class="muted">same</span>` : (n > l) === (up > 0) ? `<span style="color:var(--lime)">▲ ${Math.abs(Math.round((n - l) * 10) / 10)}</span>` : `<span style="color:var(--coral)">▼ ${Math.abs(Math.round((n - l) * 10) / 10)}</span>`;
+  const row = (k, st, unit = "") => `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--s2)"><b style="flex:1">${k}</b><span class="muted" style="font-size:14px">last wk ${st.last || 0}${unit}</span><b style="min-width:70px;text-align:right">${st.now || 0}${unit}</b><span style="min-width:54px;text-align:right;font-size:14px">${arrow(st.now || 0, st.last || 0)}</span></div>`;
+  // Technique: newest analysis this week vs the one before it (same type)
+  let tech = "";
+  const thisWk = ans.find((a) => inW(a.day));
+  if (thisWk) {
+    const before = ans.find((a) => a !== thisWk && a.mode === thisWk.mode && (a.style || null) === (thisWk.style || null) && a.day < ws) || ans.find((a) => a !== thisWk && a.mode === thisWk.mode && new Date(a.created_at) < new Date(thisWk.created_at));
+    const cur = { ...(thisWk.data.raw || {}), ...(thisWk.data.speed || {}) }, old = before ? { ...(before.data.raw || {}), ...(before.data.speed || {}) } : null;
+    const rows = Object.keys(LABEL).filter((k) => cur[k] !== null && cur[k] !== undefined && !isNaN(cur[k])).map((k) => {
+      const [lab, f] = LABEL[k], o = old && old[k] !== null && old[k] !== undefined ? old[k] : null;
+      let ch = `<span class="muted">first one</span>`, better = 0;
+      if (o !== null) { const d = (cur[k] - o) * (BETTER[k] || 1), rel = Math.abs(cur[k] - o) / (Math.abs(o) || 1); better = rel < 0.03 ? 0 : d > 0 ? 1 : -1; ch = better === 0 ? `<span class="muted">about the same</span>` : better > 0 ? `<span style="color:var(--lime)">▲ better (was ${f(o)})</span>` : `<span style="color:var(--coral)">▼ was ${f(o)}</span>`; }
+      return { html: `<div style="display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--s2)"><b style="flex:1">${lab}</b><b>${f(cur[k])}</b><span style="min-width:120px;text-align:right;font-size:14px">${ch}</span></div>`, better };
+    });
+    const ups = rows.filter((r) => r.better > 0).length, downs = rows.filter((r) => r.better < 0).length;
+    tech = `<div class="card" style="background:var(--s1)"><h2>Technique <span class="muted" style="font-size:14px;font-weight:600">${thisWk.mode === "bat" ? "batting" : thisWk.style === "spin" ? "spin bowling" : "bowling"} analysis</span></h2>
+      <p class="soft" style="margin:0 0 6px">${old ? (ups > downs ? `Nice: ${ups} thing${ups === 1 ? "" : "s"} got better since your last analysis.` : downs > ups ? `${downs} thing${downs === 1 ? "" : "s"} slipped since last time. Check you filmed from the same spot, then go back to your drills.` : "Pretty steady since last time.") : "Your first analysis. Do another next week and this will show what's improved."}</p>
+      ${rows.map((r) => r.html).join("")}</div>`;
+  } else {
+    tech = `<div class="card" style="background:var(--s1)"><h2>Technique</h2><p class="soft" style="margin:0 0 10px">No AI analysis this week yet. Do one a week, filmed from the same spot, and this shows exactly what's improved.</p><button class="btn" id="wkan">Do this week's analysis</button></div>`;
+  }
+  let lb = "";
+  if (S.profile.leaderboard) {
+    try { const rows = await Store.leaderboard("squad", "speedweek"); const me = rows.find((r) => r.me); lb = me ? `<p class="soft" style="margin:0">You're <b style="color:var(--lime)">#${me.pos}</b> for fastest ball in your squads this week.</p>` : ""; } catch (x) {}
+  }
+  let goal = {}; try { goal = JSON.parse(pref("weekGoal", "{}")); } catch (x) {}
+  const lastGoal = goal.week === lws ? goal.text : null, thisGoal = goal.week === ws ? goal.text : null;
+  $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Weekly check-in</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <p class="muted" style="margin-top:0">This week (from ${nice(ws)}) vs last week</p>
+    <div class="card" style="background:var(--s1)"><h2>Training</h2>${row("Sessions", sessions)}${row("Overs bowled", overs)}${row("Gym workouts", gym)}${row("Fastest ball", fast, " km/h")}${lb}</div>
+    ${tech}
+    ${lastGoal ? `<div class="card" style="background:var(--s1)"><h2>Last week's goal</h2><p style="margin:0 0 10px">"${esc(lastGoal)}"</p><div style="display:flex;gap:8px">${["Nailed it", "Partly", "Not this time"].map((x) => `<button class="btn ${goal.result === x ? "" : "ghost"}" data-gr="${x}" style="flex:1;min-height:44px;font-size:14px">${x}</button>`).join("")}</div></div>` : ""}
+    <div class="card" style="background:var(--s1)"><h2>${thisGoal ? "This week's goal" : "Set a goal for this week"}</h2>
+      <label class="f" style="margin:0 0 10px">One thing you'll work on<input id="wkg" maxlength="100" value="${esc(thisGoal || "")}" placeholder="e.g. Land with a firm front leg every ball"></label>
+      <button class="btn" id="wkgs">${thisGoal ? "Update goal" : "Save goal"}</button></div>
+    <p class="note">Your check-in is private. Weekly leaderboards reset every Monday.</p>`;
+  if ($("wkan")) $("wkan").onclick = () => analyseSheet();
+  $("sheet-body").querySelectorAll("[data-gr]").forEach((b) => (b.onclick = () => { goal.result = b.dataset.gr; setPref("weekGoal", JSON.stringify(goal)); toast(b.dataset.gr === "Nailed it" ? "Legend. Set a new one for this week." : "All good. Keep at it."); weekSheet(); }));
+  $("wkgs").onclick = () => { const t = $("wkg").value.trim(); if (!t) return toast("Type a goal first"); setPref("weekGoal", JSON.stringify({ week: ws, text: t })); toast("Goal saved"); weekSheet(); };
+}
+
 // ---------- leaderboards: off until the player switches them on ----------
 async function leaderSheet() {
-  let metric = pref("lbMetric", "speed"), scope = pref("lbScope", "squad");
+  let metric = pref("lbMetric2", "speedweek"), scope = pref("lbScope", "squad");
   const draw = async () => {
     const on = !!S.profile.leaderboard, first = String(S.profile.name || "").trim().split(/\s+/), shown = first[0] + (first[1] ? " " + first[1][0] + "." : "");
     const tab = (k, v, cur, l) => `<button class="btn ${v === cur ? "" : "ghost"}" data-${k}="${v}" aria-pressed="${v === cur}" style="flex:1;min-height:44px;font-size:15px">${l}</button>`;
@@ -752,23 +813,23 @@ async function leaderSheet() {
     <div class="card" style="background:var(--s1);display:flex;align-items:center;gap:12px">
       <div style="flex:1"><b>Show me on leaderboards</b><br><span class="muted" style="font-size:14px">${on ? `You show as <b>${esc(shown)}</b> (first name and last initial only).` : "Off. Nobody can see you until you switch this on."}</span></div>
       <button class="btn ${on ? "" : "ghost"}" id="lbtog" role="switch" aria-checked="${on}" style="width:auto;min-width:72px">${on ? "On" : "Off"}</button></div>
-    <div style="display:flex;gap:8px;margin-bottom:8px">${tab("lm", "speed", metric, "Fastest ball")}${tab("lm", "week", metric, "Most sessions")}</div>
+    <div style="display:flex;gap:6px;margin-bottom:8px">${tab("lm", "speedweek", metric, "Fastest this week")}${tab("lm", "speed", metric, "Fastest ever")}${tab("lm", "week", metric, "Most sessions")}</div>
     <div style="display:flex;gap:8px;margin-bottom:12px">${tab("ls", "squad", scope, "My squads")}${tab("ls", "all", scope, "Everyone")}</div>
     <div id="lblist"><p class="muted" style="text-align:center">Loading…</p></div>
-    <p class="note">${metric === "speed" ? "Speeds come from the speed check, so they're estimates." : "Diary entries in the last 7 days."} Only players who've switched leaderboards on are shown.</p>`;
+    <p class="note">${metric === "speed" ? "Best speed ever, from the speed check or AI analysis. Speeds are estimates." : metric === "speedweek" ? "Fastest ball since Monday. Resets every Monday, so everyone gets a fresh shot." : "Diary entries since Monday. Resets every Monday."} Only players who've switched leaderboards on are shown.</p>`;
     $("lbtog").onclick = async () => { try { await Store.setLeaderboard(S.user.id, !on); S.profile.leaderboard = !on; toast(!on ? "You're on the leaderboard" : "You're hidden from leaderboards"); draw(); } catch (x) { toast(/leaderboard/.test(x.message || "") ? "Leaderboards are still being switched on. Try again soon." : "Could not save. Try again."); } };
-    $("sheet-body").querySelectorAll("[data-lm]").forEach((b) => (b.onclick = () => { metric = b.dataset.lm; setPref("lbMetric", metric); draw(); }));
+    $("sheet-body").querySelectorAll("[data-lm]").forEach((b) => (b.onclick = () => { metric = b.dataset.lm; setPref("lbMetric2", metric); draw(); }));
     $("sheet-body").querySelectorAll("[data-ls]").forEach((b) => (b.onclick = () => { scope = b.dataset.ls; setPref("lbScope", scope); draw(); }));
     let rows = [];
     try { rows = await Store.leaderboard(scope, metric); } catch (x) { if ($("lblist")) $("lblist").innerHTML = `<p class="err">${/leaderboard/.test(x.message || "") ? "Leaderboards are still being switched on." : "Couldn't load the leaderboard."}</p>`; return; }
     if (!$("lblist")) return;
-    const unit = metric === "speed" ? " km/h" : "";
+    const unit = metric === "week" ? "" : " km/h";
     const medal = (p) => (p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : p);
     $("lblist").innerHTML = rows.length ? `<div class="card" style="padding:6px 14px">${rows.map((r) => `<div class="entry" style="padding:10px 0;${r.me ? "background:rgba(200,240,49,.08);margin:0 -14px;padding:10px 14px" : ""}">
       <span style="flex:none;width:30px;font-weight:800;font-size:${r.pos <= 3 ? 20 : 16}px;text-align:center">${medal(r.pos)}</span>
       <div style="flex:1;font-weight:${r.me ? 800 : 600}">${esc(r.name)}${r.me ? ' <span class="muted" style="font-size:13px">(you)</span>' : ""}</div>
       <b style="font-size:18px;color:${r.pos === 1 ? "var(--lime)" : "var(--ink)"}">${r.value}${unit}</b></div>`).join("")}</div>`
-      : `<p class="empty">${scope === "squad" ? (on ? "Nobody in your squads is on the leaderboard yet. Get your mates to switch it on." : "Switch yourself on, and get your squad to do the same.") : on ? "No one's on here yet. Be the first." : "No one's on here yet. Switch yourself on to be the first."}${metric === "speed" && !num(S.profile.speed_pb) ? " Do a speed check to get your speed on the board." : ""}</p>`;
+      : `<p class="empty">${scope === "squad" ? (on ? "Nobody in your squads is on the leaderboard yet. Get your mates to switch it on." : "Switch yourself on, and get your squad to do the same.") : on ? "No one's on here yet. Be the first." : "No one's on here yet. Switch yourself on to be the first."}${metric !== "week" ? " Do a speed check to get your speed on the board." : ""}</p>`;
   };
   openSheet(""); draw();
 }
@@ -1195,7 +1256,7 @@ async function speedSheet() {
   $("spf").onchange = (e) => {
     const file = e.target.files && e.target.files[0]; if (!file) return;
     const url = URL.createObjectURL(file), body = $("sp-body");
-    let rel = null, arr = null, counted = false, fps = 30, t0 = 0, hiFps = false, zoom = false;
+    let rel = null, arr = null, counted = false, logged = false, fps = 30, t0 = 0, hiFps = false, zoom = false;
     body.innerHTML = `<div id="spwrap" style="position:relative;overflow:hidden;border-radius:16px;background:#111">
       <video id="spv" src="${url}" playsinline muted preload="auto" style="display:block;width:100%;max-height:50vh;transition:transform .2s"></video>
       <button class="btn ghost" id="spz" style="position:absolute;right:8px;top:8px;width:auto;min-height:40px;padding:6px 12px;font-size:14px;background:rgba(0,0,0,.6)">Zoom in</button></div>
@@ -1273,16 +1334,16 @@ async function speedSheet() {
       <p class="err" id="sperr"></p><button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button><button class="btn ghost" id="spshare" style="margin-top:8px">Share my speed</button><button class="btn ghost" id="spfaster" style="margin-top:8px;border-color:var(--coral);color:var(--coral)">Want to bowl faster? Get drills</button><button class="btn ghost" id="spagain" style="margin-top:8px">${S.isAdmin ? "Time another ball" : "Re-mark this clip"}</button>`;
       $("spagain").onclick = () => { if (!S.isAdmin) { rel = arr = null; $("spres").innerHTML = ""; $("spst").innerHTML = "Step to the <b>first frame the ball is out of the hand</b>, then tap 1."; return; } URL.revokeObjectURL(url); speedSheet(); };
       $("spfaster").onclick = async () => {
-        try { await addToToday(`Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still show drills */ }
+        try { await addToToday(`Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); if (!logged) { logged = true; Store.logSpeed(gun, "check").catch(() => {}); } if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still show drills */ }
         URL.revokeObjectURL(url); fasterSheet(gun);
       };
       $("spshare").onclick = async () => {
-        try { await addToToday(`Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still let them share */ }
+        try { await addToToday(`Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); if (!logged) { logged = true; Store.logSpeed(gun, "check").catch(() => {}); } if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still let them share */ }
         URL.revokeObjectURL(url); shareSpeedSheet(gun, isPb, file);
       };
       $("spsave").onclick = async () => {
         try {
-          await addToToday(`Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" });
+          await addToToday(`Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); if (!logged) { logged = true; Store.logSpeed(gun, "check").catch(() => {}); }
           if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; }
           URL.revokeObjectURL(url); await refresh(); closeSheet(); render(); toast(isPb ? "New PB saved!" : "Saved to your diary");
         } catch (x) { $("sperr").textContent = /speed_pb/.test(x.message || "") ? "Speed PBs are still being switched on. Try again soon." : "Could not save. Try again."; }
@@ -1384,6 +1445,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "mindset") mindsetSheet();
   else if (a === "hawk") hawkSheet();
   else if (a === "leader") leaderSheet();
+  else if (a === "week") weekSheet();
   else if (a === "newsquad") newSquadSheet();
   else if (a === "sharecode") { const msg = `Join my squad "${t.dataset.n}" on Crease: open creasecricket.app/app, sign up, then go to Me and enter code ${t.dataset.v}`; try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast("Copied, paste it to your players"); } } catch (x) {} }
   else if (a === "delsquad" || a === "kick" || a === "leave") {

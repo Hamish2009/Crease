@@ -32,10 +32,10 @@ Thanks for joining the Crease waitlist. You're one of our founding members.
 
 ${line}
 
-What you've locked in:
-- Your first year for A$59 (normally A$99)
+What you get as a founding member:
+- Crease free, for good
 - Early access before anyone else
-- Nothing to pay until the app is live
+- Nothing to pay, no card needed
 
 One quick favour: reply and tell me the one thing you'd most want Crease to fix in your game. I read every reply.
 
@@ -51,8 +51,8 @@ You're getting this because you joined the Crease waitlist. Reply "unsubscribe" 
 <p style="font-size:22px;font-weight:700;margin:0 0 16px">You're in. Your founding spot is held.</p>
 <p style="color:#C9D1CC;line-height:1.55">${esc(line)}</p>
 <div style="background:#C8F031;color:#000;border-radius:18px;padding:18px 20px;margin:20px 0">
-<p style="margin:0 0 6px;font-weight:800">What you've locked in</p>
-<p style="margin:0;line-height:1.6">Your first year for <b>A$59</b> (normally A$99)<br>Early access before anyone else<br>Nothing to pay until the app is live</p>
+<p style="margin:0 0 6px;font-weight:800">What you get as a founding member</p>
+<p style="margin:0;line-height:1.6"><b>Crease free, for good</b><br>Early access before anyone else<br>Nothing to pay, no card needed</p>
 </div>
 <p style="color:#C9D1CC;line-height:1.55">One quick favour: reply and tell me the one thing you'd most want Crease to fix in your game. I read every reply.</p>
 <p style="line-height:1.55">Cheers,<br>Hamish<br><span style="color:#9AA59F">Founder, Crease</span></p>
