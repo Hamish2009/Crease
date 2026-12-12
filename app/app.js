@@ -525,6 +525,20 @@ function workoutSheet(v) {
 
 // ---------- bowling analysis ----------
 const pref = (k, d) => { try { return localStorage.getItem("crease-" + k) || d; } catch (e) { return d; } };
+// Pitch map tilt: 0 = flat (looking at the ground), 1 = 3D from behind the bowler. Remembered on this phone.
+const mapTilt = () => { const v = Number(pref("maptilt", "0")); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; };
+function tiltDrag(el, draw) {
+  if (!el) return;
+  let y0 = null, t0 = 0, t = mapTilt(), raf = 0;
+  el.addEventListener("pointerdown", (ev) => { y0 = ev.clientY; t0 = t; try { el.setPointerCapture(ev.pointerId); } catch (x) {} });
+  el.addEventListener("pointermove", (ev) => {
+    if (y0 == null) return;
+    t = Math.max(0, Math.min(1, t0 - (ev.clientY - y0) / 160)); // drag down = flatter, drag up = more 3D
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; el.innerHTML = draw(t); });
+  });
+  const end = () => { if (y0 == null) return; y0 = null; setPref("maptilt", t.toFixed(2)); };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+}
 const setPref = (k, v) => { try { localStorage.setItem("crease-" + k, v); } catch (e) {} };
 const FREE_ANALYSES = 3;
 // Free goes are also counted on this phone, so a second account on the same phone doesn't get more.
@@ -1019,7 +1033,8 @@ async function hawkSheet() {
     $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Your pitch map</h2><button class="close" data-close aria-label="Close">×</button></div>
     ${sm ? `<div class="stats" style="margin-bottom:12px"><div class="stat"><b>${sm.n}</b><span>balls</span></div><div class="stat"><b style="color:#46D17A">${sm.good}%</b><span>good length</span></div><div class="stat"><b style="color:var(--lime)">${sm.channel}%</b><span>stumps or channel</span></div></div>
     ${(() => { const sp = balls.map((b) => b.kmh).filter(Boolean); return sp.length ? `<div class="stats" style="margin:-4px 0 12px"><div class="stat"><b style="color:var(--coral)">${Math.max(...sp)}</b><span>top km/h</span></div><div class="stat"><b>${Math.round(sp.reduce((x, y) => x + y, 0) / sp.length)}</b><span>average km/h</span></div><div class="stat"><b>${sp.length}</b><span>balls timed</span></div></div>` : ""; })()}` : `<p class="empty">No balls yet.</p>`}
-    <div class="card" style="background:var(--s1);padding:10px">${HAWK.mapSVG(balls, style, pitch, hand, { numbers: true })}</div>
+    <div class="card" style="background:var(--s1);padding:10px"><div id="hkmap" style="touch-action:none;cursor:ns-resize;user-select:none">${HAWK.mapSVG(balls, style, pitch, hand, { numbers: true, tilt: mapTilt() })}</div>
+    <p class="note" style="text-align:center;margin:6px 0 0">↕ Drag the map to tilt it: down to look at the ground, up for 3D</p></div>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:10px">Line</h2>${HAWK.lineBars(balls, hand)}</div>` : ""}
     ${sm ? planCheckHtml(sm) : ""}
     <details class="card" style="background:var(--s1)"><summary style="cursor:pointer;font-weight:800">Every ball (${balls.length})</summary>
@@ -1031,6 +1046,7 @@ async function hawkSheet() {
     <label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:8px">Add another clip<input id="hkf2" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
     ${sm ? `<button class="btn ghost" id="hkclear" style="margin-top:8px">Start a new map</button>` : ""}
     <p class="note" style="margin-top:10px">Where the ball pitched is worked out from your taps and the crease lines, so it's close but not perfect.</p>`;
+    tiltDrag($("hkmap"), (t) => HAWK.mapSVG(balls, style, pitch, hand, { numbers: true, tilt: t }));
     $("sheet-body").querySelectorAll("[data-hdel]").forEach((b) => (b.onclick = () => { balls.splice(Number(b.dataset.hdel), 1); keep(); results(); }));
     $("hkf2").onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) marker(f); };
     if ($("hkclear")) $("hkclear").onclick = () => { if ($("hkclear").dataset.armed !== "1") { $("hkclear").dataset.armed = "1"; $("hkclear").textContent = "Tap again to clear this map"; return; } balls = []; keep(); intro(); };
@@ -1074,7 +1090,7 @@ async function shareRecap(balls, sm, style, pitch, hand) {
   const stats = [[String(sm.n), "balls"], [sm.good + "%", "good length"], [sm.channel + "%", "on target"]]; if (sp.length) stats.push([String(Math.max(...sp)), "top km/h"]);
   stats.forEach(([v, l], i) => { const x = 64 + i * (952 / stats.length); g.fillStyle = "#F2F5F3"; g.font = "850 72px Inter, system-ui, sans-serif"; g.fillText(v, x, 350); g.fillStyle = "#9AA59F"; g.font = "600 28px Inter, system-ui, sans-serif"; g.fillText(l, x, 392); });
   try {
-    const svg = HAWK.mapSVG(balls, style, pitch, hand, { width: 340 }).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
+    const svg = HAWK.mapSVG(balls, style, pitch, hand, { width: 340, tilt: mapTilt() }).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
     const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
     const mw = c ? 560 : 700, mh = mw * (img.height / img.width || 1.5); g.drawImage(img, c ? 64 : (W - mw) / 2, 440, mw, Math.min(mh, 860));
   } catch (x) {}

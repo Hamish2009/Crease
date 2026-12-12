@@ -69,20 +69,22 @@
     return { n, good, stumps, channel, both };
   }
 
-  // Pitch map as SVG, Hawk-Eye style: looking down the pitch from behind the bowler, batter's stumps at the far end.
+  // Pitch map as SVG, Hawk-Eye style.
   function mapSVG(balls, style, L, hand, opts = {}) {
-    const W = opts.width || 340, Ymax = Math.min(L, 13), d0 = 10;          // show up to 13 m from the stumps
-    const F = (0.66 * W * d0) / 3.6, h = (1.25 * W) / (F * (1 / d0 - 1 / (Ymax + d0)));
-    const yH = 46 - (F * h) / (Ymax + d0), cx = W / 2;
-    const dep = (y) => Ymax - y + d0;
-    const P = (x, y) => [cx + (F * x) / dep(y), yH + (F * h) / dep(y)];
-    const H = Math.ceil(P(0, 0 - 0)[1] > 0 ? yH + (F * h) / d0 + 30 : 400);
+    // opts.tilt: 0 = flat, looking straight down at the ground; 1 = 3D, looking down the pitch from behind the bowler.
+    // Batter's stumps are at the top either way; dragging the map moves between the two.
+    const W = opts.width || 340, Ymax = Math.min(L, 13), cx = W / 2, t = Math.max(0, Math.min(1, opts.tilt == null ? 0 : opts.tilt));
+    const d0 = 10, F = (0.66 * W * d0) / 3.6, h = (1.25 * W) / (F * (1 / d0 - 1 / (Ymax + d0))), yH = 46 - (F * h) / (Ymax + d0);
+    const dep3 = (y) => Ymax - y + d0, top = 40, kx = (0.44 * W) / 3.2, ky = Math.max(26, (1.35 * W) / (Ymax + 0.6));
+    const P = (x, y) => [(1 - t) * (cx + kx * x) + t * (cx + (F * x) / dep3(y)), (1 - t) * (top + ky * (y + 0.6)) + t * (yH + (F * h) / dep3(y))];
+    const scl = (y) => (1 - t) * kx + t * (F / dep3(y)); // pixels per metre across, at that spot
+    const H = Math.ceil(Math.max(P(0, Ymax)[1], P(-1.6, Ymax)[1]) + 36);
     const f = (n) => n.toFixed(1);
     const poly = (pts) => pts.map(([x, y]) => f(x) + "," + f(y)).join(" ");
     const quad = (x1, x2, y1, y2) => poly([P(x1, y1), P(x2, y1), P(x2, y2), P(x1, y2)]);
     const zs = zones(style, L), id = "pm" + Math.random().toString(36).slice(2, 7);
     const off = hand === "left" ? -1 : 1;
-    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" font-family="Inter, system-ui, -apple-system, Helvetica, Arial, sans-serif" role="img" aria-label="Pitch map of ${balls.length} balls, viewed from behind the bowler" style="display:block;max-width:${W}px;margin:0 auto">
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" font-family="Inter, system-ui, -apple-system, Helvetica, Arial, sans-serif" role="img" aria-label="Pitch map of ${balls.length} balls, viewed ${t < 0.5 ? "from above" : "from behind the bowler"}" style="display:block;max-width:${W}px;margin:0 auto">
       <defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A3A2C"/><stop offset="1" stop-color="#1A241C"/></linearGradient>
       <linearGradient id="${id}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8C7B57"/><stop offset="1" stop-color="#A8936A"/></linearGradient>
       <radialGradient id="${id}b"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
@@ -103,17 +105,17 @@
     s += ln(-1.6, 1.22, 1.6, 1.22, 2, 0.85) + ln(-1.32, -0.6, -1.32, 1.6, 1.4, 0.6) + ln(1.32, -0.6, 1.32, 1.6, 1.4, 0.6) + ln(-1.6, 0, 1.6, 0, 1.2, 0.4);
     // balls (far ones drawn first)
     [...balls.map((b, i) => ({ b, i }))].sort((p, q) => q.b.y - p.b.y).reverse().forEach(({ b, i }) => {
-      const y = Math.max(0.05, Math.min(b.y, Ymax - 0.05)), x = Math.max(-1.9, Math.min(1.9, b.x)), [px, py] = P(x, y), k = F / dep(y);
-      const r = Math.max(6, 0.13 * k), last = i === balls.length - 1 && opts.highlightLast;
-      s += `<ellipse cx="${f(px)}" cy="${f(py)}" rx="${f(r * 2.2)}" ry="${f(r * 1.2)}" fill="url(#${id}b)" opacity=".7"/>`;
-      s += `<ellipse cx="${f(px)}" cy="${f(py)}" rx="${f(r * (last ? 1.3 : 1))}" ry="${f(r * 0.68 * (last ? 1.3 : 1))}" fill="${b.color}" stroke="#000" stroke-width="1.6"/>`;
+      const y = Math.max(0.05, Math.min(b.y, Ymax - 0.05)), x = Math.max(-1.9, Math.min(1.9, b.x)), [px, py] = P(x, y), k = scl(y);
+      const r = Math.max(6, (1 - t) * 7 + t * 0.13 * k), sq = 1 - 0.32 * t, last = i === balls.length - 1 && opts.highlightLast;
+      s += `<ellipse cx="${f(px)}" cy="${f(py)}" rx="${f(r * 2.2)}" ry="${f(r * 2.2 * (1 - 0.45 * t))}" fill="url(#${id}b)" opacity=".7"/>`;
+      s += `<ellipse cx="${f(px)}" cy="${f(py)}" rx="${f(r * (last ? 1.3 : 1))}" ry="${f(r * sq * (last ? 1.3 : 1))}" fill="${b.color}" stroke="#000" stroke-width="1.6"/>`;
       if (opts.numbers) s += `<text x="${f(px)}" y="${f(py + 3.5)}" text-anchor="middle" font-size="${r > 9 ? 10 : 8.5}" font-weight="900" fill="#000">${i + 1}</text>`;
     });
     // stumps at the batter's end
-    const [sx0, sy0] = P(0, 0), kf = F / dep(0), sh = 0.71 * kf * 1.15, sw = Math.max(2.2, 0.035 * kf);
-    for (const dx of [-0.114, 0, 0.114]) { const [x] = P(dx, 0); s += `<rect x="${f(x - sw / 2)}" y="${f(sy0 - sh)}" width="${f(sw)}" height="${f(sh)}" rx="1" fill="#F2F5F3"/>`; }
-    s += `<rect x="${f(P(-0.13, 0)[0])}" y="${f(sy0 - sh - 2)}" width="${f(P(0.13, 0)[0] - P(-0.13, 0)[0])}" height="2" fill="#F5C451"/>`;
-    const [ox, oy] = P(off * 1.25, Ymax - 0.2), [gx] = P(-off * 1.25, Ymax - 0.2);
+    const [, sy0] = P(0, 0), kf = scl(0), sh = Math.max(3.2, t * 0.71 * kf * 1.15), sw = Math.max(3.2, t * 0.035 * kf);
+    for (const dx of [-0.114, 0, 0.114]) { const [x] = P(dx, 0); s += `<rect x="${f(x - sw / 2)}" y="${f(sy0 - sh + (t < 0.15 ? sh / 2 : 0))}" width="${f(sw)}" height="${f(sh)}" rx="${f(Math.min(sw, sh) / 2)}" fill="#F2F5F3" stroke="#000" stroke-width="${t < 0.15 ? 1 : 0}"/>`; }
+    s += `<rect x="${f(P(-0.13, 0)[0])}" y="${f(sy0 - (t < 0.15 ? 1.5 : sh + 2))}" width="${f(P(0.13, 0)[0] - P(-0.13, 0)[0])}" height="${t < 0.15 ? 3 : 2}" rx="1" fill="#F5C451"/>`;
+    const [ox] = P(off * 1.25, Ymax), [gx] = P(-off * 1.25, Ymax), oy = P(0, Ymax)[1];
     s += `<text x="${f(ox)}" y="${f(oy + 22)}" text-anchor="middle" font-size="12" font-weight="800" fill="#9AA59F">OFF</text><text x="${f(gx)}" y="${f(oy + 22)}" text-anchor="middle" font-size="12" font-weight="800" fill="#9AA59F">LEG</text>`;
     return s + "</svg>";
   }
