@@ -580,7 +580,7 @@ function workoutSheet(v) {
     ${weighted ? `<label class="f" style="margin:8px 0 0">Weight in kg (optional)<input inputmode="decimal" type="number" min="0" max="300" step="0.5" data-kg="${i}" value="${esc(last && last.kg ? last.kg : "")}" placeholder="Bodyweight"></label>` : ""}</div>`;
   }).join("");
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
-  ${pk === "primer" ? `<div class="card" style="background:linear-gradient(135deg,#2b2408,#121a10);border:1px solid #FFD23F55;margin-bottom:12px"><div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#FFD23F">⚡ GAME DAY: ${["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"][gameDay()]}</div>
+  ${pk === "primer" ? `<div class="card" style="background:linear-gradient(135deg,#2b2408,#121a10);border:1px solid #FFD23F55;margin-bottom:12px"><div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#FFD23F">⚡ ${["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"][(gameDay() + 6) % 7]} · PRIMER DAY · GAME TOMORROW (${["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][gameDay()]})</div>
     <h2 style="margin:6px 0 4px">Prime like a pro.</h2><p class="soft" style="margin:0">Elite athletes don't rest the day before a game. They prime: loosen up, switch the fast muscles on, then stop while they feel electric. About 20 minutes. Low reps, full rest, never tired.</p></div>`
   : `<p class="muted" style="margin:0 0 8px">${esc(p.name)} · Session ${key}. Warm up for 5 minutes first. Type what you actually did.</p>
   <p class="note" style="margin:0 0 12px;color:${ph.color}"><b>${esc(ph.name)} phase:</b> ${esc(ph.tip)}</p>`}${rows}
