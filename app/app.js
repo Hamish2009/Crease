@@ -196,27 +196,47 @@ function home() {
   </div>
   ${alert}
   ${focusCard()}
-  <button class="card" data-act="analyse" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
-    <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--lime);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5zM1 5h15v14H1z"/></svg></span>
-    <span style="flex:1"><b style="font-size:17px">AI analysis</b><br><span class="muted" style="font-size:14px">Film a ball or a shot. Pace, spin or batting, with drills to fix it.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--lime)">→</span></button>
-  <button class="card" data-act="speed" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
-    <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--coral);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-6M3 17a9 9 0 1 1 18 0"/></svg></span>
-    <span style="flex:1"><b style="font-size:17px">How fast do I bowl?</b><br><span class="muted" style="font-size:14px">${num(S.profile.speed_pb) ? `Your PB: <b style="color:var(--lime)">${Math.round(num(S.profile.speed_pb))} km/h</b>` : "Film a ball and tap two moments to get your speed."}</span></span><span aria-hidden="true" style="font-size:22px;color:var(--coral)">→</span></button>
-  <button class="card" data-act="week" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:${[0, 5, 6].includes(new Date().getDay()) ? "2px solid var(--lime)" : "1px solid #2C3631"}">
-    <span style="flex:none;width:48px;height:48px;border-radius:16px;background:#B08CFF;display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M14 7h7v7"/></svg></span>
-    <span style="flex:1"><b style="font-size:17px">Weekly check-in</b><br><span class="muted" style="font-size:14px">${[0, 5, 6].includes(new Date().getDay()) ? "It's the weekend: see how you've improved this week." : "How you've improved, and your goal for the week."}</span></span><span aria-hidden="true" style="font-size:22px;color:#B08CFF">→</span></button>
-  <button class="card" data-act="leader" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
-    <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--gold);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></span>
-    <span style="flex:1"><b style="font-size:17px">Leaderboard</b><br><span class="muted" style="font-size:14px">Fastest ball and most sessions, in your squad or everyone.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--gold)">→</span></button>
-  <button class="card" data-act="hawk" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
-    <span style="flex:none;width:48px;height:48px;border-radius:16px;background:#46D17A;display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2h8l3 20H5z"/><circle cx="12" cy="12" r="1.6" fill="#000"/><circle cx="10" cy="16" r="1.6" fill="#000"/></svg></span>
-    <span style="flex:1"><b style="font-size:17px">Pitch map</b><br><span class="muted" style="font-size:14px">Hawk-Eye for your nets. See where every ball landed.</span></span><span aria-hidden="true" style="font-size:22px;color:#46D17A">→</span></button>
-  <button class="card" data-act="mindset" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
-    <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--sky);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/></svg></span>
-    <span style="flex:1"><b style="font-size:17px">Mindset</b><br><span class="muted" style="font-size:14px">Routines, breathing, match-day prep and bouncing back.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--sky)">→</span></button>
+  ${homeTiles()}
   <div class="card"><h2>This week</h2><div class="stats">
     <div class="stat"><b>${L.n7}</b><span>sessions</span></div><div class="stat"><b>${fmt(L.acute)}</b><span>overs</span></div><div class="stat"><b>${Math.round(L.mins7 / 6) / 10}</b><span>hours</span></div></div></div>
   <div class="card"><h2>Last entry</h2>${lastS ? entryHtml(lastS, false) : `<p class="empty" style="padding:8px">Nothing logged yet. Tap <b style="color:var(--lime)">+</b> after your next session.</p>`}</div>`;
+}
+
+// Home tiles: each one looks different so the screen isn't five copies of the same row.
+function homeTiles() {
+  const pb = num(S.profile.speed_pb), wkend = [0, 5, 6].includes(new Date().getDay());
+  let wg = {}; try { wg = JSON.parse(pref("weekGoal", "{}")); } catch (x) {}
+  const goals = (S.profile.goals || []).filter((g) => !g.done);
+  const goalLine = wg.text && !wg.result ? wg.text : goals[0] ? goals[0].text : "";
+  const dots = [[38, 30], [44, 44], [52, 38], [47, 58], [40, 52], [56, 50]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3.2" fill="${i < 4 ? "#46D17A" : "#FF7A59"}"/>`).join("");
+  return `
+  <button class="hero" data-act="analyse">
+    <span class="hero-k">AI COACH</span>
+    <b>Film a ball.<br>Get coached.</b>
+    <span class="hero-s">Pace, spin or batting. Speed, technique and drills to fix it.</span>
+    <span class="hero-go">Start analysis <span aria-hidden="true">→</span></span>
+    <svg class="hero-art" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="10"/><circle cx="60" cy="60" r="34" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="8"/><path d="M60 4a56 56 0 0 1 56 56" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="10" stroke-linecap="round"/></svg>
+  </button>
+  <div class="tile2">
+    <button class="tile speed" data-act="speed"><span class="tk">MY SPEED</span>
+      ${pb ? `<b class="big">${Math.round(pb)}</b><span class="unit">km/h PB</span>` : `<b class="big dim">?</b><span class="unit">Tap to find out</span>`}
+      <svg class="gauge" viewBox="0 0 100 56" aria-hidden="true"><path d="M8 50a42 42 0 0 1 84 0" fill="none" stroke="#2C3631" stroke-width="8" stroke-linecap="round"/><path d="M8 50a42 42 0 0 1 84 0" fill="none" stroke="#FF7A59" stroke-width="8" stroke-linecap="round" stroke-dasharray="132" stroke-dashoffset="${132 - Math.min(1, (pb || 0) / 150) * 132}"/></svg></button>
+    <button class="tile lead" data-act="leader"><span class="tk">LEADERBOARD</span>
+      <div class="podium" aria-hidden="true"><i style="height:26px"></i><i style="height:40px"><em>1</em></i><i style="height:18px"></i></div>
+      <span class="unit">Who's fastest this week?</span></button>
+  </div>
+  <button class="week${wkend ? " hot" : ""}" data-act="week">
+    <span class="wk-l"><span class="tk" style="color:#B08CFF">WEEKLY CHECK-IN${wkend ? " · WEEKEND" : ""}</span>
+    <b>${goalLine ? "Goal: " + esc(goalLine) : "How did you go this week?"}</b>
+    <span class="muted">${wkend ? "See what improved and set next week's goal." : "This week vs last week, and your goal."}</span></span>
+    <svg viewBox="0 0 60 36" width="64" height="38" aria-hidden="true"><path d="M2 32 L16 22 L28 26 L42 12 L58 4" fill="none" stroke="#B08CFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="58" cy="4" r="3.5" fill="#B08CFF"/></svg>
+  </button>
+  <div class="tile2">
+    <button class="tile pitch" data-act="hawk"><svg viewBox="0 0 96 96" class="pitchart" aria-hidden="true"><path d="M30 6h36l10 86H20z" fill="#1E3A2A" stroke="#46D17A" stroke-opacity=".5"/><path d="M27 30h42" stroke="#fff" stroke-opacity=".35"/>${dots}</svg>
+      <span class="tk" style="color:#46D17A">PITCH MAP</span><span class="unit">Where every ball landed</span></button>
+    <button class="tile mind" data-act="mindset"><span class="breath" aria-hidden="true"></span>
+      <span class="tk" style="color:var(--sky)">MINDSET</span><span class="unit">Breathe, routines, match prep</span></button>
+  </div>`;
 }
 
 function entryHtml(s, del) {
@@ -229,11 +249,24 @@ function entryHtml(s, del) {
   <button class="x" data-del="${esc(s.id)}" aria-label="Delete this entry">×</button></div></div>`;
 }
 
+// Goals live at the top of the diary. Saved on the profile as [{text, when, made, done, doneDay}].
+const GOAL_WHEN = [["week", "This week"], ["month", "This month"], ["season", "This season"]];
+function goalsCard() {
+  const list = (S.profile.goals || []).map((g, i) => ({ ...g, i }));
+  const open = list.filter((g) => !g.done), done = list.filter((g) => g.done).slice(-3).reverse();
+  const tag = (w) => (GOAL_WHEN.find((x) => x[0] === w) || GOAL_WHEN[2])[1];
+  return `<div class="card goals"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">🎯 My goals</h2><span class="muted" style="font-size:13px">${done.length ? (S.profile.goals || []).filter((g) => g.done).length + " smashed" : ""}</span></div>
+  ${open.length ? open.map((g) => `<div class="goal"><button class="gtick" data-act="goaldone" data-v="${g.i}" aria-label="Tick off: ${esc(g.text)}"></button><div style="flex:1"><div class="t">${esc(g.text)}</div><div class="m">${esc(tag(g.when))}</div></div><button class="x" data-act="goaldel" data-v="${g.i}" aria-label="Delete goal">×</button></div>`).join("") : '<p class="muted" style="margin:10px 0 4px">No goals yet. Something like "Bowl 120 km/h", "Make the A team" or "50 in a game".</p>'}
+  ${done.length ? `<div style="margin-top:6px">${done.map((g) => `<div class="goal done"><span class="gtick on" aria-hidden="true">✓</span><div style="flex:1"><div class="t">${esc(g.text)}</div><div class="m">Done ${esc(nice(g.doneDay || today()))}</div></div><button class="x" data-act="goaldel" data-v="${g.i}" aria-label="Delete goal">×</button></div>`).join("")}</div>` : ""}
+  <div class="goaladd"><input id="gtext" maxlength="80" placeholder="Add a goal" aria-label="New goal"><div class="chips" id="gwhen" style="margin:8px 0">${GOAL_WHEN.map(([k, l], i) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${i === 2}">${l}</button>`).join("")}</div><button class="btn" data-act="goaladd">Add goal</button></div></div>`;
+}
+
 function diary() {
-  if (!S.sessions.length) return `<div class="top"><h1 style="font-size:28px">Diary</h1></div><div class="card"><p class="empty">Your sessions and matches show up here. Tap <b style="color:var(--lime)">+</b> to log one.</p></div>`;
+  if (!S.sessions.length) return `<div class="top"><h1 style="font-size:28px">Diary</h1></div>${goalsCard()}<div class="card"><p class="empty">Your sessions and matches show up here. Tap <b style="color:var(--lime)">+</b> to log one.</p></div>`;
   const by = {}; for (const s of S.sessions) (by[s.day] = by[s.day] || []).push(s);
   const seen = new Set(), workOn = S.sessions.filter((s) => { const k = (s.work_on || "").trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
   return `<div class="top"><h1 style="font-size:28px">Diary</h1><span class="hello">${S.sessions.length} entries</span></div>
+  ${goalsCard()}
   ${workOn.length ? `<div class="card"><h2>Things you said to work on</h2>${workOn.map((s) => `<p class="soft" style="margin:6px 0">• ${esc(s.work_on)} <span class="muted">(${esc(nice(s.day))})</span></p>`).join("")}</div>` : ""}
   ${Object.keys(by).map((d) => `<div class="daytitle">${esc(nice(d))}</div><div class="card">${by[d].map((s) => entryHtml(s, true)).join("")}</div>`).join("")}`;
 }
@@ -1465,6 +1498,8 @@ function wipeSheet() {
 
 // ---------- events ----------
 document.addEventListener("click", async (e) => {
+  const gw = e.target.closest("#gwhen .chip");
+  if (gw) { gw.parentNode.querySelectorAll(".chip").forEach((x) => x.setAttribute("aria-pressed", String(x === gw))); return; }
   const t = e.target.closest("[data-tab],[data-act],[data-close],[data-del],[data-edit]");
   if (!t) return;
   if (t.dataset.close !== undefined) return closeSheet();
@@ -1513,6 +1548,16 @@ document.addEventListener("click", async (e) => {
     const list = (S.profile.focus || []).slice(), i = Number(t.dataset.v);
     if (a === "focusdel") list.splice(i, 1); else list[i] = { ...list[i], done: true };
     try { await Store.saveFocus(S.user.id, list); S.profile.focus = list; render(); if (a === "focusdone") toast("Nice work. Ticked off."); } catch (x) { toast("Could not save. Try again."); }
+  }
+  else if (a === "goaladd" || a === "goaldone" || a === "goaldel") {
+    const list = (S.profile.goals || []).slice();
+    if (a === "goaladd") {
+      const text = ($("gtext").value || "").trim(); if (!text) return toast("Type a goal first");
+      const w = (document.querySelector('#gwhen [aria-pressed="true"]') || {}).dataset; list.push({ text: text.slice(0, 80), when: (w && w.v) || "season", made: today(), done: false });
+      if (list.length > 30) list.splice(0, list.length - 30);
+    } else { const i = Number(t.dataset.v); if (!list[i]) return; if (a === "goaldel") list.splice(i, 1); else list[i] = { ...list[i], done: true, doneDay: today() }; }
+    try { await Store.saveGoals(S.user.id, list); S.profile.goals = list; render(); toast(a === "goaladd" ? "Goal added. Go get it." : a === "goaldone" ? "Goal smashed! 🎉" : "Goal removed"); }
+    catch (x) { toast(/goals/.test(x.message || "") ? "Goals are still being switched on. Try again soon." : "Could not save. Try again."); }
   }
   else if (a === "drilldone" || a === "drilldel") {
     const list = (S.profile.drills || []).slice(), i = Number(t.dataset.v);

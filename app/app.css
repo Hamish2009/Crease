@@ -96,3 +96,48 @@ nav.tabs .plus{width:54px;height:54px;border-radius:50%;background:var(--lime);c
 #splash .b2{animation-delay:.15s}
 @keyframes bail{0%,60%,100%{transform:none}75%{transform:translateY(-7px) rotate(-14deg)}}
 @media (prefers-reduced-motion:reduce){#splash .spin,#splash .bail{animation:none}}
+
+/* home tiles */
+.hero{position:relative;overflow:hidden;display:block;width:100%;text-align:left;border:0;border-radius:26px;padding:20px 20px 18px;margin-bottom:12px;background:linear-gradient(135deg,#D8FF4A,#A6D81E);color:#000}
+.hero .hero-k{font-size:12px;font-weight:800;letter-spacing:.12em;opacity:.6}
+.hero b{display:block;font-size:28px;line-height:1.05;letter-spacing:-.03em;margin:6px 0 8px;font-weight:850}
+.hero .hero-s{display:block;font-size:14px;max-width:70%;opacity:.75}
+.hero .hero-go{display:inline-flex;gap:8px;margin-top:14px;background:#000;color:var(--lime);border-radius:999px;padding:10px 16px;font-weight:800;font-size:15px}
+.hero .hero-art{position:absolute;right:-26px;top:-20px;width:150px;height:150px}
+.tile2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.tile{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid var(--line);border-radius:22px;padding:14px;background:var(--s1);min-height:150px}
+.tk{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--mut)}
+.tile .big{font-size:46px;line-height:1;letter-spacing:-.04em;margin-top:10px;font-weight:850}
+.tile .big.dim{color:var(--mut)}
+.tile .unit{font-size:13px;color:var(--soft);margin-top:4px}
+.tile.speed .tk{color:var(--coral)}
+.tile.speed .gauge{position:absolute;right:10px;bottom:10px;width:70px;opacity:.9}
+.tile.lead{background:linear-gradient(180deg,#2A2410,var(--s1))}
+.tile.lead .tk{color:var(--gold)}
+.podium{display:flex;align-items:flex-end;gap:6px;margin:14px 0 6px;height:44px}
+.podium i{width:22px;border-radius:6px 6px 2px 2px;background:var(--gold);opacity:.55;position:relative}
+.podium i:nth-child(2){opacity:1}
+.podium em{position:absolute;top:4px;left:0;right:0;text-align:center;font-style:normal;font-weight:900;font-size:13px;color:#000}
+.week{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid #3A2F55;border-left:5px solid #B08CFF;border-radius:18px;padding:14px 16px;margin-bottom:12px;background:#15121D}
+.week.hot{border-color:#B08CFF;box-shadow:0 0 0 1px #B08CFF inset}
+.week .wk-l{flex:1;display:flex;flex-direction:column;gap:4px}
+.week b{font-size:16px}
+.week .muted{font-size:13px}
+.tile.pitch{background:#0F1A14;border-color:#1F3A2A;justify-content:flex-end}
+.tile.pitch .pitchart{position:absolute;right:-6px;top:-4px;width:96px;height:96px}
+.tile.mind{background:#0E1520;border-color:#1F2E45;justify-content:flex-end}
+.breath{position:absolute;right:16px;top:16px;width:46px;height:46px;border-radius:50%;border:3px solid var(--sky);animation:breath 8s ease-in-out infinite}
+@keyframes breath{0%,100%{transform:scale(.7);opacity:.5}50%{transform:scale(1.15);opacity:1}}
+@media (prefers-reduced-motion:reduce){.breath{animation:none}}
+
+/* goals */
+.goals{border:1px solid #3B4A1A;background:linear-gradient(180deg,#151C08,var(--s1))}
+.goal{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.goal .t{font-weight:700}.goal .m{font-size:13px;color:var(--mut)}
+.goal.done .t{color:var(--mut);text-decoration:line-through}
+.gtick{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--lime);background:none;display:grid;place-items:center;color:#000;font-weight:900}
+.gtick.on{background:var(--lime)}
+.goaladd{margin-top:12px}
+.goal .x{background:none;border:0;color:var(--mut);font-size:22px;min-width:40px;min-height:40px}
+#gwhen .chip{min-height:38px;padding:0 13px;font-size:14px}
+.hero .hero-art{opacity:.8}

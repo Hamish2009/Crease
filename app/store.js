@@ -119,6 +119,10 @@ window.Store = (() => {
     if (!live) { const d = demo(); d.profile = { ...d.profile, drills: list }; save(d); return; }
     const { error } = await sb.from("profiles").update({ drills: list }).eq("id", id); fail(error);
   }
+  async function saveGoals(id, list) {
+    if (!live) { const d = demo(); d.profile = { ...d.profile, goals: list }; save(d); return; }
+    const { error } = await sb.from("profiles").update({ goals: list }).eq("id", id); fail(error);
+  }
   async function saveFocus(id, list) {
     if (!live) { const d = demo(); d.profile = { ...d.profile, focus: list }; save(d); return; }
     const { error } = await sb.from("profiles").update({ focus: list }).eq("id", id); fail(error);
@@ -236,5 +240,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, isAdmin, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
+  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
 })();
