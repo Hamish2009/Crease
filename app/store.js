@@ -128,7 +128,7 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").update({ focus: list }).eq("id", id); fail(error);
   }
   async function leaderboard(scope, metric) {
-    if (!live) { const d = demo(); const v = metric === "speed" ? d.profile && d.profile.speed_pb : metric === "speedweek" ? (d.speeds || []).reduce((a, x) => Math.max(a, x.kmh), 0) : (d.sessions || []).length; return d.profile && d.profile.leaderboard && v ? [{ pos: 1, name: (d.profile.name || "You").split(" ")[0], value: v, me: true }] : []; }
+    if (!live) { const d = demo(); const v = metric === "speed" ? d.profile && d.profile.speed_pb : metric === "speedweek" ? (d.speeds || []).reduce((a, x) => Math.max(a, x.kmh), 0) : metric === "streak" ? 9 : (d.sessions || []).length; return d.profile && d.profile.leaderboard && v ? [{ pos: 1, name: (d.profile.name || "You").split(" ")[0], value: v, me: true }] : []; }
     const { data, error } = await sb.rpc("leaderboard", { p_scope: scope, p_metric: metric }); fail(error); return data || [];
   }
   async function setLeaderboard(id, on) {
