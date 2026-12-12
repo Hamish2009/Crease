@@ -639,7 +639,7 @@ function workoutSheet(v) {
   }).join("");
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
   ${pk === "primer" ? `<div class="card" style="background:linear-gradient(135deg,#2b2408,#121a10);border:1px solid #FFD23F55;margin-bottom:12px"><div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#FFD23F">⚡ ${["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"][(gameDay() + 6) % 7]} · PRIMER DAY · GAME TOMORROW (${["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][gameDay()]})</div>
-    <h2 style="margin:6px 0 4px">Prime like a pro.</h2><p class="soft" style="margin:0">Elite athletes don't rest the day before a game. They prime: loosen up, switch the fast muscles on, then stop while they feel electric. About 20 minutes. Low reps, full rest, never tired.</p></div>`
+    <h2 style="margin:6px 0 4px">Prime like a pro.</h2><p class="soft" style="margin:0">Elite athletes don't rest the day before a game. They prime: loosen up, switch the fast muscles on, then stop while they feel electric. About 20 to 25 minutes. Pro-style mobility first, then fast and sharp. Low reps, full rest, never tired.</p></div>`
   : `<p class="muted" style="margin:0 0 8px">${esc(p.name)} · Session ${key}. Warm up for 5 minutes first. Type what you actually did.</p>
   <p class="note" style="margin:0 0 12px;color:${ph.color}"><b>${esc(ph.name)} phase:</b> ${esc(ph.tip)}</p>`}${rows}
   <div class="row2"><label class="f">Minutes<input id="wm" type="number" inputmode="numeric" min="0" max="300" placeholder="45"></label><div></div></div>
@@ -973,6 +973,7 @@ async function hawkSheet() {
       <canvas id="lvc" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
       <div id="lvpop" aria-live="assertive" style="position:absolute;left:10px;right:10px;top:10px;display:none;border-radius:16px;padding:12px 14px;background:rgba(0,0,0,.82);border:2px solid var(--lime);text-align:center"></div>
       <div id="lvcount" style="position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.7);border-radius:999px;padding:6px 12px;font-weight:800;font-size:14px;display:none"></div></div>
+    ${nudgeHtml("lvnudge")}
     <p class="soft" id="lvst" style="text-align:center;margin:10px 0" aria-live="polite">Put the phone on a tripod where the umpire stands. <b style="color:var(--lime)">Drag the outline onto the pitch</b> (the corners, or the top and bottom lines), or move the phone until it fits: the top line on the batter's crease, the bottom line on the bowler's crease.</p>
     <button class="btn" id="lvgo">Lined up: start</button>
     <button class="btn ghost" id="lvdone" style="margin-top:8px">Finish and see my map</button>
@@ -1018,6 +1019,8 @@ async function hawkSheet() {
       if (gd[0][1] > gd[3][1] - 0.08) { gd[0][1] = gd[1][1] = Math.min(gd[0][1], gd[3][1] - 0.08); } // keep the far end above the near end
       drawGuide();
     });
+    wireNudge("lvnudge", () => gd, 0.006, 0.006, 1, 1, (p) => { gd = p; drawGuide(); setPref("liveguide", JSON.stringify(gd.map((q) => q.map((n) => +n.toFixed(4))))); });
+    $("lvwrap").style.touchAction = "none";
     const endDrag = () => { if (!drag) return; drag = null; setPref("liveguide", JSON.stringify(gd.map((p) => p.map((n) => +n.toFixed(4))))); };
     cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
     const pop = (b) => {
@@ -1064,7 +1067,7 @@ async function hawkSheet() {
       const c = document.createElement("canvas"); c.width = w; c.height = h;
       roi = { c, g: c.getContext("2d", { willReadFrequently: true }), x0, y0, x1, y1, w, h, sc };
       running = true; buf = []; lastT = -9; drawGuide(); loop(); timer = setInterval(check, 700);
-      cv.style.pointerEvents = "none"; $("lvst").innerHTML = "Watching for balls… Bowl away. Each ball's length, line and speed will pop up here.";
+      cv.style.pointerEvents = "none"; if ($("lvnudge")) $("lvnudge").hidden = true; $("lvwrap").style.touchAction = ""; $("lvst").innerHTML = "Watching for balls… Bowl away. Each ball's length, line and speed will pop up here.";
       $("lvgo").textContent = "Watching…"; $("lvgo").disabled = true;
     };
     $("lvdone").onclick = () => { stop(); removeEventListener("resize", drawGuide); results(); };
@@ -1123,9 +1126,11 @@ async function hawkSheet() {
         cal = HAWK.calibrate(taps, pitch);
         if (!cal) { taps = []; toast("Those taps didn't work. Try again."); return stepCal(); }
         $("hkst").innerHTML = "Do the coloured length lines sit on the pitch? If not, <b>drag the corners</b> (or the bar on the top or bottom line) onto the creases.";
-        $("hkbtns").innerHTML = `<div class="row2"><button class="btn ghost" id="hkredo">Redo set-up</button><button class="btn" id="hkok">Looks right</button></div>`;
+        $("hkbtns").innerHTML = `${nudgeHtml("hknudge")}<div class="row2"><button class="btn ghost" id="hkredo">Redo set-up</button><button class="btn" id="hkok">Looks right</button></div>`;
+        wireNudge("hknudge", () => taps, (v.videoWidth || 1280) * 0.006, (v.videoHeight || 720) * 0.006, v.videoWidth || 1280, v.videoHeight || 720, (p) => { taps = p; const c2 = HAWK.calibrate(taps, pitch); if (c2) cal = c2; draw(); });
+        $("hkwrap").style.touchAction = "none";
         $("hkredo").onclick = () => { taps = []; stepCal(); };
-        $("hkok").onclick = () => { setPref("hawkCal", JSON.stringify({ L: pitch, taps })); taps = []; stepBall(); };
+        $("hkok").onclick = () => { setPref("hawkCal", JSON.stringify({ L: pitch, taps })); taps = []; $("hkwrap").style.touchAction = ""; stepBall(); };
       }
       draw();
     };
@@ -1210,7 +1215,7 @@ async function hawkSheet() {
       pend = pt; $("hkadd").disabled = false; draw();
     };
     // Re-use the last set-up if the phone hasn't moved.
-    if (taps.length === 4) { cal = HAWK.calibrate(taps, pitch); taps = taps.slice(); $("hkst").textContent = "Using your last set-up. Check the lines still sit on the pitch."; $("hkbtns").innerHTML = `<div class="row2"><button class="btn ghost" id="hkredo">Redo set-up</button><button class="btn" id="hkok">Looks right</button></div>`; $("hkredo").onclick = () => { taps = []; stepCal(); }; $("hkok").onclick = () => { taps = []; stepBall(); }; }
+    if (taps.length === 4) { taps = taps.slice(); stepCal(); $("hkst").innerHTML = "Using your last set-up. Check the lines still sit on the pitch. If not, use the buttons below or drag the yellow dots."; }
     else { taps = []; stepCal(); }
   };
   // Turn the map into plain "work on this" notes for the diary.
@@ -1343,6 +1348,34 @@ async function notifCard() {
   $("noff").onclick = async () => { try { await Store.deletePushSub(sub.endpoint).catch(() => {}); await sub.unsubscribe(); toast("Reminders off"); notifCard(); } catch (x) { toast("Couldn't turn off. Try again."); } };
 }
 
+// Buttons to fit the pitch outline (easier than dragging on a phone). pts: [far-left, far-right, near-right, near-left].
+const nudgeHtml = (id) => `<div id="${id}" class="card" style="background:var(--s1);padding:10px;margin:10px 0">
+  <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center">
+  ${[["top", "Top line"], ["bot", "Bottom line"]].map(([k, l]) => `<b style="font-size:13px">${l}</b><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+    <button class="btn ghost" style="min-height:44px;padding:0" data-n="${k}-up" aria-label="${l} up">▲</button><button class="btn ghost" style="min-height:44px;padding:0" data-n="${k}-down" aria-label="${l} down">▼</button>
+    <button class="btn ghost" style="min-height:44px;padding:0;font-size:13px" data-n="${k}-wide" aria-label="${l} wider">↔ wider</button><button class="btn ghost" style="min-height:44px;padding:0;font-size:13px" data-n="${k}-thin" aria-label="${l} narrower">→← thinner</button></div>`).join("")}
+  <b style="font-size:13px">Whole outline</b><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px"><button class="btn ghost" style="min-height:44px;padding:0" data-n="all-left" aria-label="Move outline left">◀ left</button><button class="btn ghost" style="min-height:44px;padding:0" data-n="all-right" aria-label="Move outline right">right ▶</button></div>
+  </div><p class="note" style="margin:8px 0 0">Hold a button to keep moving. Or drag the yellow dots and bars on the picture.</p></div>`;
+function wireNudge(id, pts, stepX, stepY, maxX, maxY, after) {
+  const el = $(id); if (!el) return;
+  const cx = (n) => Math.max(0, Math.min(maxX, n)), cy = (n) => Math.max(0, Math.min(maxY, n));
+  const go = (n) => {
+    const p = pts(); if (!p || p.length !== 4) return;
+    const [part, mv] = n.split("-"), ids = part === "top" ? [0, 1] : part === "bot" ? [3, 2] : [0, 1, 2, 3];
+    if (mv === "up" || mv === "down") for (const i of ids) p[i][1] = cy(p[i][1] + (mv === "up" ? -stepY : stepY));
+    if (mv === "left" || mv === "right") for (const i of ids) p[i][0] = cx(p[i][0] + (mv === "left" ? -stepX : stepX));
+    if (mv === "wide" || mv === "thin") { const s = mv === "wide" ? stepX : -stepX, [l, r] = ids; if (p[r][0] - p[l][0] - 2 * s > stepX || s > 0) { p[l][0] = cx(p[l][0] - s); p[r][0] = cx(p[r][0] + s); } }
+    if (p[0][1] > p[3][1] - stepY * 4) { p[0][1] = p[1][1] = p[3][1] - stepY * 4; }
+    after(p);
+  };
+  el.querySelectorAll("[data-n]").forEach((b) => {
+    let tm = null, rp = null;
+    const stop = () => { clearTimeout(tm); clearInterval(rp); tm = rp = null; };
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); go(b.dataset.n); tm = setTimeout(() => (rp = setInterval(() => go(b.dataset.n), 60)), 350); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => b.addEventListener(ev, stop));
+    b.addEventListener("click", (e) => e.preventDefault());
+  });
+}
 // ---------- weekly check-in: how have you improved? (Monday to Sunday) ----------
 const weekStart = (d = today()) => { const x = new Date(d + "T12:00:00"); const k = (x.getDay() + 6) % 7; return addDays(d, -k); };
 // Which way is better for each measured number
