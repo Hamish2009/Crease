@@ -139,9 +139,17 @@
     const cand = frames.map(() => []);
     // In high frame-rate clips the far-away ball barely moves between frames, so compare with frames a little further apart.
     const fps = frames.length > 2 ? (frames.length - 1) / (frames[frames.length - 1].t - frames[0].t || 1) : 30, S = Math.max(1, Math.round(fps / 40));
+    // Spots that keep flickering all clip long (leaves, flags, a screen, shadows) are never the ball: count how often each pixel changes.
+    const ons = [], hot = new Uint16Array(w * h);
     for (let i = S; i < frames.length - S; i++) {
-      const a = frames[i - S].g, b = frames[i].g, c = frames[i + S].g, on = new Uint8Array(w * h);
-      for (let k = 0; k < on.length; k++) { const d1 = b[k] - a[k], d2 = b[k] - c[k]; if ((d1 > thr && d2 > thr) || (d1 < -thr && d2 < -thr)) on[k] = 1; }
+      const a = frames[i - S].g, b = frames[i].g, c = frames[i + S].g, on = new Uint8Array(w * h); let cnt = 0;
+      for (let k = 0; k < on.length; k++) { const d1 = b[k] - a[k], d2 = b[k] - c[k]; if ((d1 > thr && d2 > thr) || (d1 < -thr && d2 < -thr)) { on[k] = 1; cnt++; hot[k]++; } }
+      ons[i] = cnt > w * h * 0.015 ? null : on; // lots of the picture changing = the phone moved or the light changed
+    }
+    const nOn = Math.max(1, frames.length - 2 * S), busy = Math.max(3, nOn * 0.12);
+    for (let i = S; i < frames.length - S; i++) {
+      const on = ons[i]; if (!on) continue;
+      for (let k = 0; k < on.length; k++) if (on[k] && hot[k] > busy) on[k] = 0;
       const seen = new Uint8Array(w * h), st = [];
       for (let k = 0; k < on.length; k++) {
         if (!on[k] || seen[k]) continue;
@@ -187,11 +195,6 @@
       let travel = 0; for (let q = 1; q < tr.length; q++) travel += Math.hypot(tr[q].x - tr[q - 1].x, tr[q].y - tr[q - 1].y);
       const dur = frames[tr[tr.length - 1].i].t - frames[tr[0].i].t;
       if (travel < span * 0.2 || dur > 1.4 || dur < 0.06) { for (const p of tr.slice(1)) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = false; } continue; }
-      if (opts.strict) { // live mode: it must look like a delivery
-        const d0 = distFar(tr[0]), d1 = distFar(tr[tr.length - 1]);
-        let down = 0; for (let q = 1; q < tr.length; q++) if (distFar(tr[q]) < distFar(tr[q - 1])) down++;
-        if (d0 - d1 < span * 0.15 || down < (tr.length - 1) * 0.6) { for (const p of tr.slice(1)) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = false; } continue; }
-      }
       c0.used = true; tracks.push(tr);
     }
     if (opts.debug) opts.debug({ cands: cand.reduce((a, c) => a + c.length, 0), tracks: tracks.length, lens: tracks.map((t) => t.length) });
@@ -228,7 +231,10 @@
       if (opts.strict && !kmh) continue;
       out.push({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), length: r.length, line: r.line, color: r.color, kmh, t: +tb.toFixed(2) });
     }
-    return out.sort((a, b) => a.t - b.t);
+    // Nobody bowls two balls within a few seconds: keep the first of any close together.
+    const gap = opts.minGap ?? 3.5, kept = [];
+    for (const b of out.sort((a, b) => a.t - b.t)) if (!kept.length || b.t - kept[kept.length - 1].t >= gap) kept.push(b);
+    return kept;
   }
 
   window.HAWK = { solveH, apply, calibrate, classify, summary, mapSVG, lineBars, findBalls, zones, lineOf, world };

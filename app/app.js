@@ -274,6 +274,7 @@ function home() {
   ${coachMsgCard()}
   ${gameCard()}
   ${primerCard()}
+  ${(() => { const r = injuryRisk(); return r.noData || r.level === "Low" ? "" : `<button class="alert${r.level === "High" ? " bad" : ""}" data-tab="load" style="width:100%;text-align:left;border:0;color:inherit"><span class="dot" style="background:${r.color}"></span><div><b>Injury risk: ${r.level}.</b> ${esc(r.why[0] ? r.why[0][0].toUpperCase() + r.why[0].slice(1) : "")}. Tap for more.</div></button>`; })()}
   ${streakStrip()}
   <div class="rings">
     <button class="ring" data-act="checkin" aria-label="Readiness ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
@@ -423,6 +424,25 @@ function diary() {
   ${Object.keys(by).map((d) => `<div class="daytitle">${esc(nice(d))}</div><div class="card">${by[d].map((s) => entryHtml(s, true)).join("")}</div>`).join("")}`;
 }
 
+// Injury risk: overs vs your limit, sudden jumps vs your usual, soreness and sleep from the check-in.
+function injuryRisk() {
+  const L = load(), c = S.checkins.find((x) => x.day === today()) || S.checkins.find((x) => x.day === addDays(today(), -1));
+  const why = []; let pts = 0;
+  if (L.acute > L.target * 1.1) { pts += 2; why.push(`${fmt(L.acute)} overs this week, over your limit of ${L.target}`); } else if (L.acute > L.target) { pts += 1; why.push(`just over your weekly limit (${fmt(L.acute)} of ${L.target} overs)`); }
+  if (L.ratio !== null && L.acute >= 10) { if (L.ratio > 1.5) { pts += 2; why.push(`a big jump: ${fmt(L.ratio)}× your usual week`); } else if (L.ratio > 1.3) { pts += 1; why.push(`more than usual: ${fmt(L.ratio)}× your usual week`); } }
+  if (c && num(c.soreness) >= 4) { pts += 2; why.push("you're feeling very sore"); } else if (c && num(c.soreness) === 3) { pts += 1; why.push("some soreness"); }
+  if (c && num(c.sleep_hours) < 7) { pts += 1; why.push(`only ${fmt(num(c.sleep_hours))} hours' sleep`); }
+  const lvl = pts >= 3 ? ["High", "var(--coral)", "Take a lighter day or two: fewer overs, no hard sprints or jumps. If anything hurts, tell your coach or a parent."] : pts >= 1 ? ["Moderate", "var(--gold)", "Keep an eye on it. Don't add extra overs this week, and get a big sleep."] : ["Low", "var(--lime)", "You're in a good spot. Keep building slowly."];
+  return { level: lvl[0], color: lvl[1], advice: lvl[2], why, noData: !S.sessions.length && !c };
+}
+function riskCard() {
+  const r = injuryRisk();
+  if (r.noData) return `<div class="card"><h2>🩹 Injury risk</h2><p class="soft" style="margin:0">Log your sessions and do your daily check-in, and Crease will rate your injury risk every day.</p></div>`;
+  return `<div class="card" style="border:2px solid ${r.color}"><div style="display:flex;align-items:center;gap:12px"><div style="flex:1"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.1em">🩹 INJURY RISK TODAY</div><div style="font-size:32px;font-weight:900;letter-spacing:-.02em;color:${r.color}">${r.level}</div></div>
+    <div style="display:flex;gap:4px" aria-hidden="true">${["Low", "Moderate", "High"].map((x, i) => `<i style="width:14px;height:${22 + i * 10}px;border-radius:4px;align-self:flex-end;background:${["Low", "Moderate", "High"].indexOf(r.level) >= i ? r.color : "var(--s2)"}"></i>`).join("")}</div></div>
+    ${r.why.length ? `<p class="soft" style="margin:8px 0 4px"><b>Why:</b> ${esc(r.why.join(", "))}.</p>` : ""}<p class="soft" style="margin:4px 0 0">${esc(r.advice)}</p>
+    <p class="note" style="margin:8px 0 0">A guide only, not medical advice.</p></div>`;
+}
 function loadView() {
   const L = load(), t = today(), days = overSixDays();
   const per = days.map((d) => S.sessions.filter((s) => s.day === d).reduce((a, s) => a + (num(s.overs) || 0), 0));
@@ -431,6 +451,7 @@ function loadView() {
   const wmx = Math.max(1, ...weeks, L.target);
   const ratioTxt = L.ratio === null ? "Log 3 weeks of bowling and Crease will compare each week with your usual, to spot risky spikes." : L.ratio > 1.5 ? "Spike: well above your usual. Ease back." : L.ratio < 0.8 ? "Lighter than usual. Build back up gradually." : "Steady. This is the sweet spot.";
   return `<div class="top"><h1 style="font-size:28px">Bowling load</h1></div>
+  ${riskCard()}
   <div class="card"><h2>Overs, last 7 days</h2><div class="bars">${per.map((o, i) => `<div class="b"><span>${o ? fmt(o) : ""}</span><i style="height:${(o / mx) * 100}%"></i><span>${esc(new Date(days[i] + "T12:00:00").toLocaleDateString("en-AU", { weekday: "narrow" }))}</span></div>`).join("")}</div></div>
   <div class="card"><h2>Week by week</h2><div class="bars">${weeks.map((o, i) => `<div class="b"><span>${fmt(o)}</span><i style="height:${(o / wmx) * 100}%;background:${o > L.target ? "var(--coral)" : "var(--sky)"}"></i><span>${i === 3 ? "This wk" : 3 - i + " ago"}</span></div>`).join("")}</div>
   <p class="note" style="margin:10px 0 0">Your weekly limit is ${L.target} overs. Change it in Me.</p></div>
@@ -767,7 +788,7 @@ async function analyseSheet() {
         return `<div class="card" style="background:var(--s1);border:2px solid var(--sky)"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em">${mode === "bat" ? "YOU BAT MOST LIKE" : "YOU BOWL MOST LIKE"}</div>
         <h2 style="font-size:26px;margin:4px 0 2px;color:var(--sky)">${esc(pm.name)}</h2><p class="muted" style="margin:0 0 8px;font-size:14px">${esc(pm.style)} · ${pm.similarity}% match${pm.runnerUp ? ` · then ${esc(pm.runnerUp)}` : ""}</p>
         <p class="soft" style="margin:0 0 10px">${esc(pm.what)}</p>
-        ${pm.work.length ? `<div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;margin-bottom:4px">TO BE MORE LIKE ${esc(pm.name.split(" ").pop().toUpperCase())}</div>${pm.work.map((w) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--s2)"><b>${esc(w.k)}</b><span style="white-space:nowrap">you ${esc(w.you)} <span class="muted">→</span> <b style="color:var(--sky)">${esc(w.style)}</b></span></div>`).join("")}` : `<p class="soft" style="margin:0">Your numbers are already close to this style. Keep doing what you're doing.</p>`}
+        ${pm.work.length ? `<div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;margin-bottom:4px">TO BE MORE LIKE ${esc(pm.name.split(" ").pop().toUpperCase())}</div>${pm.work.map((w) => `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:8px 0;border-top:1px solid var(--s2)"><b style="min-width:0">${esc(w.k)}</b><span style="margin-left:auto;text-align:right;min-width:0;overflow-wrap:anywhere">you ${esc(w.you)} <span class="muted">→</span> <b style="color:var(--sky)">${esc(w.style)}</b></span></div>`).join("")}` : `<p class="soft" style="margin:0">Your numbers are already close to this style. Keep doing what you're doing.</p>`}
         <button class="btn" id="anpro" style="margin-top:10px;background:var(--sky)">Work towards this style (add ${pm.drills.length} drills)</button>
         <p class="note" style="margin:8px 0 0">A fun match based on your clip's numbers and Crease's picture of each style, not official measurements of the player. Every body is different, so make it your own.</p></div>`; })()}
       <h2 style="font-size:20px;margin:18px 0 10px">What to work on</h2>${r.tips.map(([t, d, drills]) => `<div class="card" style="background:var(--s1)"><p style="margin:0 0 4px"><b style="color:var(--lime);font-size:17px">${esc(t)}</b></p><p class="soft" style="margin:0 0 10px">${esc(d)}</p>
@@ -1176,7 +1197,7 @@ async function hawkSheet() {
         frames.push({ t: v.currentTime, g: gr }); prev = gr;
         if (frames.length % 20 === 0 && $("hkbar")) { const f = dur ? t / dur : 0; $("hkbar").style.width = Math.round(f * 100) + "%"; $("hkpc").textContent = Math.round(f * 100) + "%"; }
       }
-      const found = HAWK.findBalls(frames, w, h, { sx: 1 / sc, sy: 1 / sc, ox: x0, oy: y0 }, cal, style, hand);
+      const found = HAWK.findBalls(frames, w, h, { sx: 1 / sc, sy: 1 / sc, ox: x0, oy: y0 }, cal, style, hand, { strict: true });
       for (const b of found) balls.push({ x: b.x, y: b.y, length: b.length, line: b.line, color: b.color, kmh: b.kmh || undefined, auto: true });
       if (found.length) { keep(); if (!S.isAdmin && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); } }
       toast(found.length ? `Found ${found.length} ball${found.length === 1 ? "" : "s"}. Check them on the map.` : "Couldn't spot any balls. Tap them by hand instead.");
