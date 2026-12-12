@@ -136,6 +136,61 @@ window.GYM = (() => {
         ["Mountain climbers", 3, 20, 40, "secs", "Hips low, knees drive fast."]]]
     }
   };
+  // Explosive power (Premium): jumps, throws and sprints, often paired with a strength move first ("contrast" training).
+  // Low reps, full rest, every rep as fast as possible. Made for juniors: bodyweight and light loads, landing well comes first.
+  PLANS.power = {
+    name: "Explosive power", color: "#FF4D6D", premium: true,
+    blurb: "Jump higher, throw harder, get off the mark faster. Short, sharp sets where every rep is flat out, with full rest between.",
+    workouts: {
+      A: ["Jump and sprint", [
+        ["Goblet squat, then straight into squat jumps", 4, 4, 6, "reps", "Do the squats steady, then jump straight away. Same number of jumps. Rest 2 minutes."],
+        ["Broad jump (stick the landing)", 4, 3, 5, "reps", "Swing your arms, jump far, land soft and hold it for 2 seconds."],
+        ["10 m sprint from a lying start", 4, 3, 4, "reps", "Pop up and go. Walk back slowly, every rep flat out."],
+        ["Dead bug", 2, 8, 12, "reps/side", "Lower back pressed into the floor."]]],
+      B: ["Throw and push", [
+        ["Push-up, then straight into a med-ball chest pass", 4, 4, 6, "reps", "Do the push-ups, stand up, then throw the ball into a wall as hard as you can."],
+        ["Med-ball rotational throw", 4, 4, 6, "reps/side", "Load the back hip, whip the hips, then the arms. Like your bowling action."],
+        ["Med-ball overhead slam", 3, 5, 8, "reps", "Reach tall, then slam it down with your whole body."],
+        ["Band external rotation", 2, 12, 15, "reps/side", "Elbow tucked at your side. Shoulder armour."]]],
+      C: ["Bounce and react", [
+        ["Pogo hops", 3, 15, 20, "reps", "Stiff ankles, quick little bounces, spend as little time on the ground as you can."],
+        ["Lateral bound (stick it)", 3, 4, 6, "reps/side", "Jump sideways off one leg, land on the other and hold it."],
+        ["Single-leg hop and hold", 3, 3, 5, "reps/side", "Hop forward, land on the same leg, knee over toes."],
+        ["Reaction sprint (partner points, you go)", 4, 3, 5, "reps", "React as fast as you can to a clap or point. 5 to 10 m."]]]
+    }
+  };
+  // The primer: a short, sharp session the day before a game. Wakes the body up without making you tired.
+  PLANS.primer = {
+    name: "Elite game primer", color: "#FFD23F", hidden: true,
+    blurb: "What the pros do the day before a game: loosen up, switch the fast muscles on, then stop while you feel electric. 20 minutes.",
+    workouts: {
+      P: ["Elite game primer", [
+        ["World's greatest stretch", 1, 4, 5, "reps/side", "1. FLEXIBILITY. Lunge, elbow to the instep, then rotate and reach to the sky. Opens hips, hamstrings and upper back."],
+        ["Kneeling hip flexor stretch", 1, 30, 30, "secs/side", "Squeeze your back glute and lean forward gently. Bowlers get tight here."],
+        ["Open book (upper-back rotation)", 1, 8, 8, "reps/side", "Lie on your side, knees bent, open your top arm all the way over. Frees up your bowling action."],
+        ["Leg swings, front and side", 1, 10, 10, "reps/side", "Loose and easy, a little higher each swing."],
+        ["Pogo hops", 2, 10, 10, "reps", "2. SWITCH ON. Light and bouncy, like the ground is hot."],
+        ["Squat jump", 2, 3, 3, "reps", "3. POWER. Three perfect jumps. Full reset between. Stop while they're still explosive."],
+        ["Med-ball rotational throw", 2, 3, 3, "reps/side", "Snappy and crisp. Quality only."],
+        ["Flying 10 m sprints at 90%", 1, 3, 3, "reps", "4. SPEED. Build up over 10 m, then fly through 10 m. Fast but relaxed. Full walk back."],
+        ["Calm finish: 5 slow breaths", 1, 5, 5, "reps", "5. LOCK IN. Breathe in for 4, out for 6. Picture your first ball tomorrow."]]]
+    }
+  };
+  // Plan the week: game day, the primer the day before, recovery after, and gym days spread out between.
+  function weekPlan(perWeek, phase, gameDay) { // days 0 = Monday .. 6 = Sunday
+    const games = phase === "pre" || phase === "comp", days = Array.from({ length: 7 }, () => ({ kind: "rest" }));
+    const g = ((gameDay % 7) + 7) % 7;
+    if (games) { days[g] = { kind: "game" }; days[(g + 6) % 7] = { kind: "primer" }; if (phase === "comp") days[(g + 1) % 7] = { kind: "recover" }; }
+    const free = days.map((d, i) => (d.kind === "rest" ? i : -1)).filter((i) => i >= 0), taken = games ? [g] : [], out = [];
+    const dist = (a, b) => { const d = Math.abs(a - b); return Math.min(d, 7 - d); };
+    for (let k = 0; k < perWeek && free.length; k++) {
+      let best = free[0], bs = -1;
+      for (const i of free) { const s = taken.concat(out).length ? Math.min(...taken.concat(out).map((j) => dist(i, j))) : 7 - i; if (s > bs) { bs = s; best = i; } }
+      out.push(best); free.splice(free.indexOf(best), 1);
+    }
+    out.sort((a, b) => a - b).forEach((i) => (days[i] = { kind: "gym" }));
+    return days;
+  }
   // Season phases (periodisation). Each one changes how much you do, not what you do.
   const PHASES = {
     prep: { name: "Preparatory", short: "Prep", color: "#6EA8FF", when: "Off-season, 3+ months out",
@@ -176,5 +231,5 @@ window.GYM = (() => {
     const best = Math.min(hi, Math.max(...reps, 0) + 1);
     return { text: `Last time ${reps.join(", ")}${kg ? " at " + kg + " kg" : ""}. Beat it: aim for ${best} ${unitShort(unit)} a set.`, target: best };
   }
-  return { PLANS, PHASES, adjust, suggest, unitShort, isTime, isDist };
+  return { PLANS, PHASES, adjust, weekPlan, suggest, unitShort, isTime, isDist };
 })();
