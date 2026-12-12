@@ -785,7 +785,8 @@ async function hawkSheet() {
     <label class="f">Pitch length<select id="hkp">${PITCHES.map(([v, l]) => `<option value="${v}" ${v === pitch ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <div class="f"><span>Bowling</span><div style="display:flex;gap:8px">${chip("hs", "pace", style, "Pace")}${chip("hs", "spin", style, "Spin")}</div></div>
     <div class="f"><span>Batter</span><div style="display:flex;gap:8px">${chip("hh", "right", hand, "Right-handed")}${chip("hh", "left", hand, "Left-handed")}</div></div>
-    <label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choose or film a clip<input id="hkf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
+    <button class="btn" id="hklive" style="margin-bottom:8px">📡 Live mode: stats after every ball</button>
+    <label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Use a video I've filmed<input id="hkf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
     ${balls.length ? `<button class="btn ghost" id="hkres" style="margin-top:8px">See today's map (${balls.length} balls)</button>` : ""}
     <p class="note" style="margin-top:12px">Your video stays on this phone.</p>`;
     $("hkp").onchange = () => { pitch = Number($("hkp").value); setPref("pitch", String(pitch)); };
@@ -793,6 +794,92 @@ async function hawkSheet() {
     $("sheet-body").querySelectorAll("[data-hh]").forEach((b) => (b.onclick = () => { hand = b.dataset.hh; setPref("hawkHand", hand); intro(); }));
     if ($("hkres")) $("hkres").onclick = results;
     $("hkf").onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) marker(f); };
+    $("hklive").onclick = () => live();
+  };
+  // ---------- live mode: phone on a tripod at the umpire's spot, stats pop up after every ball ----------
+  // No tapping: line the phone up so the pitch outline on screen sits on the creases.
+  const GUIDE = [[0.43, 0.24], [0.57, 0.24], [0.9, 0.9], [0.1, 0.9]]; // far-left, far-right, near-right, near-left (share of the picture)
+  const live = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast("Live mode needs camera access, which this browser doesn't allow.");
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, frameRate: { ideal: 60 }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+    catch (x) { return toast("Couldn't open the camera. Allow camera access for Crease in Settings and try again."); }
+    let lock = null; try { lock = await navigator.wakeLock.request("screen"); } catch (x) {}
+    let running = false, cal = null, roi = null, buf = [], lastT = -9, timer = null, frameCb = null, startN = balls.length, counted = false;
+    const stop = () => { running = false; clearInterval(timer); try { stream.getTracks().forEach((t) => t.stop()); } catch (x) {} try { lock && lock.release(); } catch (x) {} S.liveStop = null; };
+    S.liveStop = stop;
+    $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Live pitch map</h2><button class="close" id="lvclose" aria-label="Close">×</button></div>
+    <div id="lvwrap" style="position:relative;border-radius:16px;overflow:hidden;background:#000">
+      <video id="lvv" playsinline muted autoplay style="display:block;width:100%;max-height:62vh;object-fit:contain"></video>
+      <canvas id="lvc" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+      <div id="lvpop" aria-live="assertive" style="position:absolute;left:10px;right:10px;top:10px;display:none;border-radius:16px;padding:12px 14px;background:rgba(0,0,0,.82);border:2px solid var(--lime);text-align:center"></div>
+      <div id="lvcount" style="position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.7);border-radius:999px;padding:6px 12px;font-weight:800;font-size:14px;display:none"></div></div>
+    <p class="soft" id="lvst" style="text-align:center;margin:10px 0" aria-live="polite">Put the phone on a tripod where the umpire stands. Move or zoom it until the <b style="color:var(--lime)">outline sits on the pitch</b>: the top line on the batter's crease, the bottom line on the bowler's crease.</p>
+    <button class="btn" id="lvgo">Lined up: start</button>
+    <button class="btn ghost" id="lvdone" style="margin-top:8px">Finish and see my map</button>
+    <p class="note" style="margin-top:10px">Keep the phone still and the screen on. Nothing is recorded or uploaded: Crease only looks for the ball.</p>`;
+    const v = $("lvv"), cv = $("lvc"); v.srcObject = stream; try { await v.play(); } catch (x) {}
+    const box = () => { const r = v.getBoundingClientRect(), vw = v.videoWidth || 1, vh = v.videoHeight || 1, k = Math.min(r.width / vw, r.height / vh); return { r, k, ox: (r.width - vw * k) / 2, oy: (r.height - vh * k) / 2, vw, vh }; };
+    const guidePx = () => { const vw = v.videoWidth || 1, vh = v.videoHeight || 1; return GUIDE.map(([x, y]) => [x * vw, y * vh]); };
+    const drawGuide = () => {
+      const b = box(), dpr = window.devicePixelRatio || 1; cv.width = b.r.width * dpr; cv.height = b.r.height * dpr;
+      const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, b.r.width, b.r.height);
+      const P = ([x, y]) => [b.ox + x * b.k, b.oy + y * b.k], q = guidePx().map(P);
+      g.strokeStyle = running ? "rgba(200,240,49,.55)" : "#C8F031"; g.lineWidth = running ? 2 : 3; g.setLineDash(running ? [6, 6] : []);
+      g.beginPath(); q.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.setLineDash([]);
+      const c = HAWK.calibrate(guidePx(), pitch);
+      if (c) for (const [name, a0, , col] of HAWK.zones(style, pitch)) { const y = a0 - 1.22, D = pitch - 2.44; if (y <= 0 || y >= D) continue; const [x1, y1] = P(HAWK.apply(c.toImage, -1.32, y)), [x2, y2] = P(HAWK.apply(c.toImage, 1.32, y)); g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.globalAlpha = 1; g.fillStyle = col; g.font = "700 11px system-ui"; g.fillText(name, x2 + 4, y2 + 4); }
+    };
+    v.addEventListener("loadedmetadata", drawGuide); addEventListener("resize", drawGuide); setTimeout(drawGuide, 600);
+    const pop = (b) => {
+      const el = $("lvpop"); if (!el) return;
+      el.style.borderColor = b.color; el.innerHTML = `<div style="font-size:26px;font-weight:850;color:${b.color};letter-spacing:-.02em">${esc(b.length)}</div><div style="font-size:16px;font-weight:700">${esc(b.line)}${b.kmh ? ` · <span style="color:var(--coral)">${b.kmh} km/h</span>` : ""}</div>`;
+      el.style.display = "block"; clearTimeout(pop.t); pop.t = setTimeout(() => { if ($("lvpop")) $("lvpop").style.display = "none"; }, 4500);
+      const n = balls.length - startN; $("lvcount").style.display = "block"; $("lvcount").textContent = `${n} ball${n === 1 ? "" : "s"}`;
+      try { navigator.vibrate && navigator.vibrate(60); } catch (x) {}
+    };
+    const grab = (t) => {
+      if (!running || !roi) return;
+      const { c, g, x0, y0, x1, y1, w, h } = roi;
+      g.drawImage(v, x0, y0, x1 - x0, y1 - y0, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data, gr = new Uint8Array(w * h);
+      for (let k = 0, j = 0; k < gr.length; k++, j += 4) gr[k] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+      buf.push({ t, g: gr }); while (buf.length && t - buf[0].t > 2.6) buf.shift();
+    };
+    const loop = () => {
+      if (!running) return;
+      if ("requestVideoFrameCallback" in v) v.requestVideoFrameCallback((now, m) => { grab(m.mediaTime || now / 1000); loop(); });
+      else requestAnimationFrame((now) => { grab(now / 1000); loop(); });
+    };
+    const check = () => {
+      if (!running || buf.length < 12) return;
+      const now = buf[buf.length - 1].t;
+      let found = []; try { found = HAWK.findBalls(buf, roi.w, roi.h, { sx: 1 / roi.sc, sy: 1 / roi.sc, ox: roi.x0, oy: roi.y0 }, cal, style, hand); } catch (x) { return; }
+      for (const b of found) {
+        if (b.t <= lastT + 0.8 || b.t > now - 0.35) continue; // already counted, or the ball may still be travelling
+        lastT = b.t;
+        const ball = { x: b.x, y: b.y, length: b.length, line: b.line, color: b.color, kmh: b.kmh || undefined, auto: true };
+        balls.push(ball); keep(); pop(ball);
+        if (!S.isAdmin && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); }
+      }
+    };
+    $("lvgo").onclick = () => {
+      if (!v.videoWidth) return toast("Camera's still starting. Try again in a sec.");
+      const taps = guidePx(); cal = HAWK.calibrate(taps, pitch); if (!cal) return toast("Couldn't set up. Try again.");
+      const D = pitch - 2.44, pts = [[-2.2, -1.6], [2.2, -1.6], [2.2, D + 0.6], [-2.2, D + 0.6]].map(([x, y]) => HAWK.apply(cal.toImage, x, y));
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), VW = v.videoWidth, VH = v.videoHeight;
+      let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const padX = (x1 - x0) * 0.15, padY = (y1 - y0) * 0.45;
+      x0 = Math.max(0, x0 - padX); x1 = Math.min(VW, x1 + padX); y0 = Math.max(0, y0 - padY); y1 = Math.min(VH, y1 + (y1 - y0) * 0.05);
+      const sc = Math.min(1, 300 / Math.max(1, x1 - x0), 360 / Math.max(1, y1 - y0)), w = Math.max(8, Math.round((x1 - x0) * sc)), h = Math.max(8, Math.round((y1 - y0) * sc));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      roi = { c, g: c.getContext("2d", { willReadFrequently: true }), x0, y0, x1, y1, w, h, sc };
+      running = true; buf = []; lastT = -9; drawGuide(); loop(); timer = setInterval(check, 700);
+      $("lvst").innerHTML = "Watching for balls… Bowl away. Each ball's length, line and speed will pop up here.";
+      $("lvgo").textContent = "Watching…"; $("lvgo").disabled = true;
+    };
+    $("lvdone").onclick = () => { stop(); removeEventListener("resize", drawGuide); results(); };
+    $("lvclose").onclick = () => { stop(); removeEventListener("resize", drawGuide); closeSheet(); };
   };
   const keep = () => setPref("hawkBalls", JSON.stringify({ day: today(), balls }));
   const CORNERS = ["far crease, LEFT corner", "far crease, RIGHT corner", "near crease, RIGHT corner", "near crease, LEFT corner"];
@@ -839,7 +926,8 @@ async function hawkSheet() {
       if (taps.length < 4) {
         cal = null;
         $("hkst").innerHTML = `Set up (once per camera spot): tap the <b>${CORNERS[taps.length]}</b>, where the popping crease meets the return crease.`;
-        $("hkbtns").innerHTML = taps.length ? `<button class="btn ghost" id="hkundo">Undo last tap</button>` : "";
+        $("hkbtns").innerHTML = taps.length ? `<button class="btn ghost" id="hkundo">Undo last tap</button>` : `<button class="btn ghost" id="hkstd">Skip: use the standard outline</button>`;
+        if ($("hkstd")) $("hkstd").onclick = () => { if (!v.videoWidth) return; taps = GUIDE.map(([x, y]) => [x * v.videoWidth, y * v.videoHeight]); stepCal(); };
         if ($("hkundo")) $("hkundo").onclick = () => { taps.pop(); stepCal(); };
       } else {
         cal = HAWK.calibrate(taps, pitch);
@@ -1643,7 +1731,7 @@ async function speedSheet() {
 
 // ---------- sheets ----------
 function openSheet(html) { $("sheet-body").innerHTML = html; $("sheet").hidden = false; const f = $("sheet-body").querySelector("input,button"); if (f) f.focus(); }
-function closeSheet() { $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
+function closeSheet() { if (S.liveStop) { try { S.liveStop(); } catch (x) {} S.liveStop = null; } $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
 const scale = (id, n, v) => `<div class="scale${n === 10 ? " ten" : ""}" id="${id}">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${v === i + 1}">${i + 1}</button>`).join("")}</div>`;
 function wireScale(id, set) { document.querySelectorAll(`#${id} .chip`).forEach((b) => (b.onclick = () => { set(Number(b.dataset.v)); document.querySelectorAll(`#${id} .chip`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); })); }
 
