@@ -185,3 +185,6 @@ nav.tabs .plus{width:54px;height:54px;border-radius:50%;background:var(--lime);c
 .dstrip i.td{outline:2px solid var(--ink);outline-offset:1px}
 .dlegend{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:11px;color:var(--mut)}
 .dlegend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+
+.teamplan{margin:12px 0 4px;border:1px solid #2A3F66;border-radius:14px;padding:10px 12px;background:#0F1726}
+.teamplan summary{cursor:pointer;font-weight:800;color:#A9C8FF}

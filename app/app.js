@@ -679,6 +679,11 @@ function coachHome() {
   ${sq.map((q) => { const rows = (S.overview && S.overview[q.id]) || []; return `<div class="card">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2 style="margin-bottom:2px">${esc(q.name)}</h2><span class="muted" style="font-size:14px">${rows.length} player${rows.length === 1 ? "" : "s"}</span></div>
     <div style="text-align:right"><div class="muted" style="font-size:12px;font-weight:700">JOIN CODE</div><b style="font-size:24px;letter-spacing:.12em;color:var(--lime)">${esc(q.code)}</b></div></div>
+    <details class="teamplan"${q.plan ? "" : " open"}><summary>🎯 Team game plan${q.plan ? `: ${q.plan.good || 0}% good length · ${q.plan.line || 0}% on target` : " (not set)"}</summary>
+      <div class="row2" style="margin-top:8px"><label class="f">Good length target %<input type="number" inputmode="numeric" min="0" max="100" id="tpg-${esc(q.id)}" value="${esc(q.plan && q.plan.good != null ? q.plan.good : 60)}"></label><label class="f">Stumps or channel %<input type="number" inputmode="numeric" min="0" max="100" id="tpl-${esc(q.id)}" value="${esc(q.plan && q.plan.line != null ? q.plan.line : 70)}"></label></div>
+      <label class="f">This week's focus<input maxlength="140" id="tpf-${esc(q.id)}" placeholder="e.g. Hit top of off, make them play every ball" value="${esc((q.plan && q.plan.focus) || "")}"></label>
+      <button class="btn ghost" style="min-height:42px" data-act="saveplan" data-v="${esc(q.id)}">Save game plan</button>
+      <p class="note" style="margin:6px 0 0">Players see this on their pitch map, with a tick or cross for each target, and it goes in the recap they share to the team chat.</p></details>
     <div class="msgbox"><label><span style="position:absolute;left:-9999px">Message to ${esc(q.name)}</span><textarea id="msg-${esc(q.id)}" maxlength="500" rows="2" placeholder="Message the whole squad, e.g. Training moved to 5pm Thursday"></textarea></label>
       <button class="btn" style="min-height:42px" data-act="postmsg" data-v="${esc(q.id)}">Send to squad</button>
       ${(S.messages || []).filter((m) => m.squad_id === q.id).slice(0, 3).map((m) => `<div class="cm"><div class="m">${esc(when(m.created_at))}</div><div style="display:flex;gap:8px"><div class="t" style="flex:1">${esc(m.body)}</div><button class="x" data-act="delmsg" data-v="${esc(m.id)}" aria-label="Delete message">×</button></div></div>`).join("")}</div>
@@ -1016,23 +1021,75 @@ async function hawkSheet() {
     ${(() => { const sp = balls.map((b) => b.kmh).filter(Boolean); return sp.length ? `<div class="stats" style="margin:-4px 0 12px"><div class="stat"><b style="color:var(--coral)">${Math.max(...sp)}</b><span>top km/h</span></div><div class="stat"><b>${Math.round(sp.reduce((x, y) => x + y, 0) / sp.length)}</b><span>average km/h</span></div><div class="stat"><b>${sp.length}</b><span>balls timed</span></div></div>` : ""; })()}` : `<p class="empty">No balls yet.</p>`}
     <div class="card" style="background:var(--s1);padding:10px">${HAWK.mapSVG(balls, style, pitch, hand, { numbers: true })}</div>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:10px">Line</h2>${HAWK.lineBars(balls, hand)}</div>` : ""}
+    ${sm ? planCheckHtml(sm) : ""}
     <details class="card" style="background:var(--s1)"><summary style="cursor:pointer;font-weight:800">Every ball (${balls.length})</summary>
     <div style="margin-top:8px">${balls.map((b, i) => `<div class="entry" style="padding:6px 0"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:${b.color};color:#000;font-weight:800;font-size:12px;display:grid;place-items:center">${i + 1}</span><div style="flex:1;font-size:15px">${esc(b.length)} · ${esc(b.line)}${b.kmh ? ` · <b>${b.kmh} km/h</b>` : ""}${b.auto ? ' <span class="muted" style="font-size:12px">(auto)</span>' : ""}</div><button class="x" data-hdel="${i}" aria-label="Remove ball ${i + 1}">×</button></div>`).join("")}</div></details>
     <p class="err" id="hkerr"></p>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2>What to work on</h2>${workOnFor(sm).map((w) => `<p class="soft" style="margin:0 0 6px">• ${esc(w)}</p>`).join("")}</div>
-    <button class="btn" id="hksave">Add to today's diary</button>` : ""}
+    <button class="btn" id="hksave">Add to today's diary</button>
+    <button class="btn ghost" id="hkshare" style="margin-top:8px">📤 Share recap to the team chat</button>` : ""}
     <label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:8px">Add another clip<input id="hkf2" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
     ${sm ? `<button class="btn ghost" id="hkclear" style="margin-top:8px">Start a new map</button>` : ""}
     <p class="note" style="margin-top:10px">Where the ball pitched is worked out from your taps and the crease lines, so it's close but not perfect.</p>`;
     $("sheet-body").querySelectorAll("[data-hdel]").forEach((b) => (b.onclick = () => { balls.splice(Number(b.dataset.hdel), 1); keep(); results(); }));
     $("hkf2").onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) marker(f); };
     if ($("hkclear")) $("hkclear").onclick = () => { if ($("hkclear").dataset.armed !== "1") { $("hkclear").dataset.armed = "1"; $("hkclear").textContent = "Tap again to clear this map"; return; } balls = []; keep(); intro(); };
+    if ($("hkshare")) $("hkshare").onclick = () => shareRecap(balls, sm, style, pitch, hand);
     if ($("hksave")) $("hksave").onclick = async () => {
       try { const had = await addToToday(`Pitch map: ${sm.n} balls, ${sm.good}% good length, ${sm.channel}% stumps or channel`, { kind: "nets" }, workOnFor(sm).join(" ")); closeSheet(); render(); toast(had ? "Added to today's session" : "Saved to your diary"); }
       catch (x) { $("hkerr").textContent = "Could not save. Try again."; }
     };
   };
   openSheet(""); intro();
+}
+
+// ---------- team game plan + session recap for the group chat ----------
+function teamPlan() { const j = (S.joined || []).find((q) => q.plan && (q.plan.good || q.plan.line || q.plan.focus)); return j ? { ...j.plan, squad: j.squad, coach: j.coach } : null; }
+function planChecks(sm) {
+  const p = teamPlan(); if (!p) return null;
+  const rows = [];
+  if (p.good) rows.push({ k: "Good length", target: p.good, got: sm.good, ok: sm.good >= p.good });
+  if (p.line) rows.push({ k: "Stumps or channel", target: p.line, got: sm.channel, ok: sm.channel >= p.line });
+  return { p, rows, hit: rows.filter((r) => r.ok).length };
+}
+function planCheckHtml(sm) {
+  const c = planChecks(sm); if (!c) return "";
+  return `<div class="card" style="background:var(--s1);border:1px solid #2A3F66"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em">TEAM GAME PLAN · ${esc(String(c.p.squad || "").toUpperCase())}</div>
+    ${c.p.focus ? `<p class="soft" style="margin:6px 0 4px">“${esc(c.p.focus)}”</p>` : ""}
+    ${c.rows.map((r) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--s2)"><span style="font-size:20px">${r.ok ? "✅" : "❌"}</span><span style="flex:1"><b>${esc(r.k)}</b><br><span class="muted" style="font-size:13px">Target ${r.target}%</span></span><b style="font-size:20px;color:${r.ok ? "var(--lime)" : "var(--coral)"}">${r.got}%</b></div>`).join("")}
+    <p class="soft" style="margin:8px 0 0">${c.rows.length ? (c.hit === c.rows.length ? "On plan. That's exactly what the team asked for." : c.hit ? "Partly on plan. Keep working on the one with a cross." : "Not on plan yet. Your coach's targets are the thing to chase next session.") : ""}</p></div>`;
+}
+async function shareRecap(balls, sm, style, pitch, hand) {
+  const first = String(S.profile.name || "").trim().split(/\s+/)[0] || "Player";
+  const sp = balls.map((b) => b.kmh).filter(Boolean), c = planChecks(sm);
+  const lines = [`🏏 ${first}'s session recap (Crease)`, `${sm.n} balls · ${sm.good}% good length · ${sm.channel}% stumps or channel${sp.length ? ` · top ${Math.max(...sp)} km/h` : ""}`];
+  if (c) { lines.push(`Team plan${c.p.focus ? ` (“${c.p.focus}”)` : ""}:`); for (const r of c.rows) lines.push(`${r.ok ? "✅" : "❌"} ${r.k} ${r.got}% (target ${r.target}%)`); }
+  const text = lines.join("\n");
+  // picture: the map + headline numbers
+  const W = 1080, Hh = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = Hh; const g = cv.getContext("2d");
+  g.fillStyle = "#0A0D0B"; g.fillRect(0, 0, W, Hh);
+  g.fillStyle = "#C8F031"; g.font = "800 44px Inter, system-ui, sans-serif"; g.fillText("crease.", 64, 96);
+  g.fillStyle = "#F2F5F3"; g.font = "800 64px Inter, system-ui, sans-serif"; g.fillText(`${first}'s session`, 64, 190);
+  g.fillStyle = "#9AA59F"; g.font = "600 34px Inter, system-ui, sans-serif"; g.fillText(new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" }), 64, 240);
+  const stats = [[String(sm.n), "balls"], [sm.good + "%", "good length"], [sm.channel + "%", "on target"]]; if (sp.length) stats.push([String(Math.max(...sp)), "top km/h"]);
+  stats.forEach(([v, l], i) => { const x = 64 + i * (952 / stats.length); g.fillStyle = "#F2F5F3"; g.font = "850 72px Inter, system-ui, sans-serif"; g.fillText(v, x, 350); g.fillStyle = "#9AA59F"; g.font = "600 28px Inter, system-ui, sans-serif"; g.fillText(l, x, 392); });
+  try {
+    const svg = HAWK.mapSVG(balls, style, pitch, hand, { width: 340 }).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
+    const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+    const mw = c ? 560 : 700, mh = mw * (img.height / img.width || 1.5); g.drawImage(img, c ? 64 : (W - mw) / 2, 440, mw, Math.min(mh, 860));
+  } catch (x) {}
+  if (c) {
+    let y = 480; g.fillStyle = "#6EA8FF"; g.font = "800 28px Inter, system-ui, sans-serif"; g.fillText("TEAM PLAN", 660, y); y += 50;
+    for (const r of c.rows) { g.font = "700 30px Inter, system-ui, sans-serif"; g.fillStyle = "#F2F5F3"; g.fillText((r.ok ? "✅ " : "❌ ") + r.k, 660, y); y += 44; g.fillStyle = r.ok ? "#C8F031" : "#FF7A59"; g.font = "850 56px Inter, system-ui, sans-serif"; g.fillText(r.got + "%", 660, y + 10); g.fillStyle = "#9AA59F"; g.font = "600 26px Inter, system-ui, sans-serif"; g.fillText("target " + r.target + "%", 820, y + 10); y += 90; }
+  }
+  g.fillStyle = "#5F6B65"; g.font = "600 26px Inter, system-ui, sans-serif"; g.fillText("Pitch map by Crease · creasecricket.app", 64, Hh - 50);
+  const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
+  const file = blob ? new File([blob], "Crease recap.png", { type: "image/png" }) : null;
+  try {
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+    if (navigator.share) { await navigator.share({ text }); return; }
+  } catch (x) { if (x && x.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(text); toast("Recap copied. Paste it in the team chat."); } catch (x) { toast("Couldn't share. Try again."); }
 }
 
 // ---------- push reminders ----------
@@ -1873,6 +1930,12 @@ document.addEventListener("click", async (e) => {
     const list = (S.profile.focus || []).slice(), i = Number(t.dataset.v);
     if (a === "focusdel") list.splice(i, 1); else list[i] = { ...list[i], done: true };
     try { await Store.saveFocus(S.user.id, list); S.profile.focus = list; render(); if (a === "focusdone") toast("Nice work. Ticked off."); } catch (x) { toast("Could not save. Try again."); }
+  }
+  else if (a === "saveplan") {
+    const id = t.dataset.v, cl = (x) => Math.max(0, Math.min(100, Math.round(Number(x) || 0)));
+    const plan = { good: cl($("tpg-" + id).value), line: cl($("tpl-" + id).value), focus: ($("tpf-" + id).value || "").trim().slice(0, 140) || undefined, set: today() };
+    try { await Store.saveSquadPlan(id, plan); await loadSquads(); render(); toast("Game plan saved. Your players will see it."); }
+    catch (x) { toast(/plan/.test(x.message || "") ? "Game plans are still being switched on. Try again soon." : "Could not save. Try again."); }
   }
   else if (a === "postmsg") {
     const box = $("msg-" + t.dataset.v), txt = (box && box.value || "").trim(); if (!txt) return toast("Type a message first");

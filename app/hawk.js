@@ -82,7 +82,7 @@
     const quad = (x1, x2, y1, y2) => poly([P(x1, y1), P(x2, y1), P(x2, y2), P(x1, y2)]);
     const zs = zones(style, L), id = "pm" + Math.random().toString(36).slice(2, 7);
     const off = hand === "left" ? -1 : 1;
-    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Pitch map of ${balls.length} balls, viewed from behind the bowler" style="display:block;max-width:${W}px;margin:0 auto">
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" font-family="Inter, system-ui, -apple-system, Helvetica, Arial, sans-serif" role="img" aria-label="Pitch map of ${balls.length} balls, viewed from behind the bowler" style="display:block;max-width:${W}px;margin:0 auto">
       <defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A3A2C"/><stop offset="1" stop-color="#1A241C"/></linearGradient>
       <linearGradient id="${id}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8C7B57"/><stop offset="1" stop-color="#A8936A"/></linearGradient>
       <radialGradient id="${id}b"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
