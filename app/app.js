@@ -779,9 +779,9 @@ async function hawkSheet() {
     <p class="soft" style="margin-top:0">Hawk-Eye for your nets. See exactly where every ball pitched: yorker, full, good length or short, and on the stumps or wide.</p>
     ${S.isAdmin ? "" : `<p class="note" style="margin:0 0 12px">Your free pitch map. It counts once you add your first ball.</p>`}
     <div class="card" style="background:var(--s1)"><h2>How to film</h2>
-    <p class="soft" style="margin:0 0 6px">• Stand the phone <b>right behind the bowler's stumps</b>, as high as you can (a tripod, bin or fence works).</p>
+    <p class="soft" style="margin:0 0 6px">• Put the phone on a tripod <b>where the umpire stands</b>, behind the bowler's stumps, as high as you can.</p>
     <p class="soft" style="margin:0 0 6px">• Get the <b>whole pitch</b> and both creases in shot. Don't move the phone.</p>
-    <p class="soft" style="margin:0">• Slo-mo makes the bounce much easier to see. A whole over in one clip is fine.</p></div>
+    <p class="soft" style="margin:0">• Film a whole over in one clip. Tap the 4 crease corners once, then the AI finds every ball, where it bounced and roughly how fast it was. Slo-mo works best.</p></div>
     <label class="f">Pitch length<select id="hkp">${PITCHES.map(([v, l]) => `<option value="${v}" ${v === pitch ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <div class="f"><span>Bowling</span><div style="display:flex;gap:8px">${chip("hs", "pace", style, "Pace")}${chip("hs", "spin", style, "Spin")}</div></div>
     <div class="f"><span>Batter</span><div style="display:flex;gap:8px">${chip("hh", "right", hand, "Right-handed")}${chip("hh", "left", hand, "Left-handed")}</div></div>
@@ -851,9 +851,42 @@ async function hawkSheet() {
       }
       draw();
     };
+    // Automatic: scan the clip, follow each ball and find where it bounced (and roughly how fast it was).
+    const autoFind = async () => {
+      if (!cal) return;
+      let stop = false;
+      $("hkst").innerHTML = `Scanning the clip for balls… <b id="hkpc">0%</b>`;
+      $("hkbtns").innerHTML = `<div style="height:10px;border-radius:5px;background:var(--s2);overflow:hidden;margin-bottom:10px"><i id="hkbar" style="display:block;height:100%;width:1%;background:var(--lime)"></i></div><button class="btn ghost" id="hkstop">Stop</button>`;
+      $("hkstop").onclick = () => { stop = true; };
+      const D = pitch - 2.44, pts = [[-2.2, -1.6], [2.2, -1.6], [2.2, D + 0.6], [-2.2, D + 0.6]].map(([x, y]) => HAWK.apply(cal.toImage, x, y));
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), VW = v.videoWidth, VH = v.videoHeight;
+      let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const padX = (x1 - x0) * 0.15, padY = (y1 - y0) * 0.45; // the ball is in the air above the pitch too
+      x0 = Math.max(0, x0 - padX); x1 = Math.min(VW, x1 + padX); y0 = Math.max(0, y0 - padY); y1 = Math.min(VH, y1 + (y1 - y0) * 0.05);
+      const sc = Math.min(1, 360 / Math.max(1, x1 - x0), 420 / Math.max(1, y1 - y0)), w = Math.max(8, Math.round((x1 - x0) * sc)), h = Math.max(8, Math.round((y1 - y0) * sc));
+      const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true });
+      const dur = v.duration || 0, step = dur <= 30 ? 1 / 120 : 1 / 60, frames = []; let prev = null;
+      const seekTo = (t) => new Promise((res) => { const done = () => { v.removeEventListener("seeked", done); res(); }; v.addEventListener("seeked", done); v.currentTime = t; setTimeout(done, 400); });
+      v.pause();
+      for (let t = 0; t <= dur && !stop && frames.length < 6000; t += step) {
+        await seekTo(t);
+        g.drawImage(v, x0, y0, x1 - x0, y1 - y0, 0, 0, w, h);
+        const d = g.getImageData(0, 0, w, h).data, gr = new Uint8Array(w * h);
+        for (let k = 0, j = 0; k < gr.length; k++, j += 4) gr[k] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+        if (prev) { let diff = 0; for (let k = 0; k < gr.length; k += 97) diff += Math.abs(gr[k] - prev[k]); if (diff < gr.length / 97 * 0.3) continue; } // same frame as before (video slower than our step)
+        frames.push({ t: v.currentTime, g: gr }); prev = gr;
+        if (frames.length % 20 === 0 && $("hkbar")) { const f = dur ? t / dur : 0; $("hkbar").style.width = Math.round(f * 100) + "%"; $("hkpc").textContent = Math.round(f * 100) + "%"; }
+      }
+      const found = HAWK.findBalls(frames, w, h, { sx: 1 / sc, sy: 1 / sc, ox: x0, oy: y0 }, cal, style, hand);
+      for (const b of found) balls.push({ x: b.x, y: b.y, length: b.length, line: b.line, color: b.color, kmh: b.kmh || undefined, auto: true });
+      if (found.length) { keep(); if (!S.isAdmin && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); } }
+      toast(found.length ? `Found ${found.length} ball${found.length === 1 ? "" : "s"}. Check them on the map.` : "Couldn't spot any balls. Tap them by hand instead.");
+      stepBall(); draw();
+      if (found.length) { URL.revokeObjectURL(url); removeEventListener("resize", draw); results(); }
+    };
     const stepBall = () => {
       $("hkst").innerHTML = `Step to the frame where the ball <b>hits the pitch</b>, then tap the ball.${balls.length ? ` ${balls.length} ball${balls.length === 1 ? "" : "s"} so far.` : ""}`;
-      $("hkbtns").innerHTML = `<button class="btn" id="hkadd" ${pend ? "" : "disabled"}>Add this ball</button>
+      $("hkbtns").innerHTML = `<button class="btn" id="hkauto" style="margin-bottom:8px">🤖 Find every ball automatically</button><button class="btn ghost" id="hkadd" ${pend ? "" : "disabled"}>Add this ball (tapped)</button>
       <div class="row2" style="margin-top:8px"><button class="btn ghost" id="hkdone" ${balls.length ? "" : "disabled"}>See my pitch map</button><button class="btn ghost" id="hkrecal">Redo set-up</button></div>`;
       $("hkadd").onclick = () => {
         if (!pend) return;
@@ -864,6 +897,7 @@ async function hawkSheet() {
         toast(`${r.length}, ${r.line.toLowerCase()}`); pend = null; stepBall(); draw();
       };
       $("hkdone").onclick = () => { URL.revokeObjectURL(url); removeEventListener("resize", draw); results(); };
+      $("hkauto").onclick = () => autoFind();
       $("hkrecal").onclick = () => { taps = []; cal = null; stepCal(); };
     };
     $("hkwrap").onclick = (e) => {
@@ -890,11 +924,12 @@ async function hawkSheet() {
   const results = () => {
     const sm = HAWK.summary(balls);
     $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Your pitch map</h2><button class="close" data-close aria-label="Close">×</button></div>
-    ${sm ? `<div class="stats" style="margin-bottom:12px"><div class="stat"><b>${sm.n}</b><span>balls</span></div><div class="stat"><b style="color:#46D17A">${sm.good}%</b><span>good length</span></div><div class="stat"><b style="color:var(--lime)">${sm.channel}%</b><span>stumps or channel</span></div></div>` : `<p class="empty">No balls yet.</p>`}
+    ${sm ? `<div class="stats" style="margin-bottom:12px"><div class="stat"><b>${sm.n}</b><span>balls</span></div><div class="stat"><b style="color:#46D17A">${sm.good}%</b><span>good length</span></div><div class="stat"><b style="color:var(--lime)">${sm.channel}%</b><span>stumps or channel</span></div></div>
+    ${(() => { const sp = balls.map((b) => b.kmh).filter(Boolean); return sp.length ? `<div class="stats" style="margin:-4px 0 12px"><div class="stat"><b style="color:var(--coral)">${Math.max(...sp)}</b><span>top km/h</span></div><div class="stat"><b>${Math.round(sp.reduce((x, y) => x + y, 0) / sp.length)}</b><span>average km/h</span></div><div class="stat"><b>${sp.length}</b><span>balls timed</span></div></div>` : ""; })()}` : `<p class="empty">No balls yet.</p>`}
     <div class="card" style="background:var(--s1);padding:10px">${HAWK.mapSVG(balls, style, pitch, hand, { numbers: true })}</div>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:10px">Line</h2>${HAWK.lineBars(balls, hand)}</div>` : ""}
     <details class="card" style="background:var(--s1)"><summary style="cursor:pointer;font-weight:800">Every ball (${balls.length})</summary>
-    <div style="margin-top:8px">${balls.map((b, i) => `<div class="entry" style="padding:6px 0"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:${b.color};color:#000;font-weight:800;font-size:12px;display:grid;place-items:center">${i + 1}</span><div style="flex:1;font-size:15px">${esc(b.length)} · ${esc(b.line)}</div><button class="x" data-hdel="${i}" aria-label="Remove ball ${i + 1}">×</button></div>`).join("")}</div></details>
+    <div style="margin-top:8px">${balls.map((b, i) => `<div class="entry" style="padding:6px 0"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:${b.color};color:#000;font-weight:800;font-size:12px;display:grid;place-items:center">${i + 1}</span><div style="flex:1;font-size:15px">${esc(b.length)} · ${esc(b.line)}${b.kmh ? ` · <b>${b.kmh} km/h</b>` : ""}${b.auto ? ' <span class="muted" style="font-size:12px">(auto)</span>' : ""}</div><button class="x" data-hdel="${i}" aria-label="Remove ball ${i + 1}">×</button></div>`).join("")}</div></details>
     <p class="err" id="hkerr"></p>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2>What to work on</h2>${workOnFor(sm).map((w) => `<p class="soft" style="margin:0 0 6px">• ${esc(w)}</p>`).join("")}</div>
     <button class="btn" id="hksave">Add to today's diary</button>` : ""}

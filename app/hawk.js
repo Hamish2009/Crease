@@ -127,5 +127,99 @@
       <div style="display:flex;gap:4px;margin-top:4px">${["Wide leg", "Leg", "Stumps", "Channel", "Wide off"].map((l) => `<span style="flex:1;text-align:center;font-size:10.5px;color:#9AA59F">${l}</span>`).join("")}</div>`;
   }
 
-  window.HAWK = { solveH, apply, calibrate, classify, summary, mapSVG, lineBars, zones, lineOf, world };
+
+  // ---------- automatic: find each ball and where it bounced ----------
+  // frames: [{t, g: Uint8Array}] grey copies of the pitch area (w x h), sx/sy/ox/oy map ROI px back to video px.
+  // From behind the bowler a ball travels up the screen. Before it bounces it's dropping, which slows its climb up
+  // the screen; after the bounce it rises, so it climbs faster. The bounce is where that climb suddenly speeds up.
+  function findBalls(frames, w, h, map, H, style, hand, opts = {}) {
+    const thr = opts.thr || 22, maxA = Math.max(30, (w * h) / 900), minA = 1;
+    const cand = frames.map(() => []);
+    // In high frame-rate clips the far-away ball barely moves between frames, so compare with frames a little further apart.
+    const fps = frames.length > 2 ? (frames.length - 1) / (frames[frames.length - 1].t - frames[0].t || 1) : 30, S = Math.max(1, Math.round(fps / 40));
+    for (let i = S; i < frames.length - S; i++) {
+      const a = frames[i - S].g, b = frames[i].g, c = frames[i + S].g, on = new Uint8Array(w * h);
+      for (let k = 0; k < on.length; k++) { const d1 = b[k] - a[k], d2 = b[k] - c[k]; if ((d1 > thr && d2 > thr) || (d1 < -thr && d2 < -thr)) on[k] = 1; }
+      const seen = new Uint8Array(w * h), st = [];
+      for (let k = 0; k < on.length; k++) {
+        if (!on[k] || seen[k]) continue;
+        let n = 0, sx = 0, sy = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; st.push(k); seen[k] = 1;
+        while (st.length) { const q = st.pop(), qx = q % w, qy = (q / w) | 0; n++; sx += qx; sy += qy; if (qx < x0) x0 = qx; if (qx > x1) x1 = qx; if (qy < y0) y0 = qy; if (qy > y1) y1 = qy;
+          if (n > maxA * 2) { st.length = 0; break; }
+          for (const nb of [q - 1, q + 1, q - w, q + w]) if (nb >= 0 && nb < on.length && on[nb] && !seen[nb]) { seen[nb] = 1; st.push(nb); } }
+        if (n < minA || n > maxA || Math.max(x1 - x0, y1 - y0) > Math.sqrt(maxA) * 3) continue;
+        cand[i].push({ x: sx / n, y: sy / n, used: false });
+        if (cand[i].length > 40) break;
+      }
+    }
+    // A moving ball often shows up as two halves (front and back edge): merge sightings that are very close.
+    for (let i = 0; i < cand.length; i++) {
+      const c = cand[i], m = [];
+      for (const q of c) { const near = m.find((r) => Math.hypot(r.x - q.x, r.y - q.y) < Math.max(5, h * 0.02)); if (near) { near.x = (near.x * near.n + q.x) / (near.n + 1); near.y = (near.y * near.n + q.y) / (near.n + 1); near.n++; } else m.push({ ...q, n: 1 }); }
+      cand[i] = m;
+    }
+    // Link sightings into tracks heading towards the batter's stumps (any direction on screen: it depends on camera height).
+    const D0 = H.L - 2.44, far = apply(H.toImage, 0, 0), near = apply(H.toImage, 0, D0);
+    const fx = (far[0] - map.ox) / map.sx, fy = (far[1] - map.oy) / map.sy, nx = (near[0] - map.ox) / map.sx, ny = (near[1] - map.oy) / map.sy;
+    const span = Math.hypot(fx - nx, fy - ny) || h;
+    const distFar = (p) => Math.hypot(p.x - fx, p.y - fy);
+    const tracks = [], gate = Math.max(8, span * 0.12);
+    for (let i = 1; i < frames.length - 1; i++) for (const c0 of cand[i]) {
+      if (c0.used) continue;
+      const tr = [{ i, ...c0 }]; let miss = 0;
+      for (let j = i + 1; j < frames.length - 1 && miss <= 2 * S + 1; j++) {
+        const last = tr[tr.length - 1], prev = tr.length > 1 ? tr[tr.length - 2] : null, k = j - last.i;
+        let best = null, bd = Infinity;
+        for (const c of cand[j]) {
+          if (c.used) continue;
+          let d;
+          if (prev) { const vx = (last.x - prev.x) / (last.i - prev.i), vy = (last.y - prev.y) / (last.i - prev.i); d = Math.hypot(c.x - (last.x + vx * k), c.y - (last.y + vy * k)); if (d > gate * (0.6 + 0.4 * k)) continue; }
+          else { d = Math.hypot(c.x - last.x, c.y - last.y); if (d > span * 0.25 * k) continue; }
+          if (d < bd) { bd = d; best = c; }
+        }
+        if (best) { tr.push({ i: j, ...best }); best.used = true; miss = 0; } else miss++;
+      }
+      if (tr.length < 5) { for (const p of tr.slice(1)) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = false; } continue; }
+      let travel = 0; for (let q = 1; q < tr.length; q++) travel += Math.hypot(tr[q].x - tr[q - 1].x, tr[q].y - tr[q - 1].y);
+      const dur = frames[tr[tr.length - 1].i].t - frames[tr[0].i].t;
+      if (travel < span * 0.2 || dur > 1.4 || dur < 0.06) { for (const p of tr.slice(1)) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = false; } continue; }
+      c0.used = true; tracks.push(tr);
+    }
+    if (opts.debug) opts.debug({ cands: cand.reduce((a, c) => a + c.length, 0), tracks: tracks.length, lens: tracks.map((t) => t.length) });
+    // Bounce + speed for each track.
+    const out = [], D = H.L - 2.44;
+    for (const tr of tracks) {
+      const T = tr.map((p) => frames[p.i].t);
+      const slope = (a, b) => { const n = b - a + 1; if (n < 2) return null; let mt = 0, my = 0; for (let k = a; k <= b; k++) { mt += T[k]; my += tr[k].y; } mt /= n; my /= n; let nu = 0, de = 0; for (let k = a; k <= b; k++) { nu += (T[k] - mt) * (tr[k].y - my); de += (T[k] - mt) ** 2; } return de ? nu / de : null; };
+      // The bounce is where the ball's path bends hardest (its up-down motion flips when it hits the pitch).
+      const vel = (a, b) => { const sa = slope2(a, b); return sa; };
+      const slope2 = (a, b) => { const n = b - a + 1; if (n < 2) return null; let mt = 0, mx = 0, my = 0; for (let k = a; k <= b; k++) { mt += T[k]; mx += tr[k].x; my += tr[k].y; } mt /= n; mx /= n; my /= n; let nx2 = 0, ny2 = 0, de = 0; for (let k = a; k <= b; k++) { nx2 += (T[k] - mt) * (tr[k].x - mx); ny2 += (T[k] - mt) * (tr[k].y - my); de += (T[k] - mt) ** 2; } return de ? [nx2 / de, ny2 / de] : null; };
+      let bk = -1, bestD = 0;
+      for (let k = 2; k < tr.length - 2; k++) {
+        const v1 = vel(Math.max(0, k - 3), k), v2 = vel(k, Math.min(tr.length - 1, k + 3)); if (!v1 || !v2) continue;
+        const m = (Math.hypot(...v1) + Math.hypot(...v2)) / 2 || 1, dd = Math.hypot(v2[0] - v1[0], v2[1] - v1[1]) / m;
+        if (dd > bestD) { bestD = dd; bk = k; }
+      }
+      if (bestD < 0.12) bk = -1;
+      if (bk < 0) continue;
+      // Pin the bounce: where the straight-ish path just before it meets the path just after it.
+      const fit = (a, b) => { const n = b - a + 1; let mt = 0, mx = 0, my = 0; for (let k = a; k <= b; k++) { mt += T[k]; mx += tr[k].x; my += tr[k].y; } mt /= n; mx /= n; my /= n; let nx2 = 0, ny2 = 0, de = 0; for (let k = a; k <= b; k++) { nx2 += (T[k] - mt) * (tr[k].x - mx); ny2 += (T[k] - mt) * (tr[k].y - my); de += (T[k] - mt) ** 2; } return de ? { mt, mx, my, vx: nx2 / de, vy: ny2 / de } : null; };
+      const A1 = fit(Math.max(0, bk - 4), Math.max(1, bk - 1)), A2 = fit(Math.min(tr.length - 2, bk + 1), Math.min(tr.length - 1, bk + 4));
+      let tb = T[bk], bx = tr[bk].x, byy = tr[bk].y;
+      if (A1 && A2) {
+        const dv = A1.vy - A2.vy, use = Math.abs(dv) > Math.abs(A1.vx - A2.vx);
+        const ts = use && Math.abs(dv) > 1e-6 ? (A2.my - A2.vy * A2.mt - A1.my + A1.vy * A1.mt) / dv : Math.abs(A1.vx - A2.vx) > 1e-6 ? (A2.mx - A2.vx * A2.mt - A1.mx + A1.vx * A1.mt) / (A1.vx - A2.vx) : null;
+        if (ts !== null && ts > T[Math.max(0, bk - 4)] && ts < T[Math.min(tr.length - 1, bk + 4)]) { tb = ts; bx = A1.mx + A1.vx * (ts - A1.mt); byy = A1.my + A1.vy * (ts - A1.mt); }
+      }
+      const p = { x: bx, y: byy }, vx = map.ox + p.x * map.sx, vy = map.oy + p.y * map.sy, r = classify(H, vx, vy, style, hand);
+      if (r.y < -0.3 || r.y > H.L - 1 || Math.abs(r.x) > 2.2) continue;
+      // Speed: from release (first sighting, roughly over the front line) to the bounce, made up to release speed.
+      const flight = tb - T[0], dist = D - 0.4 - (r.y - 1.22);
+      let kmh = null; if (flight > 0.05 && dist > 2) { const v = (dist / flight) * 3.6; /* average speed to the bounce: the ball slows a little and the first sighting is a touch late, so these roughly cancel */ if (v > 40 && v < 170) kmh = Math.round(v); }
+      out.push({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), length: r.length, line: r.line, color: r.color, kmh, t: +tb.toFixed(2) });
+    }
+    return out.sort((a, b) => a.t - b.t);
+  }
+
+  window.HAWK = { solveH, apply, calibrate, classify, summary, mapSVG, lineBars, findBalls, zones, lineOf, world };
 })();
