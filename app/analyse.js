@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=43";
+import { trackBall } from "./ball.js?v=44";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -134,6 +134,17 @@ export async function analyse(file, opts, progress) {
   if (seen < 3) { cleanup(); throw new Error("Couldn't spot a person in this clip. You need to be big enough in the frame, ideally filling about half the height, with nothing blocking them."); }
   if (tr === null) tr = trAny; // arm never clearly above the shoulder: use the highest point of the wrist instead
   if (tr === null) { cleanup(); throw new Error(bat ? "Couldn't find your shot. Make sure your hands and bat are in the shot." : "Couldn't find your release. Make sure your bowling arm is in the shot, and check you picked the right arm."); }
+  // Run-up pass: the 3 seconds before the delivery stride at 30 frames a second (quick model), for stride rhythm,
+  // speeding up or slowing down, and whether the bowler jumps (bounds) into the crease or runs straight through.
+  let runF = [];
+  if (!bat) {
+    const r0 = Math.max(0, tr - 3.2), r1 = Math.max(0, tr - 0.65);
+    if (r1 - r0 >= 0.8) {
+      const k0 = track.filter((x) => x.t <= r0 + 0.05).pop() || track[0]; if (k0) ref = { ...k0.ref };
+      const rs = Math.max(1 / Math.min(fps, 30), (r1 - r0) / 80);
+      for (let t = r0; t <= r1 + 1e-6; t += rs) { runF.push(await grab(t)); progress("Studying your run-up…", 0.5 + 0.08 * ((t - r0) / (r1 - r0))); }
+    }
+  }
   // Start pass 2 from where the bowler was just before that moment.
   { const t0 = Math.max(0, tr - (opts.mode === "bat" ? 0.4 : 0.7)); const k = track.filter((x) => x.t <= t0 + 0.05).pop() || track[0]; ref = k ? { ...k.ref } : ref; }
   // Pass 2: only around the key moment, at the clip's own frame rate (up to 120 a second) with the more accurate model.
@@ -151,8 +162,12 @@ export async function analyse(file, opts, progress) {
   smooth(frames);
   const res = bat ? measureBat(frames, opts) : measure(frames, opts, W, H);
   if (!res.error) { res.fps = Math.round(1 / step); res.model = det === lm ? "lite" : "full"; }
-  if (!res.error && !bat) { progress("Tracking the ball…", 0.96); try { Object.assign(res, speeds(frames, res, opts, cap, gw, gh, 1 / step)); } catch (e) { /* speed is a bonus */ } }
+  if (!res.error && !bat) { progress("Tracking the ball…", 0.96); try { Object.assign(res, speeds(frames, res, opts, cap, gw, gh, 1 / step, runF)); } catch (e) { /* speed is a bonus */ } }
   if (res.error) { cleanup(); throw new Error(res.error); }
+  if (res.runup) { // run-up fixes join the action fixes in "What to work on"
+    const real = res.runup.tips.filter((t) => t[0] !== "Good run-up");
+    if (real.length) { res.tips = res.tips.filter((t) => t[0] !== "Solid action").concat(real).slice(0, 4); }
+  }
   res.image = await snapshot(v, frames[res.releaseIdx], res, W, H, opts);
   cleanup();
   return res;
@@ -300,7 +315,7 @@ function measure(frames, opts, W, H) {
 
 // ---------- speed: run-up, arm, hand and ball ----------
 // Body sizes come from the player's height: hip-to-ankle is about 49% of standing height.
-function speeds(frames, res, opts, grays, gw, gh, fps) {
+function speeds(frames, res, opts, grays, gw, gh, fps, runF = []) {
   const out = { speeds: [] };
   const right = opts.arm !== "left", wr = right ? L.rWr : L.lWr, sh = right ? L.rSh : L.lSh;
   const ok = frames.map((f, i) => ({ f, i })).filter((x) => x.f.p);
@@ -353,7 +368,89 @@ function speeds(frames, res, opts, grays, gw, gh, fps) {
   if (armMax) out.speeds.push({ k: "Arm speed", v: `${Math.round(armMax / 10) * 10}°/s`, note: fps < 50 ? "How fast your arm swings over. Slo-mo gives a much truer number" : "How fast your arm swings over" });
   out.rawSpeed = { ball: ball ? ball.kmh : null, runup: vHip ? kmh(Math.abs(vHip)) : null, hand: handMax ? kmh(handMax) : null };
   if (vHip) out.speeds.push({ k: "Run-up speed", v: `${kmh(Math.abs(vHip))} km/h`, note: "Your speed coming into the crease" });
+  try { const ru = runup(runF, frames, res, opts, mPerU, leg); if (ru) out.runup = ru; } catch (e) { /* run-up is a bonus */ }
   return out;
+}
+
+// ---------- run-up breakdown ----------
+// Uses the run-up frames plus the delivery frames up to front-foot landing.
+// Speed profile from the hips, foot strikes from each ankle's lowest points, and a jump (bound) if both feet are off the ground.
+function runup(runF, frames, res, opts, mPerU, leg) {
+  const all = runF.concat(frames.slice(0, res.ffcIdx + 1)).filter((f) => f.p);
+  if (all.length < 12) return null;
+  const t0 = all[0].t, tF = frames[res.ffcIdx].t;
+  if (tF - t0 < 1.0) return null; // not enough run-up in the clip
+  const hipX = (p) => (p[L.lHip].x + p[L.rHip].x) / 2, hipY = (p) => (p[L.lHip].y + p[L.rHip].y) / 2;
+  const kmhAt = (a, b) => { const pts = all.filter((f) => f.t >= a && f.t <= b); if (pts.length < 3) return null; const n = pts.length, mt = pts.reduce((s, f) => s + f.t, 0) / n, mx = pts.reduce((s, f) => s + hipX(f.p), 0) / n; let num = 0, den = 0; for (const f of pts) { num += (f.t - mt) * (hipX(f.p) - mx); den += (f.t - mt) ** 2; } return den ? Math.abs(num / den) * mPerU * 3.6 : null; };
+  // Ground level and foot strikes (each ankle's local lowest point while near the ground).
+  const ys = []; for (const f of all) for (const a of [L.lAn, L.rAn]) if (f.p[a].vis > 0.3) ys.push(f.p[a].y);
+  if (ys.length < 10) return null;
+  ys.sort((a, b) => a - b); const ground = ys[Math.floor(ys.length * 0.92)], tol = leg * 0.06;
+  const strikes = [];
+  for (const a of [L.lAn, L.rAn]) {
+    for (let i = 1; i < all.length - 1; i++) {
+      const y = all[i].p[a].y; if (all[i].p[a].vis < 0.3 || y < ground - tol) continue;
+      if (y >= all[i - 1].p[a].y && y > all[i + 1].p[a].y - 1e-4 && (all[i - 1].p[a].y < y || all[i + 1].p[a].y < y) && all[i].t < tF - 0.02) {
+        // first frame of this contact
+        let j = i; while (j > 0 && all[j - 1].p[a].y >= ground - tol) j--;
+        const t = all[j].t; if (!strikes.some((s) => Math.abs(s.t - t) < 0.12)) strikes.push({ t, foot: a });
+      }
+    }
+  }
+  strikes.sort((a, b) => a.t - b.t);
+  const steps = []; for (let i = 1; i < strikes.length; i++) { const d = strikes[i].t - strikes[i - 1].t; if (d > 0.15 && d < 0.6) steps.push(d); }
+  // Jump / bound: the longest stretch before landing where both ankles are clearly off the ground.
+  let flight = 0, fStart = null, best = 0, bestEnd = null;
+  for (const f of all.filter((f) => f.t >= tF - 0.9)) {
+    const up = f.p[L.lAn].y < ground - tol * 1.4 && f.p[L.rAn].y < ground - tol * 1.4;
+    if (up) { if (fStart === null) fStart = f.t; flight = f.t - fStart; if (flight > best) { best = flight; bestEnd = f.t; } } else fStart = null;
+  }
+  const bodyU = leg / 0.49;
+  let bound = null;
+  if (best >= 0.1) { // a real jump, not just running
+    const pre = all.filter((f) => f.t >= bestEnd - best - 0.35 && f.t < bestEnd - best).map((f) => hipY(f.p));
+    const top = Math.min(...all.filter((f) => f.t >= bestEnd - best && f.t <= bestEnd).map((f) => hipY(f.p)));
+    const rise = pre.length ? (pre.reduce((a, b) => a + b, 0) / pre.length - top) / bodyU : 0;
+    bound = { secs: best, rise: Math.max(0, rise) };
+  }
+  // Speeds: early run-up, last half second before the gather, and at landing.
+  const tGather = bound ? bestEnd - bound.secs : tF - 0.3;
+  const early = kmhAt(t0, Math.min(t0 + 0.8, tGather - 0.6)), late = kmhAt(tGather - 0.5, tGather), atF = kmhAt(tF - 0.15, tF);
+  const metrics = [], tips = [];
+  const D = {
+    build: [["Run-through build-ups", "Mark 3 cones over your run-up. Jog to the first, stride to the second, near-sprint through the third. Feel the speed build all the way.", "4 runs", "nets"],
+            ["Accelerations (20 m)", "Start slow and build smoothly to 90% by the end. No sudden bursts.", "5 × 20 m", "gym"]],
+    keep: [["Run straight through", "Bowl off your full run-up with one focus: no slowing down in your last 3 strides. Drive through the crease.", "2 × 6 balls", "nets"],
+           ["Skip into the crease", "Walk 4 steps, then skip into your delivery stride and bowl. Teaches you to carry speed into the gather.", "2 × 6 balls", "nets"]],
+    rhythm: [["Metronome run-ups", "Count your strides out loud, the same count every time, until your run-up feels like a beat.", "6 run-ups", "nets"],
+             ["Marker run-up", "Put a marker where your 3rd-last stride should land. Hit it every time without looking down.", "2 × 6 balls", "nets"]],
+    bound: [["Bound and stick", "From 3 steps, bound into your delivery stride and freeze on your back foot. Stay tall and balanced.", "3 × 5", "nets"],
+            ["Low hurdle bounds", "Bound over a low cone, landing back foot then front foot, like your gather. Keep it low and forward.", "3 × 5", "nets"]],
+    smooth: [["Same run-up, tired", "Film your run-up at the end of a session and compare the strides with when you're fresh.", "1 film", "nets"]]
+  };
+  if (early && late) {
+    const chg = (late - early) / early;
+    metrics.push({ k: "Run-up build", v: chg > 0.08 ? "Speeding up" : chg < -0.08 ? "Slowing down" : "Steady", note: `About ${Math.round(early)} km/h early, ${Math.round(late)} km/h in your last strides`, grade: chg > 0.05 ? "good" : chg > -0.08 ? "ok" : "work" });
+    if (chg < -0.08) tips.push(["Build all the way in", "You slow down in your last few strides. The best quicks are at their fastest just before they gather, so the speed goes into the ball.", D.build]);
+  }
+  if (late && atF) {
+    const kept = Math.min(1.2, atF / late);
+    metrics.push({ k: "Speed carried into the crease", v: Math.round(kept * 100) + "%", note: "How much run-up speed you still have when your front foot lands", grade: kept >= 0.8 ? "good" : kept >= 0.65 ? "ok" : "work" });
+    if (kept < 0.65) tips.push(["Carry your speed through", bound ? "You lose a lot of speed in your jump. Keep the bound low and forward, not up." : "You lose a lot of speed at the crease. Drive through instead of putting the brakes on.", D.keep]);
+  }
+  if (steps.length >= 3) {
+    const m = steps.reduce((a, b) => a + b, 0) / steps.length, sd = Math.sqrt(steps.reduce((a, b) => a + (b - m) ** 2, 0) / steps.length), cv = sd / m;
+    metrics.push({ k: "Stride rhythm", v: cv < 0.1 ? "Smooth" : cv < 0.18 ? "A bit uneven" : "Choppy", note: `${steps.length + 1} strides seen, about ${(1 / m).toFixed(1)} a second`, grade: cv < 0.1 ? "good" : cv < 0.18 ? "ok" : "work" });
+    if (cv >= 0.18) tips.push(["Smooth out your rhythm", "Your strides change length and timing a lot. A smooth, repeatable run-up makes your action more consistent.", D.rhythm]);
+  }
+  if (bound) {
+    metrics.push({ k: "Into the crease", v: "Jump (bound)", note: `In the air about ${bound.secs.toFixed(2)} s, hips rise ${Math.round(bound.rise * 100)}% of your height`, grade: bound.rise <= 0.08 ? "good" : bound.rise <= 0.13 ? "ok" : "work" });
+    if (bound.rise > 0.13) tips.push(["Lower, longer bound", "Your jump goes quite high. A lower bound that travels forward keeps more of your speed.", D.bound]);
+  } else {
+    metrics.push({ k: "Into the crease", v: "Runs straight in", note: "No jump. That's fine if you keep your speed. Plenty of quicks run straight through", grade: "good" });
+  }
+  if (!tips.length) tips.push(["Good run-up", "Your run-up builds well and carries speed into the crease. Check it holds up when you're tired.", D.smooth]);
+  return { metrics, tips: tips.slice(0, 2), raw: { early, late, atF, bound: bound ? bound.rise : null, strides: steps.length + 1 } };
 }
 
 // A still with each detected person numbered, so the player can tap which one is the bowler.
