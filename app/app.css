@@ -162,3 +162,26 @@ nav.tabs .plus{width:54px;height:54px;border-radius:50%;background:var(--lime);c
 .sk-next{font-size:12px;color:var(--mut);margin:12px 4px 12px}
 .streak + .rings{margin-top:22px}
 .sk-badge{display:inline-block;font-size:12px;font-weight:800;background:#3A2410;color:#FF9F43;border-radius:999px;padding:2px 8px;margin-left:4px;vertical-align:2px}
+
+.coachmsg{border:1px solid #2A3F66;background:linear-gradient(180deg,#0F1726,var(--s1))}
+.cm{padding:8px 0;border-top:1px solid var(--line)}.cm:first-of-type{border-top:0}
+.cm .m{font-size:12.5px;color:var(--mut)}.cm .t{font-size:15px;white-space:pre-wrap;word-break:break-word}
+.msgbox{margin:12px 0 4px;display:flex;flex-direction:column;gap:8px}
+.msgbox textarea{width:100%;min-height:64px}
+
+/* diary */
+.mood .chip{display:flex;flex-direction:column;align-items:center;font-size:22px;padding:6px 8px;min-width:54px;line-height:1.1}
+.mood .chip small{font-size:11px;color:var(--mut);margin-top:2px}
+.matchbox{border:1px solid #4A3E1A;background:#16130A;border-radius:16px;padding:10px 12px;margin-bottom:12px}
+.matchbox .mb-h,.mb-h{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--gold);text-transform:uppercase;margin:4px 0 6px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.scoreline{font-size:14px;font-weight:700;color:var(--gold);margin-top:4px}
+.dstats{border:1px solid #2A3631}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-top:10px}
+.dgrid div{background:var(--s2);border-radius:12px;padding:10px 8px;text-align:center}
+.dgrid b{display:block;font-size:22px;letter-spacing:-.02em}.dgrid span{font-size:12px;color:var(--mut)}
+.dstrip{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:14px}
+.dstrip i{aspect-ratio:1;border-radius:4px;background:#1C2420}
+.dstrip i.td{outline:2px solid var(--ink);outline-offset:1px}
+.dlegend{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:11px;color:var(--mut)}
+.dlegend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}

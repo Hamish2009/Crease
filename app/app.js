@@ -9,6 +9,7 @@ const nice = (s) => { const t = today(); if (s === t) return "Today"; if (s === 
 const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
 const fmt = (n) => (Math.round(n * 10) / 10).toString();
 
+const MOODS = [["😣", "Rough"], ["😕", "Meh"], ["🙂", "OK"], ["😀", "Good"], ["🔥", "On fire"]];
 const KINDS = { nets: ["Nets", "#C8F031"], match: ["Match", "#F5C451"], gym: ["Gym", "#6EA8FF"], fielding: ["Fielding", "#A9C8FF"], other: ["Other", "#9AA59F"] };
 const SKILLS = ["batter", "fast bowler", "spin bowler", "all-rounder", "keeper"];
 const DEFAULT_TARGET = { "fast bowler": 30, "spin bowler": 35, "all-rounder": 25, batter: 10, keeper: 5 };
@@ -188,6 +189,7 @@ function home() {
   const lastS = S.sessions[0];
   return `<div class="top">${logo}<span class="hello">${greet}, ${first}</span></div>
   ${c ? "" : `<button class="cta" data-act="checkin"><span>Daily check-in<small>30 seconds · how did you sleep and feel?</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`}
+  ${coachMsgCard()}
   ${streakStrip()}
   <div class="rings">
     <button class="ring" data-act="checkin" aria-label="Readiness ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
@@ -278,11 +280,39 @@ function homeTiles() {
 function entryHtml(s, del) {
   const [label, col] = KINDS[s.kind] || KINDS.other;
   const bits = [s.minutes ? s.minutes + " min" : "", num(s.overs) ? fmt(num(s.overs)) + " overs" : "", s.effort ? "effort " + s.effort + "/10" : ""].filter(Boolean).join(" · ");
+  const x = s.extra || {}, mood = x.mood ? MOODS[x.mood - 1] : null;
+  const bat = x.runs !== undefined ? `${x.runs}${x.out === false ? "*" : ""}${x.balls ? ` (${x.balls})` : ""}` : "", bowl = x.wkts !== undefined || x.conceded !== undefined ? `${x.wkts ?? 0}/${x.conceded ?? "-"}` : "";
+  const scorecard = [bat && "🏏 " + bat, bowl && "🎯 " + bowl, x.catches ? "🧤 " + x.catches + (x.catches === 1 ? " catch" : " catches") : ""].filter(Boolean).join("  ·  ");
   return `<div class="entry"><div class="tag" style="background:${col}">${esc(label.slice(0, 3).toUpperCase())}</div><div style="flex:1">
-  <div class="t">${esc(label)} <span class="m">· ${esc(nice(s.day))}</span></div><div class="m">${esc(bits || "No details")}</div>
+  <div class="t">${esc(label)} <span class="m">· ${esc(nice(s.day))}</span>${mood ? ` <span title="${esc(mood[1])}">${mood[0]}</span>` : ""}</div><div class="m">${esc(bits || "No details")}</div>
+  ${scorecard ? `<div class="scoreline">${esc(scorecard)}</div>` : ""}${x.best ? `<p><b style="color:#FF9F43">⭐ Best moment:</b> ${esc(x.best)}</p>` : ""}
   ${s.went_well ? `<p><b style="color:var(--lime)">Went well:</b> ${esc(s.went_well)}</p>` : ""}${s.work_on ? `<p><b style="color:var(--gold)">Work on:</b> ${esc(s.work_on)}</p><button class="link" data-act="planfocus" data-v="${esc(s.id)}" style="padding:4px 0;min-height:36px;font-size:14px">📅 Plan when to work on this</button>` : ""}</div>
   <div style="display:flex;flex-direction:column;align-items:flex-end"><button class="x" data-edit="${esc(s.id)}" aria-label="Edit this entry" style="font-size:14px;font-weight:700;color:var(--lime)">Edit</button>
   <button class="x" data-del="${esc(s.id)}" aria-label="Delete this entry">×</button></div></div>`;
+}
+
+// Diary summary: this month in numbers, match stats for the season, and a 4-week activity strip.
+function diaryStats() {
+  const t = today(), m0 = t.slice(0, 8) + "01";
+  const month = S.sessions.filter((s) => s.day >= m0);
+  const mins = month.reduce((a, s) => a + (num(s.minutes) || 0), 0), overs = month.reduce((a, s) => a + (num(s.overs) || 0), 0);
+  const eff = month.filter((s) => s.effort), avgE = eff.length ? (eff.reduce((a, s) => a + s.effort, 0) / eff.length).toFixed(1) : "-";
+  const matches = S.sessions.filter((s) => s.kind === "match" && s.extra);
+  const inns = matches.filter((s) => s.extra.runs !== undefined), runs = inns.reduce((a, s) => a + s.extra.runs, 0), outs = inns.filter((s) => s.extra.out !== false).length;
+  const top = inns.reduce((b, s) => (s.extra.runs > (b ? b.extra.runs : -1) ? s : b), null);
+  const bowl = matches.filter((s) => s.extra.wkts !== undefined), wk = bowl.reduce((a, s) => a + s.extra.wkts, 0);
+  const bestB = bowl.reduce((b, s) => (!b || s.extra.wkts > b.extra.wkts || (s.extra.wkts === b.extra.wkts && (s.extra.conceded ?? 999) < (b.extra.conceded ?? 999)) ? s : b), null);
+  const days = new Set(S.sessions.map((s) => s.day)); for (const c of S.checkins) days.add(c.day); for (const w of S.workouts) days.add(w.day);
+  const strip = []; for (let i = 27; i >= 0; i--) { const d = addDays(t, -i), k = S.sessions.filter((s) => s.day === d).map((s) => s.kind)[0]; strip.push({ d, on: days.has(d), col: k ? (KINDS[k] || KINDS.other)[1] : days.has(d) ? "#3D4A42" : null, td: i === 0 }); }
+  const moods = month.filter((s) => s.extra && s.extra.mood), mAvg = moods.length ? Math.round(moods.reduce((a, s) => a + s.extra.mood, 0) / moods.length) : 0;
+  return `<div class="card dstats"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0">${new Date(t + "T12:00:00").toLocaleDateString("en-AU", { month: "long" })} so far</h2>${mAvg ? `<span class="muted" style="font-size:13px">Usually feeling ${MOODS[mAvg - 1][0]}</span>` : ""}</div>
+    <div class="dgrid"><div><b>${month.length}</b><span>sessions</span></div><div><b>${mins >= 60 ? (mins / 60).toFixed(mins % 60 ? 1 : 0) : mins}</b><span>${mins >= 60 ? "hours" : "minutes"}</span></div><div><b>${fmt(overs)}</b><span>overs</span></div><div><b>${avgE}</b><span>avg effort</span></div></div>
+    <div class="dstrip" aria-label="Last 4 weeks of training">${strip.map((s) => `<i style="${s.col ? "background:" + s.col : ""}" class="${s.td ? "td" : ""}" title="${esc(nice(s.d))}"></i>`).join("")}</div>
+    <div class="dlegend">${Object.entries(KINDS).map(([, [l, c]]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")}<span><i style="background:#3D4A42"></i>Check-in/gym</span></div>
+    ${inns.length || bowl.length ? `<div class="season"><div class="mb-h" style="margin-top:12px">This season (from your match entries)</div><div class="dgrid">
+      ${inns.length ? `<div><b>${runs}</b><span>runs</span></div><div><b>${outs ? (runs / outs).toFixed(1) : runs + "*"}</b><span>average</span></div><div><b>${top ? top.extra.runs + (top.extra.out === false ? "*" : "") : "-"}</b><span>top score</span></div>` : ""}
+      ${bowl.length ? `<div><b>${wk}</b><span>wickets</span></div><div><b>${bestB ? bestB.extra.wkts + "/" + (bestB.extra.conceded ?? "-") : "-"}</b><span>best bowling</span></div>` : ""}</div></div>` : `<p class="muted" style="font-size:13px;margin:12px 0 0">Log a match with your runs and wickets to see your season stats here.</p>`}
+  </div>`;
 }
 
 // Goals live at the top of the diary. Saved on the profile as [{text, when, made, done, doneDay}].
@@ -302,6 +332,7 @@ function diary() {
   const by = {}; for (const s of S.sessions) (by[s.day] = by[s.day] || []).push(s);
   const seen = new Set(), workOn = S.sessions.filter((s) => { const k = (s.work_on || "").trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
   return `<div class="top"><h1 style="font-size:28px">Diary</h1><span class="hello">${S.sessions.length} entries</span></div>
+  ${diaryStats()}
   ${goalsCard()}
   ${workOn.length ? `<div class="card"><h2>Things you said to work on</h2>${workOn.map((s) => `<p class="soft" style="margin:6px 0">• ${esc(s.work_on)} <span class="muted">(${esc(nice(s.day))})</span></p>`).join("")}</div>` : ""}
   ${Object.keys(by).map((d) => `<div class="daytitle">${esc(nice(d))}</div><div class="card">${by[d].map((s) => entryHtml(s, true)).join("")}</div>`).join("")}`;
@@ -367,7 +398,7 @@ function gymView() {
     S.planDraft = draft;
     return `<div class="top"><h1 style="font-size:28px">Gym plans</h1>${ks.length ? '<button class="link" data-act="cancelplan">Cancel</button>' : ""}</div>
     ${ks.length ? "" : drillsCard()}
-    <p class="soft" style="margin:0 0 14px">Pick one goal, or put a few together (like Bowl faster + Fitness). They take turns, and Crease tells you exactly what to beat each time.</p>
+    <p class="soft" style="margin:0 0 14px">${S.isAdmin === false ? 'Pick one goal. <button class="link" data-act="gympremium" style="display:inline;padding:0;min-height:0">Premium</button> lets you put a few together (like Bowl faster + Fitness) and shows exactly what to beat each time.' : "Pick one goal, or put a few together (like Bowl faster + Fitness). They take turns, and Crease tells you exactly what to beat each time."}</p>
     ${Object.entries(GYM.PLANS).map(([k, p]) => { const on = draft.includes(k); return `<button class="card" data-act="plan" data-v="${k}" aria-pressed="${on}" style="display:block;width:100%;text-align:left;border:2px solid ${on ? p.color : "transparent"}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="color:${p.color};margin:0">${esc(p.name)}</h2><span aria-hidden="true" style="flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;${on ? `background:${p.color};color:#000` : "border:2px solid var(--line)"}">${on ? "✓" : ""}</span></div>
       <p class="soft" style="margin:8px 0 8px">${esc(p.blurb)}</p>
@@ -385,7 +416,8 @@ function gymView() {
   <div class="card" style="border:2px solid ${P(nk).color}"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR PLAN${ks.length > 1 ? "S" : ""}</div>
   <h2 style="font-size:22px;margin:4px 0 6px">${ks.map((k) => `<span style="color:${GYM.PLANS[k].color}">${esc(GYM.PLANS[k].name)}</span>`).join(' <span class="muted">+</span> ')}</h2>
   <p class="soft" style="margin:0">${thisWeek} of ${tgt} sessions done this week.${ks.length > 1 ? " Your plans take turns, so just do whatever's up next." : ""}</p>
-  <button class="btn" style="margin-top:12px" data-act="workout" data-v="${nk}:${nw}">Start up next: ${esc(P(nk).workouts[nw][0])}</button></div>
+  <button class="btn" style="margin-top:12px" data-act="workout" data-v="${nk}:${nw}">Start up next: ${esc(P(nk).workouts[nw][0])}</button>
+  <button class="btn ghost" style="margin-top:8px;min-height:44px" data-act="calendar">📅 Add gym days to my calendar</button></div>
   ${ks.map((k) => { const p = GYM.PLANS[k]; return `${ks.length > 1 ? `<div class="daytitle" style="color:${p.color}">${esc(p.name)}</div>` : ""}
   ${Object.entries(p.workouts).map(([w, [title, exs]]) => { const up = k === nk && w === nw; return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
     <div><div class="muted" style="font-size:13px;font-weight:700">SESSION ${w}${up ? ' · <span style="color:var(--lime)">UP NEXT</span>' : ""}</div><h2 style="margin:2px 0 0">${esc(title)}</h2></div>
@@ -395,6 +427,53 @@ function gymView() {
   <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const p = GYM.PLANS[w.plan], wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${ks.length > 1 ? esc(p.name) + " · " : ""}${esc(nice(w.day))} · ${(w.sets || []).length} exercises</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start what\'s up next.</p>'}</div>
   <p class="note">Learn each exercise from a coach or trained adult first. Stop if anything hurts sharply, and tell an adult.</p>`;
 }
+// ---------- add training to Apple Calendar (or any calendar) ----------
+// Makes a standard .ics file with a weekly repeating event. iPhone opens it in Calendar with "Add".
+function calendarSheet() {
+  const DOW = [["MO", "Mon"], ["TU", "Tue"], ["WE", "Wed"], ["TH", "Thu"], ["FR", "Fri"], ["SA", "Sat"], ["SU", "Sun"]];
+  let days = new Set((pref("calDays", "MO,WE,FR") || "").split(",").filter(Boolean));
+  const hours = []; for (let h = 5; h <= 20; h++) for (const m of [0, 30]) hours.push(String(h).padStart(2, "0") + ":" + (m ? "30" : "00"));
+  const lbl = (hm) => { const [h, m] = hm.split(":").map(Number); return ((h + 11) % 12 + 1) + (m ? ":30" : "") + (h < 12 ? "am" : "pm"); };
+  const plans = planKeys().map((k) => GYM.PLANS[k].name).join(" + ") || "Training";
+  const draw = () => {
+    openSheet(`<div class="sheet-head"><h2 id="sheet-title">Add to calendar</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <p class="soft" style="margin:0 0 12px">Puts your gym sessions in Apple Calendar (or Google), every week, with a reminder 30 minutes before.</p>
+    <div class="f"><span>Which days?</span><div class="chips" id="cald">${DOW.map(([k, l]) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${days.has(k)}">${l}</button>`).join("")}</div></div>
+    <label class="f">What time?<select id="calt">${hours.map((h) => `<option value="${h}" ${h === pref("calTime", "16:00") ? "selected" : ""}>${lbl(h)}</option>`).join("")}</select></label>
+    <label class="f">How long?<select id="call">${[30, 45, 60, 75, 90].map((m) => `<option value="${m}" ${String(m) === pref("calLen", "45") ? "selected" : ""}>${m} minutes</option>`).join("")}</select></label>
+    <p class="err" id="calerr" role="alert"></p>
+    <button class="btn" id="calgo">Add to calendar</button>
+    <p class="note">You'll see a calendar screen next. Tap <b>Add</b> (or <b>Add All</b>) to save it. Change or delete it any time in your Calendar app.</p>`);
+    $("cald").querySelectorAll(".chip").forEach((b) => (b.onclick = () => { const k = b.dataset.v; days.has(k) ? days.delete(k) : days.add(k); b.setAttribute("aria-pressed", String(days.has(k))); }));
+    $("calgo").onclick = async () => {
+      if (!days.size) return ($("calerr").textContent = "Pick at least one day.");
+      const time = $("calt").value, len = Number($("call").value);
+      setPref("calDays", [...days].join(",")); setPref("calTime", time); setPref("calLen", String(len));
+      const order = DOW.map((d) => d[0]), jsDay = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+      // first matching day from today
+      let start = today(); for (let i = 0; i < 7; i++) { const d = addDays(today(), i); if (days.has(Object.keys(jsDay).find((k) => jsDay[k] === new Date(d + "T12:00:00").getDay()))) { start = d; break; } }
+      const [h, m] = time.split(":").map(Number), endMin = h * 60 + m + len;
+      const dt = (d, mins) => d.replace(/-/g, "") + "T" + String(Math.floor(mins / 60)).padStart(2, "0") + String(mins % 60).padStart(2, "0") + "00";
+      const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+      const esc2 = (s) => String(s).replace(/[\\,;]/g, (c) => "\\" + c);
+      const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Crease//Training//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+        "BEGIN:VEVENT", "UID:crease-gym-" + Date.now() + "@creasecricket.app", "DTSTAMP:" + stamp,
+        "DTSTART;TZID=Australia/Brisbane:" + dt(start, h * 60 + m), "DTEND;TZID=Australia/Brisbane:" + dt(start, endMin),
+        "RRULE:FREQ=WEEKLY;BYDAY=" + order.filter((k) => days.has(k)).join(","),
+        "SUMMARY:" + esc2("🏋️ Gym: " + plans), "DESCRIPTION:" + esc2("Open Crease to see today's session and what to beat: https://creasecricket.app/app/"),
+        "URL:https://creasecricket.app/app/",
+        "BEGIN:VALARM", "TRIGGER:-PT30M", "ACTION:DISPLAY", "DESCRIPTION:" + esc2("Gym in 30 minutes"), "END:VALARM",
+        "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      try {
+        if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) { closeSheet(); location.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics); return; } // iPhone opens Calendar's "Add" screen
+        const u = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })), el = document.createElement("a"); el.href = u; el.download = "Crease gym.ics"; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+        closeSheet(); toast("Open the downloaded file to add it to your calendar");
+      } catch (x) { $("calerr").textContent = "Couldn't make the calendar file. Try again."; }
+    };
+  };
+  draw();
+}
+
 function drillsCard() {
   const list = S.profile.drills || [];
   if (!list.length) return "";
@@ -415,9 +494,9 @@ function workoutSheet(v) {
     const unitLbl = unit.startsWith("mins") ? "mins" : GYM.isTime(unit) ? "secs" : GYM.isDist(unit) ? "metres" : "reps";
     return `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:4px">${esc(name)}</h2>
     <p class="muted" style="margin:0 0 6px;font-size:14px">${sets} sets × ${lo}–${hi} ${esc(GYM.unitShort(unit))} · ${esc(cue)}</p>
-    <p style="margin:0 0 10px;font-size:14px;color:${sg.up ? "var(--lime)" : "var(--soft)"}">${sg.up ? "▲ " : "→ "}${esc(sg.text)}</p>
+    ${S.isAdmin === false ? `<button class="link" data-act="gympremium" style="margin:0 0 10px;font-size:14px;padding:0;min-height:32px;color:var(--gold)">🔒 What to beat this time (Premium)</button>` : `<p style="margin:0 0 10px;font-size:14px;color:${sg.up ? "var(--lime)" : "var(--soft)"}">${sg.up ? "▲ " : "→ "}${esc(sg.text)}</p>`}
     <div style="display:grid;grid-template-columns:${weighted ? "1fr 1fr 1fr" : "1fr 1fr 1fr"};gap:8px">
-    ${Array.from({ length: sets }, (_, j) => `<label class="f" style="margin:0">Set ${j + 1} ${unitLbl}<input inputmode="numeric" type="number" min="0" max="999" data-ex="${i}" data-set="${j}" placeholder="${sg.target}"></label>`).join("")}</div>
+    ${Array.from({ length: sets }, (_, j) => `<label class="f" style="margin:0">Set ${j + 1} ${unitLbl}<input inputmode="numeric" type="number" min="0" max="999" data-ex="${i}" data-set="${j}" placeholder="${S.isAdmin === false ? lo : sg.target}"></label>`).join("")}</div>
     ${weighted ? `<label class="f" style="margin:8px 0 0">Weight in kg (optional)<input inputmode="decimal" type="number" min="0" max="300" step="0.5" data-kg="${i}" value="${esc(last && last.kg ? last.kg : "")}" placeholder="Bodyweight"></label>` : ""}</div>`;
   }).join("");
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
@@ -556,7 +635,7 @@ async function analyseSheet() {
 
 function premiumSheet(why) {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Go Premium</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <p class="soft">${why || `You've used your ${FREE_ANALYSES} free AI analyses.`} Premium gives you unlimited AI analysis and speed checks, plus everything else as it lands.</p>
+  <p class="soft">${why || `You've used your ${FREE_ANALYSES} free AI analyses.`} Premium gives you unlimited AI analysis and speed checks, combined gym plans with "beat last time" targets, plus everything else as it lands.</p>
   <p class="soft">Premium isn't on sale yet. You're signed up, so you'll be first to hear when it is.</p>
   <button class="btn" data-close>Sounds good</button>`);
 }
@@ -570,7 +649,8 @@ async function loadSquads() {
       await Promise.all(S.squads.map(async (q) => { S.overview[q.id] = await Store.squadOverview(q.id).catch(() => []); }));
     }
     S.joined = await Store.mySquads();
-  } catch (x) { S.squads = S.squads || []; S.joined = S.joined || []; }
+    S.messages = await Store.squadMessages([...(S.squads || []).map((q) => q.id), ...(S.joined || []).map((q) => q.squad_id)]).catch(() => []);
+  } catch (x) { S.squads = S.squads || []; S.joined = S.joined || []; S.messages = S.messages || []; }
 }
 function playerFlag(r) {
   const o7 = Number(r.overs7) || 0, prev = Math.max(0, (Number(r.overs28) || 0) - o7) / 3, tgt = r.target || DEFAULT_TARGET[r.skill] || 25;
@@ -580,6 +660,15 @@ function playerFlag(r) {
   return ["var(--lime)", "OK"];
 }
 const ago = (d) => { if (!d) return "No sessions yet"; const n = Math.round((new Date(today() + "T12:00:00") - new Date(d + "T12:00:00")) / 864e5); return n <= 0 ? "Trained today" : n === 1 ? "Trained yesterday" : `Last trained ${n} days ago`; };
+const when = (iso) => { const d = new Date(iso), m = Math.round((Date.now() - d) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }); };
+// Player home: latest coach messages from the last fortnight.
+function coachMsgCard() {
+  const j = S.joined || []; if (!j.length) return "";
+  const cut = Date.now() - 14 * 864e5, list = (S.messages || []).filter((m) => new Date(m.created_at) > cut).slice(0, 3);
+  if (!list.length) return "";
+  const sq = (id) => j.find((q) => q.squad_id === id) || {};
+  return `<div class="card coachmsg"><h2 style="margin-bottom:6px">📣 From your coach</h2>${list.map((m) => `<div class="cm"><div class="m">${esc("Coach " + String(sq(m.squad_id).coach || "").split(" ")[0])} · ${esc(sq(m.squad_id).squad || "")} · ${esc(when(m.created_at))}</div><div class="t">${esc(m.body)}</div></div>`).join("")}</div>`;
+}
 function coachHome() {
   const first = esc(S.profile.name.split(" ")[0]);
   const sq = S.squads || [];
@@ -589,12 +678,15 @@ function coachHome() {
   ${sq.map((q) => { const rows = (S.overview && S.overview[q.id]) || []; return `<div class="card">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2 style="margin-bottom:2px">${esc(q.name)}</h2><span class="muted" style="font-size:14px">${rows.length} player${rows.length === 1 ? "" : "s"}</span></div>
     <div style="text-align:right"><div class="muted" style="font-size:12px;font-weight:700">JOIN CODE</div><b style="font-size:24px;letter-spacing:.12em;color:var(--lime)">${esc(q.code)}</b></div></div>
+    <div class="msgbox"><label><span style="position:absolute;left:-9999px">Message to ${esc(q.name)}</span><textarea id="msg-${esc(q.id)}" maxlength="500" rows="2" placeholder="Message the whole squad, e.g. Training moved to 5pm Thursday"></textarea></label>
+      <button class="btn" style="min-height:42px" data-act="postmsg" data-v="${esc(q.id)}">Send to squad</button>
+      ${(S.messages || []).filter((m) => m.squad_id === q.id).slice(0, 3).map((m) => `<div class="cm"><div class="m">${esc(when(m.created_at))}</div><div style="display:flex;gap:8px"><div class="t" style="flex:1">${esc(m.body)}</div><button class="x" data-act="delmsg" data-v="${esc(m.id)}" aria-label="Delete message">×</button></div></div>`).join("")}</div>
     <div style="display:flex;gap:8px;margin:12px 0 4px"><button class="btn ghost" style="min-height:42px;flex:1;width:auto" data-act="sharecode" data-v="${esc(q.code)}" data-n="${esc(q.name)}">Share code</button><button class="btn ghost" style="min-height:42px;width:auto;flex:none;padding:0 16px;color:var(--mut)" data-act="delsquad" data-v="${esc(q.id)}">Delete</button></div>
     ${rows.map((r) => { const [c, lbl] = playerFlag(r), tgt = r.target || DEFAULT_TARGET[r.skill] || 25; return `<div class="entry"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:${c};margin-top:6px"></span><div style="flex:1"><div class="t">${esc(r.name || "Player")} <span class="m">· ${esc(r.skill || "")}</span></div>
       <div class="m">${fmt(Number(r.overs7) || 0)} of ${tgt} overs this week · ${r.sessions7} session${r.sessions7 === 1 ? "" : "s"} · <b style="color:${c}">${lbl}</b></div><div class="m">${esc(ago(r.last_day))}</div></div>
       <button class="x" data-act="kick" data-v="${esc(q.id)}" data-p="${esc(r.player_id)}" aria-label="Remove ${esc(r.name || "player")}">×</button></div>`; }).join("")}
   </div>`; }).join("")}
-  <p class="note">You see training numbers only: overs, sessions and load. Players' sleep, check-ins and diary notes stay private to them.</p>`;
+  <p class="note">You see training numbers only: overs, sessions and load. Players' sleep, check-ins and diary notes stay private to them. Messages go to the whole squad, never to one player, and players get a notification.</p>`;
 }
 function newSquadSheet() {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">New squad</h2><button class="close" data-close aria-label="Close">×</button></div>
@@ -848,7 +940,9 @@ async function notifCard() {
   el.innerHTML = head + `<p class="soft" style="margin:0 0 4px">🏏 <b>Today's training</b>, every morning at 9am.</p>
     <p class="soft" style="margin:0 0 8px">🔥 A 7pm heads-up if your streak is about to end.</p>
     <p class="err" id="nerr"></p>
+    <button class="btn" id="ntoday" style="margin-top:8px">Send today's training now</button>
     <div class="row2" style="margin-top:8px"><button class="btn ghost" id="ntest">Send a test</button><button class="btn ghost" id="noff" style="color:var(--mut)">Turn off</button></div>`;
+  $("ntoday").onclick = async () => { try { const r = await Store.testPush("today"); toast(r && r.sent ? "Sent. Check your notifications." : "Nothing sent. Try turning reminders off and on."); } catch (x) { $("nerr").textContent = "Couldn't send it. Try again in a minute."; } };
   $("ntest").onclick = async () => { try { const r = await Store.testPush(); toast(r && r.sent ? "Sent. Check your notifications." : "Nothing sent. Try turning reminders off and on."); } catch (x) { $("nerr").textContent = "Couldn't send a test. Notifications might not be fully set up yet."; } };
   $("noff").onclick = async () => { try { await Store.deletePushSub(sub.endpoint).catch(() => {}); await sub.unsubscribe(); toast("Reminders off"); notifCard(); } catch (x) { toast("Couldn't turn off. Try again."); } };
 }
@@ -1494,11 +1588,21 @@ function checkinSheet() {
 
 function logSheet(edit) {
   const v = edit ? { ...edit } : { day: today(), kind: "nets", minutes: "", overs: "", effort: null, went_well: "", work_on: "" };
+  const ex = { ...(v.extra || {}) };
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">${edit ? "Edit entry" : "Log a session"}</h2><button class="close" data-close aria-label="Close">×</button></div>
   <div class="f"><span>What was it?</span><div class="chips" id="lk">${Object.entries(KINDS).map(([k, [l]]) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === v.kind}">${l}</button>`).join("")}</div></div>
   <div class="row2"><label class="f">Day<input id="ld" type="date" value="${v.day}" max="${today()}"></label><label class="f">Minutes<input id="lm" type="number" inputmode="numeric" min="0" max="600" placeholder="60" value="${esc(v.minutes ?? "")}"></label></div>
   <label class="f" id="low">Overs bowled<input id="lo" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0" value="${esc(v.overs ?? "")}"></label>
   <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("lf", 10, v.effort)}</div>
+  <div class="f"><span>How did you feel about it?</span><div class="chips mood" id="lmood">${MOODS.map(([e, l], i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${ex.mood === i + 1}" aria-label="${l}">${e}<small>${l}</small></button>`).join("")}</div></div>
+  <div id="lmatch" class="matchbox">
+    <div class="mb-h">🏏 Batting</div>
+    <div class="row3"><label class="f">Runs<input id="mr" type="number" inputmode="numeric" min="0" max="400" value="${esc(ex.runs ?? "")}"></label><label class="f">Balls<input id="mb" type="number" inputmode="numeric" min="0" max="500" value="${esc(ex.balls ?? "")}"></label><label class="f">Out?<select id="mo"><option value="">-</option><option value="0" ${ex.out === false ? "selected" : ""}>Not out</option><option value="1" ${ex.out === true ? "selected" : ""}>Out</option></select></label></div>
+    <div class="mb-h">🎯 Bowling</div>
+    <div class="row2"><label class="f">Wickets<input id="mw" type="number" inputmode="numeric" min="0" max="10" value="${esc(ex.wkts ?? "")}"></label><label class="f">Runs given<input id="mc" type="number" inputmode="numeric" min="0" max="300" value="${esc(ex.conceded ?? "")}"></label></div>
+    <label class="f">Catches<input id="mk" type="number" inputmode="numeric" min="0" max="10" value="${esc(ex.catches ?? "")}"></label>
+  </div>
+  <label class="f">Best moment<input id="lbest" maxlength="200" placeholder="e.g. Bowled their opener with a yorker" value="${esc(ex.best || "")}"></label>
   <label class="f">What went well?<textarea id="lw" maxlength="1000" placeholder="e.g. Hit my yorker 4 out of 6">${esc(v.went_well || "")}</textarea></label>
   <label class="f">What do you want to work on?<textarea id="lx" maxlength="1000" placeholder="e.g. Front foot landing, kept overstepping">${esc(v.work_on || "")}</textarea></label>
   <p class="err" id="lerr" role="alert"></p><button class="btn" id="lsave">${edit ? "Save changes" : "Save to diary"}</button>
@@ -1507,7 +1611,8 @@ function logSheet(edit) {
     const b = $("ldel"); if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to delete"; return; }
     try { await Store.deleteSession(edit.id); S.sessions = S.sessions.filter((x) => x.id !== edit.id); closeSheet(); render(); toast("Entry deleted"); } catch (x) { $("lerr").textContent = "Could not delete. Try again."; }
   };
-  const showOvers = () => ($("low").hidden = !["nets", "match"].includes(v.kind));
+  const showOvers = () => { $("low").hidden = !["nets", "match"].includes(v.kind); $("lmatch").hidden = v.kind !== "match"; };
+  document.querySelectorAll("#lmood .chip").forEach((b) => (b.onclick = () => { const n = Number(b.dataset.v); ex.mood = ex.mood === n ? null : n; document.querySelectorAll("#lmood .chip").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.v) === ex.mood))); }));
   document.querySelectorAll("#lk .chip").forEach((b) => (b.onclick = () => { v.kind = b.dataset.v; document.querySelectorAll("#lk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); showOvers(); }));
   wireScale("lf", (n) => (v.effort = n)); showOvers();
   $("lsave").onclick = async () => {
@@ -1518,10 +1623,16 @@ function logSheet(edit) {
     if (mins !== null && (mins < 0 || mins > 600)) return ($("lerr").textContent = "Minutes should be between 0 and 600.");
     if (overs !== null && (overs < 0 || overs > 100)) return ($("lerr").textContent = "Overs should be between 0 and 100.");
     const row = { day, kind: v.kind, minutes: mins, overs, effort: v.effort, went_well: $("lw").value.trim() || null, work_on: $("lx").value.trim() || null };
+    const n = (id, max) => { const x = $(id).value; if (x === "") return undefined; const k = Math.round(Number(x)); return k >= 0 && k <= max ? k : undefined; };
+    const extra = { mood: ex.mood || undefined, best: $("lbest").value.trim().slice(0, 200) || undefined };
+    if (v.kind === "match") Object.assign(extra, { runs: n("mr", 400), balls: n("mb", 500), out: $("mo").value === "" ? undefined : $("mo").value === "1", wkts: n("mw", 10), conceded: n("mc", 300), catches: n("mk", 10) });
+    Object.keys(extra).forEach((k) => extra[k] === undefined && delete extra[k]);
+    if (Object.keys(extra).length || (edit && edit.extra)) row.extra = Object.keys(extra).length ? extra : null;
     const b = $("lsave"); b.disabled = true;
     const pend = edit ? "" : pref("pendingNote", "");
     if (pend && row.day === today()) row.went_well = ((row.went_well ? row.went_well + " · " : "") + pend).slice(0, 1000);
-    try { if (edit) await Store.updateSession(edit.id, row); else { await Store.addSession(row); if (pend && row.day === today()) setPref("pendingNote", ""); } await refresh(); closeSheet(); render(); toast(edit ? "Entry updated" : "Saved to your diary"); }
+    const put = async (r) => { if (edit) await Store.updateSession(edit.id, r); else await Store.addSession(r); };
+    try { try { await put(row); } catch (x) { if (/extra/.test(x.message || "") && row.extra !== undefined) { delete row.extra; await put(row); } else throw x; } if (!edit && pend && row.day === today()) setPref("pendingNote", ""); await refresh(); closeSheet(); render(); toast(edit ? "Entry updated" : "Saved to your diary"); }
     catch (x) { $("lerr").textContent = x.message || "Could not save. Try again."; b.disabled = false; }
   };
 }
@@ -1575,7 +1686,13 @@ document.addEventListener("click", async (e) => {
     try { const r = await Store.joinSquad(code); await loadSquads(); render(); toast(`Joined ${r.squad}`); }
     catch (x) { toast(/no squad/.test(x.message || "") ? "No squad with that code" : /own squad/.test(x.message || "") ? "That's your own squad" : "Could not join. Try again."); }
   }
-  else if (a === "plan") { const d = S.planDraft || planKeys(), k = t.dataset.v; S.planDraft = d.includes(k) ? d.filter((x) => x !== k) : d.concat(k); render(); }
+  else if (a === "plan") {
+    const d = S.planDraft || planKeys(), k = t.dataset.v;
+    if (d.includes(k)) S.planDraft = d.filter((x) => x !== k);
+    else if (d.length && S.isAdmin === false) S.planDraft = [k]; // free: one plan at a time (tap swaps it)
+    else S.planDraft = d.concat(k);
+    render();
+  }
   else if (a === "saveplans") { if ((S.planDraft || []).length) await savePlans(S.planDraft); }
   else if (a === "changeplan") { S.pickPlan = true; S.planDraft = planKeys(); render(); }
   else if (a === "cancelplan") { S.pickPlan = false; S.planDraft = null; render(); }
@@ -1586,6 +1703,15 @@ document.addEventListener("click", async (e) => {
     if (a === "focusdel") list.splice(i, 1); else list[i] = { ...list[i], done: true };
     try { await Store.saveFocus(S.user.id, list); S.profile.focus = list; render(); if (a === "focusdone") toast("Nice work. Ticked off."); } catch (x) { toast("Could not save. Try again."); }
   }
+  else if (a === "postmsg") {
+    const box = $("msg-" + t.dataset.v), txt = (box && box.value || "").trim(); if (!txt) return toast("Type a message first");
+    t.disabled = true;
+    try { await Store.postMessage(t.dataset.v, txt.slice(0, 500)); await loadSquads(); render(); toast("Sent to the squad"); }
+    catch (x) { t.disabled = false; toast(/limit/.test(x.message || "") ? "That's 10 messages today for this squad. Try tomorrow." : /squad_messages/.test(x.message || "") ? "Messages are still being switched on. Try again soon." : "Could not send. Try again."); }
+  }
+  else if (a === "delmsg") { try { await Store.deleteMessage(t.dataset.v); S.messages = (S.messages || []).filter((m) => m.id !== t.dataset.v); render(); toast("Message deleted"); } catch (x) { toast("Could not delete. Try again."); } }
+  else if (a === "calendar") calendarSheet();
+  else if (a === "gympremium") premiumSheet("Free gets you one gym plan. Premium lets you combine plans (like Bowl faster + Anaerobic) and tells you exactly what to beat each session, based on last time.");
   else if (a === "streakinfo") { const k = streak(); openSheet(`<div class="top"><h1 style="font-size:26px">🔥 ${k.n}-day streak</h1><button class="x" data-close aria-label="Close" style="font-size:22px">×</button></div>
     <p class="soft">Do one thing for your cricket every day to keep your streak going: a daily check-in, a session in your diary, a gym workout or a drill.</p>
     <p class="soft">Rest days count too. A 30-second check-in on a rest day keeps it alive.</p>
