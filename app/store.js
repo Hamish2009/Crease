@@ -122,6 +122,14 @@ window.Store = (() => {
     if (!live) { const d = demo(); d.profile = { ...d.profile, focus: list }; save(d); return; }
     const { error } = await sb.from("profiles").update({ focus: list }).eq("id", id); fail(error);
   }
+  async function leaderboard(scope, metric) {
+    if (!live) { const d = demo(); const v = metric === "speed" ? d.profile && d.profile.speed_pb : (d.sessions || []).length; return d.profile && d.profile.leaderboard && v ? [{ pos: 1, name: (d.profile.name || "You").split(" ")[0], value: v, me: true }] : []; }
+    const { data, error } = await sb.rpc("leaderboard", { p_scope: scope, p_metric: metric }); fail(error); return data || [];
+  }
+  async function setLeaderboard(id, on) {
+    if (!live) { const d = demo(); d.profile = { ...d.profile, leaderboard: on }; save(d); return; }
+    const { error } = await sb.from("profiles").update({ leaderboard: on }).eq("id", id); fail(error);
+  }
   async function countPitch(id, n) {
     if (!live) { const d = demo(); d.profile = { ...d.profile, pitch_used: n }; save(d); return; }
     const { error } = await sb.from("profiles").update({ pitch_used: n }).eq("id", id); fail(error);
@@ -196,5 +204,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, saveDrills, saveFocus, isAdmin, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
+  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, saveDrills, saveFocus, isAdmin, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
 })();

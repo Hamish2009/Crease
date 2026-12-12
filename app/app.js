@@ -201,6 +201,9 @@ function home() {
   <button class="card" data-act="speed" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
     <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--coral);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-6M3 17a9 9 0 1 1 18 0"/></svg></span>
     <span style="flex:1"><b style="font-size:17px">How fast do I bowl?</b><br><span class="muted" style="font-size:14px">${num(S.profile.speed_pb) ? `Your PB: <b style="color:var(--lime)">${Math.round(num(S.profile.speed_pb))} km/h</b>` : "Film a ball and tap two moments to get your speed."}</span></span><span aria-hidden="true" style="font-size:22px;color:var(--coral)">→</span></button>
+  <button class="card" data-act="leader" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
+    <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--gold);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></span>
+    <span style="flex:1"><b style="font-size:17px">Leaderboard</b><br><span class="muted" style="font-size:14px">Fastest ball and most sessions, in your squad or everyone.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--gold)">→</span></button>
   <button class="card" data-act="hawk" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
     <span style="flex:none;width:48px;height:48px;border-radius:16px;background:#46D17A;display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2h8l3 20H5z"/><circle cx="12" cy="12" r="1.6" fill="#000"/><circle cx="10" cy="16" r="1.6" fill="#000"/></svg></span>
     <span style="flex:1"><b style="font-size:17px">Pitch map</b><br><span class="muted" style="font-size:14px">Hawk-Eye for your nets. See where every ball landed.</span></span><span aria-hidden="true" style="font-size:22px;color:#46D17A">→</span></button>
@@ -720,6 +723,37 @@ async function hawkSheet() {
   openSheet(""); intro();
 }
 
+// ---------- leaderboards: off until the player switches them on ----------
+async function leaderSheet() {
+  let metric = pref("lbMetric", "speed"), scope = pref("lbScope", "squad");
+  const draw = async () => {
+    const on = !!S.profile.leaderboard, first = String(S.profile.name || "").trim().split(/\s+/), shown = first[0] + (first[1] ? " " + first[1][0] + "." : "");
+    const tab = (k, v, cur, l) => `<button class="btn ${v === cur ? "" : "ghost"}" data-${k}="${v}" aria-pressed="${v === cur}" style="flex:1;min-height:44px;font-size:15px">${l}</button>`;
+    $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Leaderboard</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <div class="card" style="background:var(--s1);display:flex;align-items:center;gap:12px">
+      <div style="flex:1"><b>Show me on leaderboards</b><br><span class="muted" style="font-size:14px">${on ? `You show as <b>${esc(shown)}</b> (first name and last initial only).` : "Off. Nobody can see you until you switch this on."}</span></div>
+      <button class="btn ${on ? "" : "ghost"}" id="lbtog" role="switch" aria-checked="${on}" style="width:auto;min-width:72px">${on ? "On" : "Off"}</button></div>
+    <div style="display:flex;gap:8px;margin-bottom:8px">${tab("lm", "speed", metric, "Fastest ball")}${tab("lm", "week", metric, "Most sessions")}</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px">${tab("ls", "squad", scope, "My squads")}${tab("ls", "all", scope, "Everyone")}</div>
+    <div id="lblist"><p class="muted" style="text-align:center">Loading…</p></div>
+    <p class="note">${metric === "speed" ? "Speeds come from the speed check, so they're estimates." : "Diary entries in the last 7 days."} Only players who've switched leaderboards on are shown.</p>`;
+    $("lbtog").onclick = async () => { try { await Store.setLeaderboard(S.user.id, !on); S.profile.leaderboard = !on; toast(!on ? "You're on the leaderboard" : "You're hidden from leaderboards"); draw(); } catch (x) { toast(/leaderboard/.test(x.message || "") ? "Leaderboards are still being switched on. Try again soon." : "Could not save. Try again."); } };
+    $("sheet-body").querySelectorAll("[data-lm]").forEach((b) => (b.onclick = () => { metric = b.dataset.lm; setPref("lbMetric", metric); draw(); }));
+    $("sheet-body").querySelectorAll("[data-ls]").forEach((b) => (b.onclick = () => { scope = b.dataset.ls; setPref("lbScope", scope); draw(); }));
+    let rows = [];
+    try { rows = await Store.leaderboard(scope, metric); } catch (x) { if ($("lblist")) $("lblist").innerHTML = `<p class="err">${/leaderboard/.test(x.message || "") ? "Leaderboards are still being switched on." : "Couldn't load the leaderboard."}</p>`; return; }
+    if (!$("lblist")) return;
+    const unit = metric === "speed" ? " km/h" : "";
+    const medal = (p) => (p === 1 ? "🥇" : p === 2 ? "🥈" : p === 3 ? "🥉" : p);
+    $("lblist").innerHTML = rows.length ? `<div class="card" style="padding:6px 14px">${rows.map((r) => `<div class="entry" style="padding:10px 0;${r.me ? "background:rgba(200,240,49,.08);margin:0 -14px;padding:10px 14px" : ""}">
+      <span style="flex:none;width:30px;font-weight:800;font-size:${r.pos <= 3 ? 20 : 16}px;text-align:center">${medal(r.pos)}</span>
+      <div style="flex:1;font-weight:${r.me ? 800 : 600}">${esc(r.name)}${r.me ? ' <span class="muted" style="font-size:13px">(you)</span>' : ""}</div>
+      <b style="font-size:18px;color:${r.pos === 1 ? "var(--lime)" : "var(--ink)"}">${r.value}${unit}</b></div>`).join("")}</div>`
+      : `<p class="empty">${scope === "squad" ? (on ? "Nobody in your squads is on the leaderboard yet. Get your mates to switch it on." : "Switch yourself on, and get your squad to do the same.") : on ? "No one's on here yet. Be the first." : "No one's on here yet. Switch yourself on to be the first."}${metric === "speed" && !num(S.profile.speed_pb) ? " Do a speed check to get your speed on the board." : ""}</p>`;
+  };
+  openSheet(""); draw();
+}
+
 // ---------- bowl faster: drills to add to My drills ----------
 const FASTER = "Bowling faster";
 const SPEED_DRILLS = [
@@ -1215,6 +1249,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "speed") speedSheet();
   else if (a === "breathe") breatheSheet();
   else if (a === "hawk") hawkSheet();
+  else if (a === "leader") leaderSheet();
   else if (a === "newsquad") newSquadSheet();
   else if (a === "sharecode") { const msg = `Join my squad "${t.dataset.n}" on Crease: open creasecricket.app/app, sign up, then go to Me and enter code ${t.dataset.v}`; try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast("Copied, paste it to your players"); } } catch (x) {} }
   else if (a === "delsquad" || a === "kick" || a === "leave") {
