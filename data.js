@@ -14,7 +14,7 @@ window.Crease = (() => {
     monthly_price: 14.99,
     yearly_price: 99,
     family_price: 149,
-    club_price: 300,
+    club_price: 700,
     contact_email: "hello@creasecricket.app",
     faq: [
       ["When does Crease launch?", "We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in."],
