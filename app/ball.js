@@ -35,6 +35,10 @@ export function trackBall(grays, ts, w, h, boxes, from, dir, opts = {}) {
       if (cands.length > 400) break;
     }
   }
+  // The ball starts in the bowler's hand at release: use that as one extra (weaker) point, so a fast ball
+  // seen in only two frames (normal-speed video) can still be timed.
+  const anc = opts.anchor ? { i: -1, t: opts.anchor.t, x: opts.anchor.x, y: opts.anchor.y, n: 0, anchor: true } : null;
+  if (anc) cands.push(anc);
   // RANSAC: straight line at a steady speed through candidates from different frames.
   const tol = opts.tol || Math.max(2.5, h * 0.012);
   let best = null;
@@ -43,7 +47,7 @@ export function trackBall(grays, ts, w, h, boxes, from, dir, opts = {}) {
     const dt = B.t - A.t; if (Math.abs(dt) < 1e-4) continue;
     const vx = (B.x - A.x) / dt, vy = (B.y - A.y) / dt;
     if (dir && Math.sign(vx) !== dir) continue;
-    if (Math.abs(vy) > Math.abs(vx) * 0.8) continue; // a bowled ball travels mostly sideways across a side-on shot
+    if (Math.abs(vy) > Math.abs(vx) * 1.2) continue; // a bowled ball travels mostly sideways across a side-on shot
     const used = new Map();
     for (const C of cands) {
       const ex = A.x + vx * (C.t - A.t), ey = A.y + vy * (C.t - A.t);
@@ -51,16 +55,18 @@ export function trackBall(grays, ts, w, h, boxes, from, dir, opts = {}) {
       if (e < tol && (!used.has(C.i) || used.get(C.i).e > e)) used.set(C.i, { C, e });
     }
     const pts = [...used.values()].map((u) => u.C).sort((a, b) => a.t - b.t);
-    if (pts.length < 3) continue;
+    const real = pts.filter((c) => !c.anchor).length;
+    if (pts.length < 3 || real < 2) continue;
     const score = pts.length - [...used.values()].reduce((s, u) => s + u.e / tol, 0) * 0.3;
     if (!best || score > best.score) best = { score, pts };
   }
   if (!best) return null;
-  // least-squares fit through the inliers
-  const P = best.pts, n = P.length, mt = P.reduce((s, p) => s + p.t, 0) / n;
+  // least-squares fit through the inliers (the hand point only helps if there are just two ball sightings)
+  const realPts = best.pts.filter((p) => !p.anchor), anchored = realPts.length < 3;
+  const P = anchored ? best.pts : realPts, n = P.length, mt = P.reduce((s, p) => s + p.t, 0) / n;
   const mx = P.reduce((s, p) => s + p.x, 0) / n, my = P.reduce((s, p) => s + p.y, 0) / n;
   const stt = P.reduce((s, p) => s + (p.t - mt) ** 2, 0) || 1e-9;
   const vx = P.reduce((s, p) => s + (p.t - mt) * (p.x - mx), 0) / stt, vy = P.reduce((s, p) => s + (p.t - mt) * (p.y - my), 0) / stt;
-  const frames = new Set(P.map((p) => p.i)).size;
-  return { vx, vy, speedPx: Math.hypot(vx, vy), points: P.map((p) => ({ t: p.t, x: p.x, y: p.y })), frames };
+  const frames = new Set(realPts.map((p) => p.i)).size;
+  return { vx, vy, speedPx: Math.hypot(vx, vy), points: realPts.map((p) => ({ t: p.t, x: p.x, y: p.y })), frames, anchored };
 }

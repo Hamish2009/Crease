@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=45";
+import { trackBall } from "./ball.js?v=46";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -97,7 +97,8 @@ export async function analyse(file, opts, progress) {
     return bd < 0.35 ? bestP : null; // too far from where the bowler was: treat as not seen
   };
   let det = lm, cap = null;
-  const gs = 360 / Math.min(W, H), gw = Math.round(W * gs), gh = Math.round(H * gs);
+  // The speed check films the whole pitch, so the ball is smaller: use a bigger grey copy.
+  const gs = (opts.mode === "speed" ? 540 : 360) / Math.min(W, H), gw = Math.round(W * gs), gh = Math.round(H * gs);
   const gc = document.createElement("canvas"); gc.width = gw; gc.height = gh; const gx = gc.getContext("2d", { willReadFrequently: true });
   const grey = () => { gx.drawImage(v, 0, 0, gw, gh); const d = gx.getImageData(0, 0, gw, gh).data, g = new Uint8Array(gw * gh); for (let k = 0, j = 0; k < g.length; k++, j += 4) g[k] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8; return g; };
   const grab = async (t) => {
@@ -116,7 +117,7 @@ export async function analyse(file, opts, progress) {
   };
   // Pass 1: quick scan of the whole clip at 12 frames a second to find the key moment
   // (bowling: release, when the bowling hand is highest; batting: top of the backlift, when the hands are highest).
-  const bat = opts.mode === "bat";
+  const bat = opts.mode === "bat", spd = opts.mode === "speed"; // speed: just find release and track the ball down the pitch
   const wr = opts.arm !== "left" ? L.rWr : L.lWr, sh = opts.arm !== "left" ? L.rSh : L.lSh;
   const keyPt = (p) => bat ? { y: (p[L.lWr].y + p[L.rWr].y) / 2, vis: Math.min(p[L.lWr].vis, p[L.rWr].vis), above: (p[L.lWr].y + p[L.rWr].y) / 2 < (p[L.lHip].y + p[L.rHip].y) / 2 } : { y: p[wr].y, vis: p[wr].vis, above: p[wr].y < p[sh].y };
   let tr = null, best = Infinity, seen = 0, trAny = null, bestAny = Infinity;
@@ -137,7 +138,7 @@ export async function analyse(file, opts, progress) {
   // Run-up pass: the 3 seconds before the delivery stride at 30 frames a second (quick model), for stride rhythm,
   // speeding up or slowing down, and whether the bowler jumps (bounds) into the crease or runs straight through.
   let runF = [];
-  if (!bat) {
+  if (!bat && !spd) {
     const r0 = Math.max(0, tr - 3.2), r1 = Math.max(0, tr - 0.65);
     if (r1 - r0 >= 0.8) {
       const k0 = track.filter((x) => x.t <= r0 + 0.05).pop() || track[0]; if (k0) ref = { ...k0.ref };
@@ -151,18 +152,19 @@ export async function analyse(file, opts, progress) {
   // A fast arm moves a long way between frames, so more frames means a truer release and landing.
   progress("Loading the detailed tracker…", 0.5);
   try { det = await Promise.race([getLandmarker("full"), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 45000))]); } catch (e) { det = lm; }
-  const frames = [], t0 = Math.max(0, tr - (bat ? 0.4 : 0.7)), t1 = Math.min(dur, tr + (bat ? 0.8 : 0.3));
+  const frames = [], t0 = Math.max(0, tr - (bat ? 0.4 : spd ? 0.5 : 0.7)), t1 = Math.min(dur, tr + (bat ? 0.8 : spd ? 0.75 : 0.45));
   const step = Math.max(1 / Math.min(fps, 120), (t1 - t0) / 90); // at most about 90 frames, so phones stay quick
   if (!bat) cap = []; // small grey copies of each frame, to find the ball after release
   for (let t = t0; t <= t1 + 1e-6; t += step) {
     frames.push(await grab(t));
-    progress(bat ? "Measuring your shot…" : "Measuring your action…", 0.5 + 0.45 * ((t - t0) / (t1 - t0 || 1)));
+    progress(bat ? "Measuring your shot…" : spd ? "Following the ball…" : "Measuring your action…", 0.5 + 0.45 * ((t - t0) / (t1 - t0 || 1)));
   }
   progress("Measuring…", 0.95);
   smooth(frames);
   const res = bat ? measureBat(frames, opts) : measure(frames, opts, W, H);
   if (!res.error) { res.fps = Math.round(1 / step); res.model = det === lm ? "lite" : "full"; }
-  if (!res.error && !bat) { progress("Tracking the ball…", 0.96); try { Object.assign(res, speeds(frames, res, opts, cap, gw, gh, 1 / step, runF)); } catch (e) { /* speed is a bonus */ } }
+  if (!res.error && !bat) { progress("Tracking the ball…", 0.96); try { Object.assign(res, speeds(frames, res, opts, cap, gw, gh, 1 / step, runF)); } catch (e) { if (spd) res.error = "Couldn't track the ball in this clip."; } }
+  if (spd && !res.error && !res.ballKmh) res.error = "Couldn't find the ball after it left the hand.";
   if (res.error) { cleanup(); throw new Error(res.error); }
   if (res.runup) { // run-up fixes join the action fixes in "What to work on"
     const real = res.runup.tips.filter((t) => t[0] !== "Good run-up");
@@ -355,10 +357,13 @@ function speeds(frames, res, opts, grays, gw, gh, fps, runF = []) {
       const xs = f.p.map((q) => q.x * pxPerU), ys = f.p.map((q) => q.y * pxPerU), pad = (leg / 0.49) * pxPerU * 0.06;
       return { x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, y0: Math.min(...ys) - pad, y1: Math.max(...ys) + pad };
     });
-    const tr = trackBall(grays, frames.map((f) => f.t), gw, gh, boxes, rel, dir, { maxArea: Math.max(12, ballPx * (ballPx + streak) * 1.5), maxLong: ballPx + streak + 6, minArea: Math.max(2, Math.round(ballPx * ballPx * 0.25)) });
+    const rp = frames[rel].raw || frames[rel].p, hand = rp && rp[wr].vis > 0.3 ? { x: rp[wr].x * pxPerU, y: rp[wr].y * pxPerU, t: tRel } : null;
+    const base = { maxArea: Math.max(12, ballPx * (ballPx + streak) * 1.5), maxLong: ballPx + streak + 6, minArea: Math.max(2, Math.round(ballPx * ballPx * 0.25)), window: opts.mode === "speed" ? 0.7 : 0.4, anchor: hand };
+    let tr = trackBall(grays, frames.map((f) => f.t), gw, gh, boxes, rel, dir, base);
+    if (!tr) tr = trackBall(grays, frames.map((f) => f.t), gw, gh, boxes, rel, dir, { ...base, thr: 16 }); // low-contrast ball (blur, bright sky)
     if (tr) {
       const v = tr.speedPx * mPerPx * 3.6;
-      if (v >= 40 && v <= 170 && tr.frames >= 3) ball = { kmh: Math.round(v), frames: tr.frames, path: tr.points.map((p) => ({ x: p.x / gw, y: p.y / gh })) };
+      if (v >= 40 && v <= 170 && tr.frames >= (tr.anchored ? 2 : 3)) ball = { kmh: Math.round(v), frames: tr.frames, path: tr.points.map((p) => ({ x: p.x / gw, y: p.y / gh })) };
     }
   }
   const noH = !(Number(opts.heightCm) > 100);
@@ -475,12 +480,13 @@ async function snapshot(v, frame, res, W, H, opts) {
   const c = document.createElement("canvas"), sc = Math.min(1, 720 / Math.max(W, H));
   c.width = Math.round(W * sc); c.height = Math.round(H * sc);
   const g = c.getContext("2d"); g.drawImage(v, 0, 0, c.width, c.height);
-  const P = frame.p.map((q) => ({ x: q.x * H / W * c.width, y: q.y * c.height }));
+  const src = frame.raw || frame.p; // the unsmoothed points line up with this exact frame
+  const P = src.map((q) => ({ x: q.x * H / W * c.width, y: q.y * c.height, vis: q.vis }));
   const bones = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
   g.lineWidth = Math.max(3, c.width / 160); g.lineCap = "round";
   const right = opts.arm !== "left", hot = new Set(opts.mode === "bat" ? (right ? [[23, 25], [25, 27], [11, 13], [13, 15], [12, 14], [14, 16]] : [[24, 26], [26, 28], [11, 13], [13, 15], [12, 14], [14, 16]]).map(String) : right ? [[23, 25], [25, 27], [12, 14], [14, 16]].map(String) : [[24, 26], [26, 28], [11, 13], [13, 15]].map(String));
-  for (const [a, b] of bones) { g.strokeStyle = hot.has(String([a, b])) ? "#C8F031" : "rgba(242,245,243,.85)"; g.beginPath(); g.moveTo(P[a].x, P[a].y); g.lineTo(P[b].x, P[b].y); g.stroke(); }
-  g.fillStyle = "#C8F031"; for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { g.beginPath(); g.arc(P[i].x, P[i].y, g.lineWidth * 1.3, 0, 7); g.fill(); }
+  for (const [a, b] of bones) { if (P[a].vis < 0.35 || P[b].vis < 0.35) continue; g.strokeStyle = hot.has(String([a, b])) ? "#C8F031" : "rgba(242,245,243,.85)"; g.beginPath(); g.moveTo(P[a].x, P[a].y); g.lineTo(P[b].x, P[b].y); g.stroke(); }
+  g.fillStyle = "#C8F031"; for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { if (P[i].vis < 0.35) continue; g.beginPath(); g.arc(P[i].x, P[i].y, g.lineWidth * 1.3, 0, 7); g.fill(); }
   if (res.ballPath && res.ballPath.length) { // where the ball was found after release
     g.fillStyle = "#FF7A59"; g.strokeStyle = "#000"; g.lineWidth = 2;
     for (const b of res.ballPath) { const x = b.x * c.width, y = b.y * c.height; g.beginPath(); g.arc(x, y, Math.max(5, c.width / 90), 0, 7); g.fill(); g.stroke(); }

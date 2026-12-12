@@ -1448,7 +1448,7 @@ async function speedSheet() {
   <div id="sp-body">${num(S.profile.speed_pb) ? `<button class="btn ghost" id="sppbshare" style="margin-bottom:12px">Share my PB (${Math.round(num(S.profile.speed_pb))} km/h)</button>` : ""}<button class="btn ghost" id="spfast0" style="margin-bottom:12px">Want to bowl faster? Get drills</button>${freeNote}
   <div class="card" style="background:var(--s1)"><h2>How it works</h2>
   <p class="soft" style="margin:0 0 6px">• Film side-on from about square leg so you can see the bowler and the batter's stumps.</p>
-  <p class="soft" style="margin:0 0 6px">• Then you'll step through the video and tap the moment the ball leaves the hand, and the moment it reaches the batter's stumps.</p>
+  <p class="soft" style="margin:0 0 6px">• The AI finds the release and follows the ball by itself. If it can't, you can step through and tap the release and when it reaches the stumps.</p>
   <p class="soft" style="margin:0 0 6px">• Use slo-mo if your phone has it. It's far more accurate than normal video.</p>
   <p class="soft" style="margin:0">• Hold the phone still (lean it on something) and keep the whole pitch in shot.</p></div>
   <label class="f">Pitch length<select id="spp">${PITCHES.map(([v, l]) => `<option value="${v}" ${v === pitch ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -1555,6 +1555,51 @@ async function speedSheet() {
     };
     $("spm1").onclick = () => { v.pause(); rel = frameAt(v.currentTime); arr = null; $("spres").innerHTML = ""; show(); };
     $("spm2").onclick = () => { v.pause(); if (rel === null) { $("spst").textContent = "Mark the release first (button 1)."; return; } arr = frameAt(v.currentTime); show(); };
+  };
+  // Automatic first: the AI finds the release and follows the ball. If it can't, or the player thinks it's wrong, mark it by hand.
+  const byHand = $("spf").onchange;
+  $("spf").onchange = async (e) => {
+    const file = e.target.files && e.target.files[0]; if (!file) return;
+    const body = $("sp-body");
+    if (!window.Analyse) return byHand(e);
+    body.innerHTML = `<div class="card" style="background:var(--s1);text-align:center"><p id="anp" class="soft" style="margin:0 0 12px">Finding the ball…</p>
+      <div style="height:10px;border-radius:5px;background:var(--s2);overflow:hidden"><i id="anbar" style="display:block;height:100%;width:2%;background:var(--lime);transition:width .2s"></i></div>
+      <p class="note" style="margin:12px 0 0">The AI is finding the release and following the ball. Keep this screen open.</p>
+      <button class="btn ghost" id="sphand0" style="margin-top:12px">Skip, I'll mark it by hand</button></div>`;
+    let skipped = false; $("sphand0").onclick = () => { skipped = true; byHand(e); };
+    const pickPerson = (img, n) => new Promise((resolve) => {
+      if (skipped) return resolve(0);
+      const keep = body.innerHTML;
+      body.innerHTML = `<h2 style="font-size:20px;margin-bottom:8px">Which one is the bowler?</h2><img src="${img}" alt="Video frame with each person numbered" style="width:100%;border-radius:16px;margin-bottom:10px">
+      <div class="chips">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-pick="${i}" style="flex:1;min-width:70px">Person ${i + 1}</button>`).join("")}</div>`;
+      body.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { body.innerHTML = keep; $("sphand0").onclick = () => { skipped = true; byHand(e); }; resolve(Number(b.dataset.pick)); }));
+    });
+    let r = null, why = "";
+    try { r = await window.Analyse.analyse(file, { mode: "speed", arm: pref("arm", "right"), heightCm: Number(pref("height", "")) || null, pickPerson }, (msg, f) => { if (skipped) return; if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } }); }
+    catch (x) { why = x.message || ""; }
+    if (skipped) return;
+    if (!r || !r.ballKmh) {
+      body.innerHTML = `<div class="card" style="background:var(--s1)"><h2>Couldn't spot the ball</h2><p class="soft" style="margin:0 0 8px">${esc(why || "The ball didn't show up clearly enough.")}</p>
+      <p class="soft" style="margin:0">Best results: phone sideways, held still, slo-mo, good light, plain background, bowler and ball in shot. You can mark this clip by hand instead.</p></div>
+      <button class="btn" id="sphand">Mark it by hand</button>`;
+      $("sphand").onclick = () => byHand(e); return;
+    }
+    const kmh = r.ballKmh, isPb = kmh > (num(S.profile.speed_pb) || 0);
+    if (!S.isAdmin) { devUse("speed"); const n = (num(S.profile.speed_used) || 0) + 1; S.profile.speed_used = n; Store.countSpeed(S.user.id, n).catch(() => {}); }
+    let logged = false;
+    const keep = async () => { if (logged) return; logged = true; await addToToday(`Speed check (auto): about ${kmh} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); Store.logSpeed(kmh, "ai").catch(() => {}); if (isPb) { await Store.saveSpeedPb(S.user.id, kmh); S.profile.speed_pb = kmh; } };
+    body.innerHTML = `<img src="${r.image}" alt="The release, with the ball's path marked in orange" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">
+      <div class="card" style="background:var(--s1);text-align:center"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.1em">FOUND AUTOMATICALLY</div>
+      <div style="font-size:64px;font-weight:850;letter-spacing:-.04em;line-height:1;color:var(--lime);margin:6px 0">${kmh}<span style="font-size:22px;color:var(--mut)"> km/h</span></div>
+      ${isPb ? '<div style="color:var(--gold);font-weight:800">New PB! 🔥</div>' : ""}
+      <p class="note" style="margin:8px 0 0">Orange dots show where the ball was found (${r.fps || "?"} frames a second). ${pref("height", "") ? "" : "Add your height in AI analysis for a truer number. "}It's an estimate, not a speed gun.</p></div>
+      <p class="err" id="sperr"></p>
+      <button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button>
+      <button class="btn ghost" id="spshare" style="margin-top:8px">Share my speed</button>
+      <button class="btn ghost" id="sphand" style="margin-top:8px">Looks wrong? Mark it by hand</button>`;
+    $("spsave").onclick = async () => { try { await keep(); await refresh(); closeSheet(); render(); toast(isPb ? "New PB saved!" : "Saved to your diary"); } catch (x) { $("sperr").textContent = "Could not save. Try again."; } };
+    $("spshare").onclick = async () => { try { await keep(); } catch (x) {} shareSpeedSheet(kmh, isPb, file); };
+    $("sphand").onclick = () => byHand(e);
   };
 }
 
