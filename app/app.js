@@ -612,10 +612,10 @@ const mapTilt = () => { const v = Number(pref("maptilt", "0")); return isFinite(
 function tiltDrag(el, draw) {
   if (!el) return;
   let y0 = null, t0 = 0, t = mapTilt(), raf = 0;
-  el.addEventListener("pointerdown", (ev) => { y0 = ev.clientY; t0 = t; try { el.setPointerCapture(ev.pointerId); } catch (x) {} });
+  el.addEventListener("pointerdown", (ev) => { t = mapTilt(); y0 = ev.clientY; t0 = t; try { el.setPointerCapture(ev.pointerId); } catch (x) {} });
   el.addEventListener("pointermove", (ev) => {
     if (y0 == null) return;
-    t = Math.max(0, Math.min(1, t0 + (ev.clientY - y0) / 160)); // drag down = tilt into 3D, drag up = flat again
+    t = Math.max(0, Math.min(1, t0 + (ev.clientY - y0) / 90)); // drag down = tilt into 3D, drag up = flat again
     if (!raf) raf = requestAnimationFrame(() => { raf = 0; el.innerHTML = draw(t); });
   });
   const end = () => { if (y0 == null) return; y0 = null; setPref("maptilt", t.toFixed(2)); };
@@ -947,7 +947,7 @@ async function hawkSheet() {
       if (running) return;
       const b = box(), [px, py] = toPic(ev), sx = b.vw * b.k, sy = b.vh * b.k;
       const d = (x, y) => Math.hypot((x - px) * sx, (y - py) * sy);
-      let best = null, bd = 44;
+      let best = null, bd = 64;
       gd.forEach(([x, y], i) => { const dd = d(x, y); if (dd < bd) { bd = dd; best = { corners: [i] }; } });
       for (const [i, j] of [[0, 1], [3, 2]]) { const dd = d((gd[i][0] + gd[j][0]) / 2, (gd[i][1] + gd[j][1]) / 2); if (dd < bd) { bd = dd; best = { corners: [i, j], edge: true }; } }
       if (!best) return;
@@ -1126,7 +1126,7 @@ async function hawkSheet() {
     wrapEl.addEventListener("pointerdown", (e) => {
       if (taps.length !== 4 || !v.videoWidth) return;
       const b = box(), pt = toVid(e.clientX, e.clientY), sd = (p) => Math.hypot(p[0] - pt[0], p[1] - pt[1]) * b.k;
-      let best = null, bd = 44;
+      let best = null, bd = 64;
       taps.forEach((p, i) => { const d = sd(p); if (d < bd) { bd = d; best = { idx: [i] }; } });
       for (const [i, j] of [[0, 1], [3, 2]]) { const d = sd([(taps[i][0] + taps[j][0]) / 2, (taps[i][1] + taps[j][1]) / 2]); if (d < bd) { bd = d; best = { idx: [i, j], edge: true }; } }
       if (!best) return;
@@ -1171,7 +1171,7 @@ async function hawkSheet() {
     ${sm ? `<div class="stats" style="margin-bottom:12px"><div class="stat"><b>${sm.n}</b><span>balls</span></div><div class="stat"><b style="color:#46D17A">${sm.good}%</b><span>good length</span></div><div class="stat"><b style="color:var(--lime)">${sm.channel}%</b><span>stumps or channel</span></div></div>
     ${(() => { const sp = balls.map((b) => b.kmh).filter(Boolean); return sp.length ? `<div class="stats" style="margin:-4px 0 12px"><div class="stat"><b style="color:var(--coral)">${Math.max(...sp)}</b><span>top km/h</span></div><div class="stat"><b>${Math.round(sp.reduce((x, y) => x + y, 0) / sp.length)}</b><span>average km/h</span></div><div class="stat"><b>${sp.length}</b><span>balls timed</span></div></div>` : ""; })()}` : `<p class="empty">No balls yet.</p>`}
     <div class="card" style="background:var(--s1);padding:10px"><div id="hkmap" style="touch-action:none;cursor:ns-resize;user-select:none">${HAWK.mapSVG(balls, style, pitch, hand, { numbers: true, tilt: mapTilt() })}</div>
-    <p class="note" style="text-align:center;margin:6px 0 0">↕ Drag the map down to tilt it into 3D, up to flatten it</p></div>
+    <div style="display:flex;align-items:center;gap:10px;margin:10px 4px 0"><span class="note" style="margin:0;font-weight:800">Flat</span><input id="hktilt" type="range" min="0" max="100" value="${Math.round(mapTilt() * 100)}" aria-label="Tilt the pitch map from flat to 3D" style="flex:1;accent-color:var(--lime);height:32px"><span class="note" style="margin:0;font-weight:800">3D</span></div></div>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:10px">Line</h2>${HAWK.lineBars(balls, hand)}</div>` : ""}
     ${sm ? planCheckHtml(sm) : ""}
     <details class="card" style="background:var(--s1)"><summary style="cursor:pointer;font-weight:800">Every ball (${balls.length})</summary>
@@ -1183,7 +1183,9 @@ async function hawkSheet() {
     <label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:8px">Add another clip<input id="hkf2" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
     ${sm ? `<button class="btn ghost" id="hkclear" style="margin-top:8px">Start a new map</button>` : ""}
     <p class="note" style="margin-top:10px">Where the ball pitched is worked out from your taps and the crease lines, so it's close but not perfect.</p>`;
-    tiltDrag($("hkmap"), (t) => HAWK.mapSVG(balls, style, pitch, hand, { numbers: true, tilt: t }));
+    const drawMap = (t) => HAWK.mapSVG(balls, style, pitch, hand, { numbers: true, tilt: t });
+    tiltDrag($("hkmap"), (t) => { if ($("hktilt")) $("hktilt").value = Math.round(t * 100); return drawMap(t); });
+    $("hktilt").oninput = (ev) => { const t = ev.target.value / 100; $("hkmap").innerHTML = drawMap(t); setPref("maptilt", t.toFixed(2)); };
     $("sheet-body").querySelectorAll("[data-hdel]").forEach((b) => (b.onclick = () => { balls.splice(Number(b.dataset.hdel), 1); keep(); results(); }));
     $("hkf2").onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) marker(f); };
     if ($("hkclear")) $("hkclear").onclick = () => { if ($("hkclear").dataset.armed !== "1") { $("hkclear").dataset.armed = "1"; $("hkclear").textContent = "Tap again to clear this map"; return; } balls = []; keep(); intro(); };
