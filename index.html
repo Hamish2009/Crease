@@ -146,13 +146,13 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <div><div class="ring"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" stroke="#1C2320" stroke-width="8" fill="none"/><circle cx="46" cy="46" r="38" stroke="#C8F031" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="186 999" transform="rotate(-90 46 46)"/></svg><div>78<span>%</span></div></div><div class="rl" style="color:var(--lime)">READINESS</div></div>
 <div><div class="ring"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" stroke="#1C2320" stroke-width="8" fill="none"/><circle cx="46" cy="46" r="38" stroke="#6EA8FF" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="141 999" transform="rotate(-90 46 46)"/></svg><div>12.4<span>of 21</span></div></div><div class="rl" style="color:#6EA8FF">LOAD</div></div>
 </div>
-<div class="speed"><span class="live">● LIVE NETS</span><span class="pb" id="pb">NEW PB</span><div class="kmh" id="kmh"><b id="kv">117</b><span>km/h · ball <span id="kb">8</span></span></div></div>
+<div class="speed"><span class="live">● SPEED CHECK</span><span class="pb" id="pb">NEW PB</span><div class="kmh" id="kmh"><b id="kv">117</b><span>km/h · ball <span id="kb">8</span></span></div></div>
 <div class="card"><div class="risk"><strong>Injury risk</strong><em>MODERATE</em></div><div class="bar"><i style="background:var(--lime)"></i><i style="background:var(--gold)"></i><i style="background:#3A4640"></i></div><p style="margin:8px 0 0;font-size:12px;color:var(--mut)">Bowling load 40% above your average. Keep Thursday to 6 overs.</p></div>
 </div>
 </div>
 </section>
 
-<div class="strip"><div class="wrap"><span>AI technique analysis</span><span>Live bowling speed</span><span>Injury risk</span><span>Coach &amp; parent apps</span><span>Syncs with PlayHQ</span></div></div>
+<div class="strip"><div class="wrap"><span>AI technique analysis</span><span>Ball speed from video</span><span>Injury risk</span><span>Streaks &amp; leaderboards</span><span>Coach squads</span></div></div>
 
 <section class="band" id="features"><div class="wrap">
 <h2 class="h2">Film it. Fix it. Stay on the park.</h2>
@@ -188,25 +188,26 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tick='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C8F031" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
 const F=[
-['#C8F031','M23 7l-7 5 7 5zM1 5h15v14H1z','AI technique analysis','Upload a clip or film on a tripod. See your front-knee brace, release height, bat speed and head position, plus exactly how to fix them.'],
-['#FF7A59','M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4','Live bowling speed','Every ball pops up with its speed and whether your front foot was legal. Chase a new PB every session.'],
-['#F5C451','M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z','Injury risk','Tracks your bowling load and how your body feels, warns you before a spike, and gives you a plan to fix it.'],
-['#6EA8FF','M6.5 6.5h11M6.5 17.5h11M3 9v6M21 9v6M6.5 6.5v11M17.5 6.5v11','Gym plans built for cricket','Pick a goal like bowl faster or hit more sixes. Get a plan, then track every set with progressive overload.'],
-['#A9C8FF','M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z','Your coach in your pocket','Training week, accept or decline, session notes texted straight to you, and a weekly review that tells you what to work on.'],
-['#C8F031','M21 12a9 9 0 1 1-6.2-8.6M21 4v5h-5','Mindset','A pre-game check-in, a 2-minute breathing routine and simple tips so you stop overthinking and just play.']];
+['#C8F031','M23 7l-7 5 7 5zM1 5h15v14H1z','AI technique analysis','Film one ball side-on. See your front-leg brace, release height, run-up rhythm and ball speed, plus the drills to fix it. Your video never leaves your phone.'],
+['#FF7A59','M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4','How fast do you bowl?','Film a ball and the AI finds it and works out your speed. Chase a new PB, then share it to your story.'],
+['#F5C451','M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z','Injury risk','A 30-second daily check-in plus your bowling load. Crease warns you before a spike, so you stay on the park.'],
+['#6EA8FF','M6.5 6.5h11M6.5 17.5h11M3 9v6M21 9v6M6.5 6.5v11M17.5 6.5v11','Gym plans built for cricket','Bowl faster, hit sixes, injury-proof, aerobic and anaerobic. Track every set and beat last time.'],
+['#A9C8FF','M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3','Streaks and leaderboards','Keep your streak alive every day, and race your squad on the weekly speed leaderboard.'],
+['#C8F031','M21 12a9 9 0 1 1-6.2-8.6M21 4v5h-5','Mindset','Breathing, a pre-game routine, match prep and reflection. How the pros get their head right.']];
 document.getElementById('fg').innerHTML=F.map(([c,i,t,d])=>`<div class="f"><div class="ic" style="background:${c}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${i}"/></svg></div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('');
 const R=[
-['#C8F031','For players','Get better, faster.',['AI feedback on every clip','Fix anything: no-balls, nicking off, dropped catches','Readiness and load rings that tell you when to push']],
-['#6EA8FF','For coaches','Run the whole squad from your phone.',['AI builds a session from one sentence','Squad dashboard: who to rest, who is ready','Game plans and matchups from PlayHQ scorecards']],
-['#F5C451','For parents','Know what is happening, without the group chat.',['One-tap RSVPs and pick-up times','A punchy weekly wrap every Sunday','See every coach message and control video settings']]];
+['#C8F031','For players','Get better, faster.',['AI feedback and drills from one clip','A "today\'s training" reminder every morning','A diary with goals, match stats and your season numbers']],
+['#6EA8FF','For coaches','Run the whole squad from your phone.',['Bring the team in with one squad code','See every player\'s overs and load: who to rest, who\'s ready','Message the whole squad, straight to their phones']],
+['#F5C451','For parents','Keep young bowlers safe.',['Bowling load limits based on age','Sleep and check-ins stay private, never shown to coaches','Coach messages go to the whole squad, never one-to-one']]];
 document.getElementById('rg').innerHTML=R.map(([c,w,t,p])=>`<div class="r"><div class="who" style="color:${c}">${esc(w)}</div><h3>${esc(t)}</h3><ul>${p.map(x=>`<li>${tick}<span>${esc(x)}</span></li>`).join('')}</ul></div>`).join('');
 const money=v=>{const n=Number(v);return Number.isFinite(n)?(n%1?n.toFixed(2):String(n)):esc(v)};
 function render(c){
 const save=Math.round((1-Number(c.yearly_price)/(Number(c.monthly_price)*12))*100);
-const P=[['Free','A$0','forever','Diary, coach messages, training calendar and 3 AI clips a month.',0],['Monthly','A$'+money(c.monthly_price),'per month','Everything in Premium. Cancel anytime.',0],['Yearly','A$'+money(c.yearly_price),'per year'+(save>0?' · save '+save+'%':''),'Unlimited AI, live nets, injury risk, gym plans and mindset.',1],['Family','A$'+money(c.family_price),'per year · up to 4','Premium for the whole family, plus the parent app.',0]];
+const P=[['Free','A$0','forever','Diary, daily check-ins, streaks, one gym plan, coach messages and 3 free AI clips.',0],['Monthly','A$'+money(c.monthly_price),'per month','Everything in Premium. Cancel anytime.',0],['Yearly','A$'+money(c.yearly_price),'per year'+(save>0?' · save '+save+'%':''),'Unlimited AI analysis and speed checks, combined gym plans and beat-last-time targets.',1],['Family','A$'+money(c.family_price),'per year · up to 4','Premium for up to 4 players in the family.',0]];
 document.getElementById('pg').innerHTML=P.map(([n,p,per,d,hi])=>`<div class="plan${hi?' hi':''}"><span class="n">${esc(n)}</span><span class="p">${esc(p)}</span><span class="per">${esc(per)}</span><span>${esc(d)}</span></div>`).join('');
 const Qd=[['When does Crease launch?','We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in.'],['Do I pay now?','No. Joining the waitlist is free, and everyone who joins before launch gets Crease free as a founding member.'],['Is it safe for juniors?','Parents approve every coach, see every coach message and control video and recognition settings. Sleep and health data stay private to the player.'],['Does it work for whole clubs?','Yes. Coaches bring a whole team in with one code, and club plans start from A$300 a season.'],['Which phones does it run on?','Crease is being built for iPhone and Android, and syncs with Apple Health, Google Health Connect and Garmin.']];
-const Q=(Array.isArray(c.faq)&&c.faq.length?c.faq:Qd).map(([q,a])=>/pay now/i.test(q)?[q,'No. Joining the waitlist is free, and everyone who joins before launch gets Crease free as a founding member.']:[q,a]);
+const FIX=[[/pay now/i,'No. Joining the waitlist is free, and everyone who joins before launch gets Crease free as a founding member.'],[/phones/i,'Any iPhone or Android. Crease runs in your phone\'s browser: add it to your Home Screen and it works like an app, with notifications. App Store versions are coming.'],[/safe for juniors/i,'Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded.']];
+const Q=(Array.isArray(c.faq)&&c.faq.length?c.faq:Qd).map(([q,a])=>{const f=FIX.find(([re])=>re.test(q));return f?[q,f[1]]:[q,a]});
 document.getElementById('fq').innerHTML=Q.map(([q,a],i)=>`<details${i===0?' open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
 const set=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.textContent=v);
 document.getElementById('c-launch').textContent=c.launch_text;document.getElementById('c-headline').textContent=c.headline;document.getElementById('c-lede').textContent=c.lede;
@@ -215,7 +216,7 @@ const ce=document.getElementById('c-email');ce.textContent=c.contact_email;ce.hr
 }
 render(window.Crease?Crease.DEFAULT_CONTENT:{});
 if(window.Crease){setTimeout(()=>{try{Crease.trackView()}catch(e){}},0);Crease.getContent().then(render).catch(()=>{});
-Crease.waitlistCount().then(n=>{const c=document.querySelector('.c-limit');const lim=Number(c&&c.textContent)||500;const left=Math.max(0,lim-n);document.getElementById('spots').textContent=n>0?n+' players already on the list.':''}).catch(()=>{});}
+Crease.waitlistCount().then(n=>{const c=document.querySelector('.c-limit');const lim=Number(c&&c.textContent)||500;const left=Math.max(0,lim-n);document.getElementById('spots').textContent=n>=20?n+' players already on the list.':''}).catch(()=>{});}
 const wf=document.getElementById('wf'),em=document.getElementById('em'),ok=document.getElementById('ok'),er=document.getElementById('err');
 const wb=document.getElementById('wbtn');
 wf.addEventListener('submit',async e=>{e.preventDefault();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())){er.textContent='Please enter a valid email address.';er.style.display='block';em.focus();return}

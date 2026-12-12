@@ -19,9 +19,9 @@ window.Crease = (() => {
     faq: [
       ["When does Crease launch?", "We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in."],
       ["Do I pay now?", "No. Joining the waitlist is free, and everyone who joins before launch gets Crease free as a founding member."],
-      ["Is it safe for juniors?", "Parents approve every coach, see every coach message and control video and recognition settings. Sleep and health data stay private to the player."],
+      ["Is it safe for juniors?", "Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded."],
       ["Does it work for whole clubs?", "Yes. Coaches bring a whole team in with one code, and club plans are available per season."],
-      ["Which phones does it run on?", "Crease is being built for iPhone and Android, and syncs with Apple Health, Google Health Connect and Garmin."]
+      ["Which phones does it run on?", "Any iPhone or Android. Crease runs in your phone's browser: add it to your Home Screen and it works like an app, with notifications. App Store versions are coming."]
     ]
   };
 
