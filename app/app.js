@@ -985,9 +985,9 @@ async function hawkSheet() {
     const check = () => {
       if (!running || buf.length < 12) return;
       const now = buf[buf.length - 1].t;
-      let found = []; try { found = HAWK.findBalls(buf, roi.w, roi.h, { sx: 1 / roi.sc, sy: 1 / roi.sc, ox: roi.x0, oy: roi.y0 }, cal, style, hand); } catch (x) { return; }
+      let found = []; try { found = HAWK.findBalls(buf, roi.w, roi.h, { sx: 1 / roi.sc, sy: 1 / roi.sc, ox: roi.x0, oy: roi.y0 }, cal, style, hand, { strict: true }); } catch (x) { return; }
       for (const b of found) {
-        if (b.t <= lastT + 0.8 || b.t > now - 0.35) continue; // already counted, or the ball may still be travelling
+        if (b.t <= lastT + 6 || b.t > now - 0.35) continue; // nobody bowls two balls within 6 seconds // already counted, or the ball may still be travelling
         lastT = b.t;
         const ball = { x: b.x, y: b.y, length: b.length, line: b.line, color: b.color, kmh: b.kmh || undefined, auto: true };
         balls.push(ball); keep(); pop(ball);

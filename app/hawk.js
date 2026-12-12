@@ -154,6 +154,8 @@
         if (cand[i].length > 40) break;
       }
     }
+    // A frame full of moving spots is camera shake, a person or a light change, not a ball: ignore it.
+    for (let i = 0; i < cand.length; i++) if (cand[i].length > (opts.strict ? 12 : 30)) cand[i] = [];
     // A moving ball often shows up as two halves (front and back edge): merge sightings that are very close.
     for (let i = 0; i < cand.length; i++) {
       const c = cand[i], m = [];
@@ -185,6 +187,11 @@
       let travel = 0; for (let q = 1; q < tr.length; q++) travel += Math.hypot(tr[q].x - tr[q - 1].x, tr[q].y - tr[q - 1].y);
       const dur = frames[tr[tr.length - 1].i].t - frames[tr[0].i].t;
       if (travel < span * 0.2 || dur > 1.4 || dur < 0.06) { for (const p of tr.slice(1)) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = false; } continue; }
+      if (opts.strict) { // live mode: it must look like a delivery
+        const d0 = distFar(tr[0]), d1 = distFar(tr[tr.length - 1]);
+        let down = 0; for (let q = 1; q < tr.length; q++) if (distFar(tr[q]) < distFar(tr[q - 1])) down++;
+        if (d0 - d1 < span * 0.15 || down < (tr.length - 1) * 0.6) { for (const p of tr.slice(1)) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = false; } continue; }
+      }
       c0.used = true; tracks.push(tr);
     }
     if (opts.debug) opts.debug({ cands: cand.reduce((a, c) => a + c.length, 0), tracks: tracks.length, lens: tracks.map((t) => t.length) });
@@ -218,6 +225,7 @@
       // Speed: from release (first sighting, roughly over the front line) to the bounce, made up to release speed.
       const flight = tb - T[0], dist = D - 0.4 - (r.y - 1.22);
       let kmh = null; if (flight > 0.05 && dist > 2) { const v = (dist / flight) * 3.6; /* average speed to the bounce: the ball slows a little and the first sighting is a touch late, so these roughly cancel */ if (v > 40 && v < 170) kmh = Math.round(v); }
+      if (opts.strict && !kmh) continue;
       out.push({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), length: r.length, line: r.line, color: r.color, kmh, t: +tb.toFixed(2) });
     }
     return out.sort((a, b) => a.t - b.t);
