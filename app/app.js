@@ -50,7 +50,7 @@ function overSixDays() { const t = today(); const out = []; for (let i = 6; i >=
 // ---------- data ----------
 async function refresh() {
   const since = addDays(today(), -35);
-  const [c, s, w] = await Promise.all([Store.checkins(since), Store.sessions(addDays(today(), -120)), Store.workouts(addDays(today(), -180))]);
+  const [c, s, w] = await Promise.all([Store.checkins(addDays(today(), -120)), Store.sessions(addDays(today(), -120)), Store.workouts(addDays(today(), -180))]);
   S.checkins = c; S.sessions = s; S.workouts = w; S.loaded = true;
   await loadSquads();
 }
@@ -188,6 +188,7 @@ function home() {
   const lastS = S.sessions[0];
   return `<div class="top">${logo}<span class="hello">${greet}, ${first}</span></div>
   ${c ? "" : `<button class="cta" data-act="checkin"><span>Daily check-in<small>30 seconds · how did you sleep and feel?</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`}
+  ${streakStrip()}
   <div class="rings">
     <button class="ring" data-act="checkin" aria-label="Readiness ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
       <div class="l" style="color:${r === null ? "var(--mut)" : readyColor(r)}">READINESS</div><div class="s">${r === null ? "Check in to see it" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy"}</div></button>
@@ -200,6 +201,41 @@ function home() {
   <div class="card"><h2>This week</h2><div class="stats">
     <div class="stat"><b>${L.n7}</b><span>sessions</span></div><div class="stat"><b>${fmt(L.acute)}</b><span>overs</span></div><div class="stat"><b>${Math.round(L.mins7 / 6) / 10}</b><span>hours</span></div></div></div>
   <div class="card"><h2>Last entry</h2>${lastS ? entryHtml(lastS, false) : `<p class="empty" style="padding:8px">Nothing logged yet. Tap <b style="color:var(--lime)">+</b> after your next session.</p>`}</div>`;
+}
+
+// ---------- streak (Duolingo style) ----------
+// A day counts if you checked in, logged a session, did a gym workout or ticked a drill.
+// Today not done yet doesn't break it: the streak runs up to yesterday until midnight.
+function streak() {
+  const t = today(), days = new Set();
+  for (const x of S.checkins) days.add(x.day);
+  for (const x of S.sessions) days.add(x.day);
+  for (const x of S.workouts) days.add(x.day);
+  if ((S.profile.drills || []).some((d) => d.done === t)) days.add(t);
+  const doneToday = days.has(t);
+  let n = 0, d = doneToday ? t : addDays(t, -1);
+  while (days.has(d)) { n++; d = addDays(d, -1); }
+  const best = Math.max(n, Number(pref("streakBest", "0")) || 0);
+  if (best > (Number(pref("streakBest", "0")) || 0)) setPref("streakBest", String(best));
+  const week = []; for (let i = 6; i >= 0; i--) { const dd = addDays(t, -i); week.push({ d: dd, on: days.has(dd), today: i === 0 }); }
+  return { n, doneToday, best, week };
+}
+const STREAK_MILESTONES = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365];
+function streakStrip() {
+  const k = streak(), at = k.n > 0 && !k.doneToday;
+  const msg = k.doneToday ? (k.n === 1 ? "Day 1 done. Come back tomorrow to make it 2." : "Streak safe for today. See you tomorrow.")
+    : k.n ? "Keep it alive today: check in, train or tick a drill."
+    : "Start a streak today. Check in, log a session or do a workout.";
+  const next = STREAK_MILESTONES.find((m) => m > k.n);
+  const L = ["S", "M", "T", "W", "T", "F", "S"];
+  // celebrate milestones once
+  if (k.doneToday && STREAK_MILESTONES.includes(k.n) && pref("streakParty", "") !== String(k.n)) { setPref("streakParty", String(k.n)); setTimeout(() => toast(`🔥 ${k.n}-day streak! Legend.`), 400); }
+  return `<button class="streak${at ? " risk" : k.doneToday ? " safe" : ""}" data-act="streakinfo" aria-label="${k.n} day streak">
+    <span class="flame${k.doneToday ? " lit" : ""}" aria-hidden="true">🔥</span>
+    <span class="sk-main"><b>${k.n} day${k.n === 1 ? "" : "s"}</b><span class="sk-msg">${esc(msg)}</span></span>
+    <span class="sk-week" aria-hidden="true">${k.week.map((w) => `<i class="${w.on ? "on" : ""}${w.today ? " td" : ""}"><em>${L[new Date(w.d + "T12:00:00").getDay()]}</em></i>`).join("")}</span>
+  </button>
+  ${next && k.n ? `<div class="sk-next">${next - k.n} more day${next - k.n === 1 ? "" : "s"} to a ${next}-day streak · best ${k.best}</div>` : ""}`;
 }
 
 // Home tiles: each one looks different so the screen isn't five copies of the same row.
@@ -1549,6 +1585,11 @@ document.addEventListener("click", async (e) => {
     if (a === "focusdel") list.splice(i, 1); else list[i] = { ...list[i], done: true };
     try { await Store.saveFocus(S.user.id, list); S.profile.focus = list; render(); if (a === "focusdone") toast("Nice work. Ticked off."); } catch (x) { toast("Could not save. Try again."); }
   }
+  else if (a === "streakinfo") { const k = streak(); openSheet(`<div class="top"><h1 style="font-size:26px">🔥 ${k.n}-day streak</h1><button class="x" data-close aria-label="Close" style="font-size:22px">×</button></div>
+    <p class="soft">Do one thing for your cricket every day to keep your streak going: a daily check-in, a session in your diary, a gym workout or a drill.</p>
+    <p class="soft">Rest days count too. A 30-second check-in on a rest day keeps it alive.</p>
+    <div class="stats" style="margin-top:12px"><div class="stat"><b>${k.n}</b><span>now</span></div><div class="stat"><b>${k.best}</b><span>best</span></div><div class="stat"><b>${STREAK_MILESTONES.find((m) => m > k.n) || "∞"}</b><span>next goal</span></div></div>
+    ${k.doneToday ? "" : '<button class="btn" data-act="checkin" style="margin-top:16px">Check in now (30 seconds)</button>'}`); }
   else if (a === "goaladd" || a === "goaldone" || a === "goaldel") {
     const list = (S.profile.goals || []).slice();
     if (a === "goaladd") {

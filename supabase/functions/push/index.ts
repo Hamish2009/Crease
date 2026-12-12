@@ -61,11 +61,31 @@ Deno.serve(async (req) => {
     const ds = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const day = ds(now), yest = ds(new Date(now.getTime() - 864e5));
     const { data: all } = await db.from("push_subs").select("*");
+    // Streak: days in a row with a check-in, session or workout (or a drill ticked today).
+    const since = ds(new Date(now.getTime() - 400 * 864e5));
+    async function streakOf(uid: string, drills: { done: string | null }[] = []) {
+      const [c, se, w] = await Promise.all(["checkins", "sessions", "workouts"].map((t) => db.from(t).select("day").eq("user_id", uid).gte("day", since)));
+      const days = new Set<string>([...(c.data ?? []), ...(se.data ?? []), ...(w.data ?? [])].map((r: { day: string }) => r.day));
+      if (drills.some((d) => d.done === day)) days.add(day);
+      const doneToday = days.has(day);
+      let n = 0, d = new Date(now.getTime() - (doneToday ? 0 : 864e5));
+      while (days.has(ds(d))) { n++; d = new Date(d.getTime() - 864e5); }
+      return { n, doneToday };
+    }
+    let sent = 0;
+    // 7pm: Duolingo-style nudge if a streak of 2+ days ends at midnight.
+    if (hour === 19) {
+      const ss = ((all ?? []) as Sub[]).filter((s) => s.prefs?.streak !== false);
+      for (const uid of [...new Set(ss.map((s) => s.user_id))]) {
+        const { data: pr } = await db.from("profiles").select("drills").eq("id", uid).maybeSingle();
+        const k = await streakOf(uid, (pr?.drills ?? []) as { done: string | null }[]);
+        if (k.n >= 2 && !k.doneToday) sent += await send(db, ss.filter((s) => s.user_id === uid), { title: `🔥 Your ${k.n}-day streak ends at midnight`, body: "A 30-second check-in keeps it alive. Don't let it go!", url: "/app/", tag: "streak" });
+      }
+    }
     const subs = ((all ?? []) as Sub[]).filter((s) => s.prefs?.today !== false && Number(s.prefs?.hour ?? 7) === hour);
-    if (!subs.length) return json({ hour, sent: 0 });
+    if (!subs.length) return json({ hour, sent });
     const users = [...new Set(subs.map((s) => s.user_id))];
     const { data: profs } = await db.from("profiles").select("id,gym_plan,drills,focus").in("id", users);
-    let sent = 0;
     for (const p of (profs ?? []) as { id: string; gym_plan: string | null; drills: { name: string; done: string | null }[]; focus: { text: string; day: string; done: boolean }[] }[]) {
       const lines: string[] = [];
       for (const f of (p.focus ?? []).filter((f) => f.day === day && !f.done).slice(0, 2)) lines.push(`Work on: ${f.text}`);
@@ -83,6 +103,8 @@ Deno.serve(async (req) => {
       }
       const todo = (p.drills ?? []).filter((d) => d.done !== day);
       if (todo.length) lines.push(todo.length === 1 ? `Drill: ${todo[0].name}` : `Drills: ${todo[0].name} + ${todo.length - 1} more`);
+      const k = await streakOf(p.id, p.drills ?? []);
+      const sk = k.n < 2 ? "" : (k.doneToday ? `🔥 ${k.n}-day streak. Nice!` : `🔥 Keep your ${k.n}-day streak going`); if (sk) { lines.splice(2); lines.push(sk); }
       const msg = lines.length
         ? { title: "Today's training 🏏", body: lines.slice(0, 3).join("\n"), url: "/app/", tag: "today" }
         : { title: "Today's training 🏏", body: "Nothing planned. Rest up, or log a session and add a drill.", url: "/app/", tag: "today" };
