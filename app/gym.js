@@ -136,6 +136,28 @@ window.GYM = (() => {
         ["Mountain climbers", 3, 20, 40, "secs", "Hips low, knees drive fast."]]]
     }
   };
+  // Season phases (periodisation). Each one changes how much you do, not what you do.
+  const PHASES = {
+    prep: { name: "Preparatory", short: "Prep", color: "#6EA8FF", when: "Off-season, 3+ months out",
+      blurb: "Build your base. Full sets, push the reps up week by week and get strong.", perWeek: 3,
+      tip: "This is where you get fitter and stronger. Go up in reps or weight most weeks." },
+    pre: { name: "Pre-competition", short: "Pre-comp", color: "#F5C451", when: "The 6 to 8 weeks before the season",
+      blurb: "Turn strength into speed. Fewer reps, every one fast and powerful.", perWeek: 3,
+      tip: "Lower reps, full rest, move fast. Quality beats tiredness now." },
+    comp: { name: "Competition", short: "In season", color: "#46D17A", when: "During the season",
+      blurb: "Keep what you built. One less set, and stay fresh for games.", perWeek: 2,
+      tip: "Stop a couple of reps before you're spent. No gym the day before a game." },
+    trans: { name: "Transition", short: "Transition", color: "#B48CFF", when: "Straight after the season, 2 to 4 weeks",
+      blurb: "Rest and recharge. Light sessions, play other sports and let niggles heal.", perWeek: 1,
+      tip: "Keep it light and fun. You'll come back fresher for the next preparatory phase." }
+  };
+  function adjust(ex, phase) { // returns the exercise as it should be done in this phase
+    const [n, sets, lo, hi, unit, cue] = ex;
+    if (phase === "pre" && !unit.startsWith("mins")) return [n, sets, lo, Math.max(lo, Math.round((lo + hi) / 2)), unit, cue];
+    if (phase === "comp") return [n, Math.max(1, sets - 1), lo, hi, unit, cue];
+    if (phase === "trans") return [n, Math.min(sets, 2), lo, Math.max(lo, Math.round((lo + hi) / 2)), unit, cue];
+    return ex;
+  }
   const isTime = (u) => u.startsWith("secs") || u.startsWith("mins");
   const isDist = (u) => u === "metres";
   const unitShort = (u) => (u.startsWith("mins") ? "min" : isTime(u) ? "s" : isDist(u) ? "m" : "reps") + (u.endsWith("/side") ? " each side" : "");
@@ -154,5 +176,5 @@ window.GYM = (() => {
     const best = Math.min(hi, Math.max(...reps, 0) + 1);
     return { text: `Last time ${reps.join(", ")}${kg ? " at " + kg + " kg" : ""}. Beat it: aim for ${best} ${unitShort(unit)} a set.`, target: best };
   }
-  return { PLANS, suggest, unitShort, isTime, isDist };
+  return { PLANS, PHASES, adjust, suggest, unitShort, isTime, isDist };
 })();

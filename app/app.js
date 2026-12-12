@@ -420,7 +420,15 @@ function nextUp() {
   const i = rot.findIndex(([k, w]) => k === last.plan && w === last.workout);
   return rot[(i + 1) % rot.length];
 }
-function weekTarget() { return Math.min(5, planKeys().length > 1 ? 4 : 3); }
+const phase = () => (GYM.PHASES[pref("phase", "")] ? pref("phase", "") : "prep");
+function weekTarget() { const ph = GYM.PHASES[phase()]; return ph.perWeek === 3 ? Math.min(5, planKeys().length > 1 ? 4 : 3) : ph.perWeek; }
+function phaseCard() {
+  const cur = phase(), ph = GYM.PHASES[cur];
+  return `<div class="card"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">SEASON PHASE</div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 10px">${Object.entries(GYM.PHASES).map(([k, p]) => `<button data-act="phase" data-v="${k}" aria-pressed="${k === cur}" style="min-height:48px;border-radius:12px;font-weight:800;font-size:12.5px;border:2px solid ${k === cur ? p.color : "transparent"};background:${k === cur ? p.color + "22" : "var(--s2)"};color:${k === cur ? p.color : "var(--soft)"}">${esc(p.short)}</button>`).join("")}</div>
+  <h2 style="margin:0 0 2px;color:${ph.color}">${esc(ph.name)}</h2><p class="note" style="margin:0 0 6px">${esc(ph.when)}</p>
+  <p class="soft" style="margin:0">${esc(ph.blurb)} <b>${ph.perWeek === 3 ? weekTarget() : ph.perWeek} session${weekTarget() === 1 ? "" : "s"} a week.</b></p></div>`;
+}
 function gymView() {
   const ks = planKeys();
   if (!ks.length || S.pickPlan) {
@@ -443,6 +451,7 @@ function gymView() {
   const wk = addDays(today(), -6), thisWeek = mine.filter((w) => w.day >= wk).length, tgt = weekTarget();
   return `<div class="top"><h1 style="font-size:28px">Gym</h1><button class="link" data-act="changeplan">Change plans</button></div>
   ${dr}
+  ${phaseCard()}
   <div class="card" style="border:2px solid ${P(nk).color}"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR PLAN${ks.length > 1 ? "S" : ""}</div>
   <h2 style="font-size:22px;margin:4px 0 6px">${ks.map((k) => `<span style="color:${GYM.PLANS[k].color}">${esc(GYM.PLANS[k].name)}</span>`).join(' <span class="muted">+</span> ')}</h2>
   <p class="soft" style="margin:0">${thisWeek} of ${tgt} sessions done this week.${ks.length > 1 ? " Your plans take turns, so just do whatever's up next." : ""}</p>
@@ -517,7 +526,7 @@ function drillsCard() {
 function workoutSheet(v) {
   const [pk, key] = String(v).includes(":") ? String(v).split(":") : [planKeys()[0], v];
   const p = GYM.PLANS[pk]; if (!p || !p.workouts[key]) return;
-  const [title, exs] = p.workouts[key];
+  const [title, rawExs] = p.workouts[key], ph = GYM.PHASES[phase()], exs = rawExs.map((ex) => GYM.adjust(ex, phase()));
   const rows = exs.map((ex, i) => {
     const [name, sets, lo, hi, unit, cue] = ex, last = lastFor(name), sg = GYM.suggest(ex, last);
     const weighted = !GYM.isTime(unit) && !GYM.isDist(unit);
@@ -530,7 +539,8 @@ function workoutSheet(v) {
     ${weighted ? `<label class="f" style="margin:8px 0 0">Weight in kg (optional)<input inputmode="decimal" type="number" min="0" max="300" step="0.5" data-kg="${i}" value="${esc(last && last.kg ? last.kg : "")}" placeholder="Bodyweight"></label>` : ""}</div>`;
   }).join("");
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <p class="muted" style="margin:0 0 12px">${esc(p.name)} · Session ${key}. Warm up for 5 minutes first. Type what you actually did.</p>${rows}
+  <p class="muted" style="margin:0 0 8px">${esc(p.name)} · Session ${key}. Warm up for 5 minutes first. Type what you actually did.</p>
+  <p class="note" style="margin:0 0 12px;color:${ph.color}"><b>${esc(ph.name)} phase:</b> ${esc(ph.tip)}</p>${rows}
   <div class="row2"><label class="f">Minutes<input id="wm" type="number" inputmode="numeric" min="0" max="300" placeholder="45"></label><div></div></div>
   <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("wf", 10, null)}</div>
   <p class="err" id="werr" role="alert"></p><button class="btn" id="wsave">Finish workout</button>`);
@@ -2028,6 +2038,7 @@ document.addEventListener("click", async (e) => {
   }
   else if (a === "delmsg") { try { await Store.deleteMessage(t.dataset.v); S.messages = (S.messages || []).filter((m) => m.id !== t.dataset.v); render(); toast("Message deleted"); } catch (x) { toast("Could not delete. Try again."); } }
   else if (a === "calendar") calendarSheet();
+  else if (a === "phase") { const v = t.dataset.v; setPref("phase", v); render(); toast(GYM.PHASES[v].name + " phase"); }
   else if (a === "gympremium") premiumSheet("Free gets you one gym plan. Premium lets you combine plans (like Bowl faster + Anaerobic) and tells you exactly what to beat each session, based on last time.");
   else if (a === "streakinfo") { const k = streak(); openSheet(`<div class="top"><h1 style="font-size:26px">🔥 ${k.n}-day streak</h1><button class="x" data-close aria-label="Close" style="font-size:22px">×</button></div>
     <p class="soft">Do one thing for your cricket every day to keep your streak going: a daily check-in, a session in your diary, a gym workout or a drill.</p>
