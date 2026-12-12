@@ -669,6 +669,7 @@ const pref = (k, d) => { try { return localStorage.getItem("crease-" + k) || d; 
 const mapTilt = () => { const v = Number(pref("maptilt", "0")); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; };
 function tiltDrag(el, draw) {
   if (!el) return;
+  noScroll(el);
   let y0 = null, t0 = 0, t = mapTilt(), raf = 0;
   el.addEventListener("pointerdown", (ev) => { t = mapTilt(); y0 = ev.clientY; t0 = t; try { el.setPointerCapture(ev.pointerId); } catch (x) {} });
   el.addEventListener("pointermove", (ev) => {
@@ -1020,7 +1021,7 @@ async function hawkSheet() {
       drawGuide();
     });
     wireNudge("lvnudge", () => gd, 0.006, 0.006, 1, 1, (p) => { gd = p; drawGuide(); setPref("liveguide", JSON.stringify(gd.map((q) => q.map((n) => +n.toFixed(4))))); });
-    $("lvwrap").style.touchAction = "none";
+    $("lvwrap").style.touchAction = "none"; noScroll($("lvwrap"), () => !running);
     const endDrag = () => { if (!drag) return; drag = null; setPref("liveguide", JSON.stringify(gd.map((p) => p.map((n) => +n.toFixed(4))))); };
     cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
     const pop = (b) => {
@@ -1185,7 +1186,7 @@ async function hawkSheet() {
     };
     // While checking the set-up, drag a corner (or the top or bottom line) to fit the pitch.
     let drg = null, dragged = false;
-    const wrapEl = $("hkwrap");
+    const wrapEl = $("hkwrap"); noScroll(wrapEl, () => taps.length === 4);
     wrapEl.addEventListener("pointerdown", (e) => {
       if (taps.length !== 4 || !v.videoWidth) return;
       const b = box(), pt = toVid(e.clientX, e.clientY), sd = (p) => Math.hypot(p[0] - pt[0], p[1] - pt[1]) * b.k;
@@ -1348,6 +1349,13 @@ async function notifCard() {
   $("noff").onclick = async () => { try { await Store.deletePushSub(sub.endpoint).catch(() => {}); await sub.unsubscribe(); toast("Reminders off"); notifCard(); } catch (x) { toast("Couldn't turn off. Try again."); } };
 }
 
+// Stop the page scrolling while a finger is on this element (iPhone ignores touch-action sometimes).
+function noScroll(el, active = () => true) {
+  if (!el) return;
+  const stop = (e) => { if (active()) e.preventDefault(); };
+  el.addEventListener("touchstart", stop, { passive: false });
+  el.addEventListener("touchmove", stop, { passive: false });
+}
 // Buttons to fit the pitch outline (easier than dragging on a phone). pts: [far-left, far-right, near-right, near-left].
 const nudgeHtml = (id) => `<div id="${id}" class="card" style="background:var(--s1);padding:10px;margin:10px 0">
   <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center">
