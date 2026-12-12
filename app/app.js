@@ -1739,6 +1739,7 @@ async function speedSheet() {
     $("spm1").onclick = () => { v.pause(); rel = frameAt(v.currentTime); arr = null; $("spres").innerHTML = ""; show(); };
     $("spm2").onclick = () => { v.pause(); if (rel === null) { $("spst").textContent = "Mark the release first (button 1)."; return; } arr = frameAt(v.currentTime); show(); };
   };
+  let lastEvt = null, lastFile = null, lastImg = "", lastFps = 0;
   // Automatic first: the AI finds the release and follows the ball. If it can't, or the player thinks it's wrong, mark it by hand.
   const byHand = $("spf").onchange;
   $("spf").onchange = async (e) => {
@@ -1757,25 +1758,62 @@ async function speedSheet() {
       <div class="chips">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-pick="${i}" style="flex:1;min-width:70px">Person ${i + 1}</button>`).join("")}</div>`;
       body.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { body.innerHTML = keep; $("sphand0").onclick = () => { skipped = true; byHand(e); }; resolve(Number(b.dataset.pick)); }));
     });
-    let r = null, why = "";
+    let r = null, why = ""; lastEvt = e; lastFile = file; lastImg = ""; lastFps = 0;
     try { r = await window.Analyse.analyse(file, { mode: "speed", arm: pref("arm", "right"), heightCm: Number(pref("height", "")) || null, pickPerson }, (msg, f) => { if (skipped) return; if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } }); }
     catch (x) { why = x.message || ""; }
     if (skipped) return;
+    if (r) { lastImg = r.image || ""; lastFps = r.fps || 0; }
+    if ((!r || !r.ballKmh) && r && r.retryBall) {
+      // Let the player point at the ball, then try again from there.
+      const url = URL.createObjectURL(file);
+      body.innerHTML = `<div class="card" style="background:var(--s1)"><h2>Show me the ball</h2><p class="soft" style="margin:0">The AI found your release but lost the ball. Step to a frame <b>just after release</b> where you can see the ball, then <b>tap the ball</b>.</p></div>
+        <div id="tpw" style="position:relative;border-radius:16px;overflow:hidden;background:#111;touch-action:manipulation"><video id="tpv" src="${url}" playsinline muted preload="auto" style="display:block;width:100%;max-height:52vh;object-fit:contain"></video><canvas id="tpc" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas></div>
+        <div style="display:flex;gap:8px;justify-content:center;margin:10px 0"><button class="btn ghost" style="width:auto" data-tp="-3">«</button><button class="btn ghost" style="width:auto" data-tp="-1">‹ frame</button><button class="btn ghost" style="width:auto" data-tp="1">frame ›</button><button class="btn ghost" style="width:auto" data-tp="3">»</button></div>
+        <p class="err" id="tperr"></p><button class="btn ghost" id="sphand">Mark it by hand instead</button>`;
+      $("sphand").onclick = () => { URL.revokeObjectURL(url); byHand(e); };
+      const tv = $("tpv"), FR = 1 / Math.max(30, r.fps || 30); let first = null;
+      tv.addEventListener("loadedmetadata", () => { try { tv.play().then(() => { tv.pause(); tv.currentTime = r.tRel + 3 * FR; }).catch(() => { tv.currentTime = r.tRel + 3 * FR; }); } catch (x) { tv.currentTime = r.tRel + 3 * FR; } });
+      body.querySelectorAll("[data-tp]").forEach((b) => (b.onclick = () => { tv.pause(); tv.currentTime = Math.max(0, tv.currentTime + Number(b.dataset.tp) * FR); }));
+      $("tpw").onclick = (ev) => {
+        const rc = tv.getBoundingClientRect(), vw = tv.videoWidth || 1, vh = tv.videoHeight || 1, k = Math.min(rc.width / vw, rc.height / vh), ox = (rc.width - vw * k) / 2, oy = (rc.height - vh * k) / 2;
+        const x = (ev.clientX - rc.left - ox) / (vw * k), y = (ev.clientY - rc.top - oy) / (vh * k);
+        if (x < 0 || x > 1 || y < 0 || y > 1) return;
+        const t = tv.currentTime;
+        if (t <= r.tRel) { $("tperr").textContent = "That's before the ball's been let go. Step forward a few frames."; return; }
+        if (t > r.tRel + 0.75) { $("tperr").textContent = "That's a bit late. Step back to just after release."; return; }
+        const g = $("tpc").getContext("2d"), dpr = window.devicePixelRatio || 1; $("tpc").width = rc.width * dpr; $("tpc").height = rc.height * dpr; g.scale(dpr, dpr); g.strokeStyle = "#FF7A59"; g.lineWidth = 3; g.beginPath(); g.arc(ox + x * vw * k, oy + y * vh * k, 14, 0, 7); g.stroke();
+        if (first) { // second tap: speed from the two taps
+          const k2 = r.twoTaps(first, { x, y, t });
+          if (!k2) { $("tperr").textContent = "Those two taps didn't add up. Tap the ball again a few frames on from the first tap."; return; }
+          URL.revokeObjectURL(url); showAuto(k2, "Worked out from your two taps on the ball."); return;
+        }
+        const got = r.retryBall(x, y, t);
+        if (got && got.how === "tracked") { URL.revokeObjectURL(url); showAuto(got.kmh, "Found by following the ball from your tap."); return; }
+        first = { x, y, t };
+        $("tperr").innerHTML = `<span style="color:var(--ink)">${got ? `About <b>${got.kmh} km/h</b> from that tap. ` : ""}For a better number, step forward 3 to 5 frames and <b>tap the ball again</b>.</span>`;
+        if (got && !$("tpuse")) { $("tperr").insertAdjacentHTML("afterend", `<button class="btn" id="tpuse" style="margin-bottom:8px">Use ${got.kmh} km/h</button>`); $("tpuse").onclick = () => { URL.revokeObjectURL(url); showAuto(got.kmh, "Worked out from your tap and the release. A rough estimate."); }; }
+      };
+      return;
+    }
     if (!r || !r.ballKmh) {
       body.innerHTML = `<div class="card" style="background:var(--s1)"><h2>Couldn't spot the ball</h2><p class="soft" style="margin:0 0 8px">${esc(why || "The ball didn't show up clearly enough.")}</p>
       <p class="soft" style="margin:0">Best results: phone sideways, held still, slo-mo, good light, plain background, bowler and ball in shot. You can mark this clip by hand instead.</p></div>
       <button class="btn" id="sphand">Mark it by hand</button>`;
       $("sphand").onclick = () => byHand(e); return;
     }
-    const kmh = r.ballKmh, isPb = kmh > (num(S.profile.speed_pb) || 0);
+    showAuto(r.ballKmh, "");
+  };
+  function showAuto(kmh, howNote) {
+    const body = $("sp-body"), e = lastEvt, file = lastFile;
+    const isPb = kmh > (num(S.profile.speed_pb) || 0);
     if (!S.isAdmin) { devUse("speed"); const n = (num(S.profile.speed_used) || 0) + 1; S.profile.speed_used = n; Store.countSpeed(S.user.id, n).catch(() => {}); }
     let logged = false;
     const keep = async () => { if (logged) return; logged = true; await addToToday(`Speed check (auto): about ${kmh} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); Store.logSpeed(kmh, "ai").catch(() => {}); if (isPb) { await Store.saveSpeedPb(S.user.id, kmh); S.profile.speed_pb = kmh; } };
-    body.innerHTML = `<img src="${r.image}" alt="The release, with the ball's path marked in orange" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">
-      <div class="card" style="background:var(--s1);text-align:center"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.1em">FOUND AUTOMATICALLY</div>
+    body.innerHTML = `${lastImg && !howNote ? `<img src="${lastImg}" alt="The release, with the ball's path marked in orange" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">` : ""}
+      <div class="card" style="background:var(--s1);text-align:center"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.1em">${howNote ? "WITH YOUR HELP" : "FOUND AUTOMATICALLY"}</div>
       <div style="font-size:64px;font-weight:850;letter-spacing:-.04em;line-height:1;color:var(--lime);margin:6px 0">${kmh}<span style="font-size:22px;color:var(--mut)"> km/h</span></div>
       ${isPb ? '<div style="color:var(--gold);font-weight:800">New PB! 🔥</div>' : ""}
-      <p class="note" style="margin:8px 0 0">Orange dots show where the ball was found (${r.fps || "?"} frames a second). ${pref("height", "") ? "" : "Add your height in AI analysis for a truer number. "}It's an estimate, not a speed gun.</p></div>
+      <p class="note" style="margin:8px 0 0">${howNote ? esc(howNote) + " " : `Orange dots show where the ball was found (${lastFps || "?"} frames a second). `}${pref("height", "") ? "" : "Add your height in AI analysis for a truer number. "}It's an estimate, not a speed gun.</p></div>
       <p class="err" id="sperr"></p>
       <button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button>
       <button class="btn ghost" id="spshare" style="margin-top:8px">Share my speed</button>

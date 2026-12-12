@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=52";
+import { trackBall } from "./ball.js?v=53";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -178,7 +178,7 @@ async function analyseInner(file, opts, progress) {
   const res = bat ? measureBat(frames, opts) : measure(frames, opts, W, H);
   if (!res.error) { res.fps = Math.round(1 / step); res.model = det === lm ? "lite" : "full"; }
   if (!res.error && !bat) { progress("Tracking the ball…", 0.96); try { Object.assign(res, speeds(frames, res, opts, cap, gw, gh, 1 / step, runF)); } catch (e) { if (spd) res.error = "Couldn't track the ball in this clip."; } }
-  if (spd && !res.error && !res.ballKmh) res.error = "Couldn't find the ball after it left the hand.";
+  if (spd && !res.error && !res.ballKmh && !res.retryBall) res.error = "Couldn't find the ball after it left the hand.";
   if (res.error) { cleanup(); throw new Error(res.error); }
   if (res.runup) { // run-up fixes join the action fixes in "What to work on"
     const real = res.runup.tips.filter((t) => t[0] !== "Good run-up");
@@ -375,6 +375,23 @@ function speeds(frames, res, opts, grays, gw, gh, fps, runF = []) {
     const base = { maxArea: Math.max(12, ballPx * (ballPx + streak) * 1.5), maxLong: ballPx + streak + 6, minArea: Math.max(2, Math.round(ballPx * ballPx * 0.25)), window: opts.mode === "speed" ? 0.7 : 0.4, anchor: hand };
     let tr = trackBall(grays, frames.map((f) => f.t), gw, gh, boxes, rel, dir, base);
     if (!tr) tr = trackBall(grays, frames.map((f) => f.t), gw, gh, boxes, rel, dir, { ...base, thr: 16 }); // low-contrast ball (blur, bright sky)
+    // If the ball wasn't found, the player can tap it in one frame and we try again around that spot.
+    out.retryBall = (vx, vy, t) => { // vx, vy: 0..1 of the video picture; t: seconds
+      const seed = { x: vx * gw, y: vy * gh, t };
+      let r2 = trackBall(grays, frames.map((f) => f.t), gw, gh, boxes, rel, 0, { ...base, thr: 16, seed });
+      if (r2) { const v = r2.speedPx * mPerPx * 3.6; if (v >= 40 && v <= 170) return { kmh: Math.round(v), how: "tracked", path: r2.points.map((p) => ({ x: p.x / gw, y: p.y / gh })) }; }
+      if (hand && t > tRel + 0.01) { // two points: the hand at release and the tap
+        const v = Math.hypot(seed.x - hand.x, seed.y - hand.y) / (t - tRel) * mPerPx * 3.6;
+        if (v >= 40 && v <= 175) return { kmh: Math.round(v), how: "two points", path: [{ x: seed.x / gw, y: seed.y / gh }] };
+      }
+      return null;
+    };
+    out.twoTaps = (a, b) => { // two taps on the ball: {x, y (0..1), t}
+      const dt = Math.abs(b.t - a.t); if (dt < 0.004) return null;
+      const v = Math.hypot((b.x - a.x) * gw, (b.y - a.y) * gh) / dt * mPerPx * 3.6;
+      return v >= 40 && v <= 175 ? Math.round(v) : null;
+    };
+    out.tRel = tRel;
     if (tr) {
       const v = tr.speedPx * mPerPx * 3.6;
       if (v >= 40 && v <= 170 && tr.frames >= (tr.anchored ? 2 : 3)) ball = { kmh: Math.round(v), frames: tr.frames, path: tr.points.map((p) => ({ x: p.x / gw, y: p.y / gh })) };

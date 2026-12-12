@@ -39,6 +39,9 @@ export function trackBall(grays, ts, w, h, boxes, from, dir, opts = {}) {
   // seen in only two frames (normal-speed video) can still be timed.
   const anc = opts.anchor ? { i: -1, t: opts.anchor.t, x: opts.anchor.x, y: opts.anchor.y, n: 0, anchor: true } : null;
   if (anc) cands.push(anc);
+  // A spot the player tapped: the line must go through it, and it counts as a real sighting.
+  const seed = opts.seed ? { i: -2, t: opts.seed.t, x: opts.seed.x, y: opts.seed.y, n: 1, seed: true } : null;
+  if (seed) cands.push(seed);
   // RANSAC: straight line at a steady speed through candidates from different frames.
   const tol = opts.tol || Math.max(2.5, h * 0.012);
   let best = null;
@@ -55,6 +58,7 @@ export function trackBall(grays, ts, w, h, boxes, from, dir, opts = {}) {
       if (e < tol && (!used.has(C.i) || used.get(C.i).e > e)) used.set(C.i, { C, e });
     }
     const pts = [...used.values()].map((u) => u.C).sort((a, b) => a.t - b.t);
+    if (seed && !pts.includes(seed)) continue;
     const real = pts.filter((c) => !c.anchor).length;
     if (pts.length < 3 || real < 2) continue;
     const score = pts.length - [...used.values()].reduce((s, u) => s + u.e / tol, 0) * 0.3;
