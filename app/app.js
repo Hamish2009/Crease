@@ -343,7 +343,7 @@ function workoutSheet(v) {
   const rows = exs.map((ex, i) => {
     const [name, sets, lo, hi, unit, cue] = ex, last = lastFor(name), sg = GYM.suggest(ex, last);
     const weighted = !GYM.isTime(unit) && !GYM.isDist(unit);
-    const unitLbl = GYM.isTime(unit) ? "secs" : GYM.isDist(unit) ? "metres" : "reps";
+    const unitLbl = unit.startsWith("mins") ? "mins" : GYM.isTime(unit) ? "secs" : GYM.isDist(unit) ? "metres" : "reps";
     return `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:4px">${esc(name)}</h2>
     <p class="muted" style="margin:0 0 6px;font-size:14px">${sets} sets × ${lo}–${hi} ${esc(GYM.unitShort(unit))} · ${esc(cue)}</p>
     <p style="margin:0 0 10px;font-size:14px;color:${sg.up ? "var(--lime)" : "var(--soft)"}">${sg.up ? "▲ " : "→ "}${esc(sg.text)}</p>

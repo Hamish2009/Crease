@@ -1,5 +1,5 @@
 // Crease gym plans: three sessions a week per goal, built for cricketers.
-// Each exercise: [name, sets, lowReps, highReps, unit, cue]. unit: "reps", "reps/side", "secs", "secs/side" or "metres".
+// Each exercise: [name, sets, lowReps, highReps, unit, cue]. unit: "reps", "reps/side", "secs", "secs/side", "mins" or "metres".
 // Progression ("double progression"): add reps until every set hits the top of the range, then add a little weight and start again at the bottom.
 window.GYM = (() => {
   const PLANS = {
@@ -98,9 +98,47 @@ window.GYM = (() => {
         ["Side plank", 3, 20, 40, "secs/side", "Straight line from head to heels."]]]
     }
   };
-  const isTime = (u) => u.startsWith("secs");
+  // Aerobic: long, steady work at a pace where you can still talk. Builds the engine for long days in the field and bowling spells.
+  PLANS.aero = {
+    name: "Aerobic", color: "#4FD1C5",
+    blurb: "Steady, longer work at a pace where you can still talk. Builds the engine for a full day in the field and long spells, and helps you recover between sprints.",
+    workouts: {
+      A: ["Steady run", [
+        ["Easy run (talking pace)", 1, 15, 30, "mins", "You should be able to talk in full sentences. If you can't, slow down."],
+        ["Strides (80 m)", 1, 4, 6, "reps", "Smooth and relaxed at about 80%, walk back."],
+        ["Single-leg calf raise", 2, 10, 15, "reps/side", "Strong calves for lots of running."]]],
+      B: ["Mixed cardio", [
+        ["Bike, swim or brisk walk", 1, 20, 40, "mins", "Anything that keeps you moving at an easy pace. Gives your legs a break from running."],
+        ["Skipping (rope or pretend)", 3, 60, 120, "secs", "Light on your toes."],
+        ["Dead bug", 2, 8, 12, "reps/side", "Lower back pressed into the floor."]]],
+      C: ["Long intervals", [
+        ["4-minute runs, 2 minutes walk", 1, 3, 5, "reps", "Comfortably hard, about 7 out of 10. Same pace every rep."],
+        ["Tempo runs (100 m)", 1, 4, 6, "reps", "About 70%, walk 50 m between."],
+        ["Side plank", 2, 20, 40, "secs/side", "Straight line from head to heels."]]]
+    }
+  };
+  // Anaerobic: short, flat-out efforts with full rest. Builds sprint speed and the ability to repeat it.
+  PLANS.ana = {
+    name: "Anaerobic", color: "#E05AA8",
+    blurb: "Short, flat-out efforts with rest in between. Builds the speed for quick singles, chasing to the rope and fast bowling, and the ability to do it again and again.",
+    workouts: {
+      A: ["Flat-out sprints", [
+        ["10 m acceleration", 4, 4, 6, "reps", "Explode from a batting or fielding stance. Full rest, about 45 seconds."],
+        ["40 m sprints", 1, 4, 6, "reps", "Flat out. Walk back and rest 1 to 2 minutes so every rep is fast."],
+        ["Squat jump", 3, 4, 6, "reps", "Land softly, jump again."]]],
+      B: ["Repeat efforts", [
+        ["Shuttle 5-10-5", 4, 3, 5, "reps", "Low turns, touch the line. Rest 30 seconds between, 2 minutes between sets."],
+        ["Hill or stair sprints (10 seconds)", 1, 6, 10, "reps", "Drive your knees. Walk down as your rest."],
+        ["Burpees", 3, 6, 10, "reps", "Fast but controlled."]]],
+      C: ["Bowler's spell", [
+        ["Run-up sprints (full run-up length)", 1, 6, 12, "reps", "Run your run-up at match pace, like an over. Walk back as your rest."],
+        ["30 seconds on, 30 seconds off", 1, 6, 10, "reps", "Hard running, high knees or a bike for 30 seconds, then rest 30."],
+        ["Mountain climbers", 3, 20, 40, "secs", "Hips low, knees drive fast."]]]
+    }
+  };
+  const isTime = (u) => u.startsWith("secs") || u.startsWith("mins");
   const isDist = (u) => u === "metres";
-  const unitShort = (u) => (isTime(u) ? "s" : isDist(u) ? "m" : "reps") + (u.endsWith("/side") ? " each side" : "");
+  const unitShort = (u) => (u.startsWith("mins") ? "min" : isTime(u) ? "s" : isDist(u) ? "m" : "reps") + (u.endsWith("/side") ? " each side" : "");
 
   // What to aim for today, based on the last time this exercise was done.
   function suggest(ex, last) {

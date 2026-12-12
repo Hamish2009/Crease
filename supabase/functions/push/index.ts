@@ -12,7 +12,7 @@ const PUB = Deno.env.get("VAPID_PUBLIC_KEY") ?? "", PRIV = Deno.env.get("VAPID_P
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 
-const GYM: Record<string, { name: string; w: Record<string, string> }> = {"faster":{"name":"Bowl faster","w":{"A":"Power legs","B":"Upper body and pop","C":"Bowler armour"}},"sixes":{"name":"Hit sixes","w":{"A":"Rotate and drive","B":"Base and grip","C":"Explosive"}},"durable":{"name":"Injury-proof","w":{"A":"Lower body armour","B":"Shoulders and trunk","C":"Move well"}},"fitness":{"name":"Fitness","w":{"A":"Speed between wickets","B":"Repeat sprints","C":"Engine"}}};
+const GYM: Record<string, { name: string; w: Record<string, string> }> = {"faster":{"name":"Bowl faster","w":{"A":"Power legs","B":"Upper body and pop","C":"Bowler armour"}},"sixes":{"name":"Hit sixes","w":{"A":"Rotate and drive","B":"Base and grip","C":"Explosive"}},"durable":{"name":"Injury-proof","w":{"A":"Lower body armour","B":"Shoulders and trunk","C":"Move well"}},"fitness":{"name":"Fitness","w":{"A":"Speed between wickets","B":"Repeat sprints","C":"Engine"}},"aero":{"name":"Aerobic","w":{"A":"Steady run","B":"Mixed cardio","C":"Long intervals"}},"ana":{"name":"Anaerobic","w":{"A":"Flat-out sprints","B":"Repeat efforts","C":"Bowler's spell"}}};
 type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; prefs: Record<string, boolean> };
 const admin = () => createClient(URL_, SERVICE, { auth: { persistSession: false } });
 
