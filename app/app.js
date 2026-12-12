@@ -208,6 +208,126 @@ function setupView(root, editing) {
   };
 }
 
+
+// ---------- Team sheet: coach picks the team, sets the batting order, then fills in the scorecard ----------
+const fmtDay = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" });
+const shortName = (n) => { const p = String(n || "Player").trim().split(/\s+/); return p[0] + (p[1] ? " " + p[1][0] + "." : ""); };
+async function teamSheet(squadId, openId) {
+  const q = (S.squads || []).find((x) => x.id === squadId); if (!q) return;
+  const players = ((S.overview && S.overview[squadId]) || []).map((r) => ({ pid: r.player_id, name: shortName(r.name) }));
+  let list = []; try { list = await Store.teamMatches(squadId); } catch (x) { list = []; }
+  const today0 = today();
+  const listView = () => {
+    openSheet(`<div class="sheet-head"><h2 id="sheet-title">📋 ${esc(q.name)}: team sheets</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <button class="btn" id="tmnew">+ New match</button>
+    ${list.length ? list.map((m) => `<div class="card" style="background:var(--s1);margin-top:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><b>${esc(fmtDay(m.day))}${m.opponent ? " vs " + esc(m.opponent) : ""}</b><div class="muted" style="font-size:13px">${(m.lineup || []).length} picked${m.card ? " · scorecard done" : m.day <= today0 ? " · scorecard to fill in" : ""}${m.result ? " · " + esc(m.result) : ""}</div></div></div>
+      <div class="row2" style="margin-top:8px"><button class="btn ghost" style="min-height:42px" data-tme="${esc(m.id)}">Team &amp; order</button><button class="btn ghost" style="min-height:42px" data-tms="${esc(m.id)}">Scorecard</button></div></div>`).join("")
+      : `<p class="soft" style="margin-top:12px">No matches yet. Add your next game, pick the team and set the batting order. Your squad sees it in the app.</p>`}`);
+    $("tmnew").onclick = () => editView({ squad_id: squadId, day: today0, opponent: "", lineup: [] });
+    $("sheet-body").querySelectorAll("[data-tme]").forEach((b) => (b.onclick = () => editView(list.find((m) => m.id === b.dataset.tme))));
+    $("sheet-body").querySelectorAll("[data-tms]").forEach((b) => (b.onclick = () => cardView(list.find((m) => m.id === b.dataset.tms))));
+  };
+  const editView = (m0) => {
+    const m = { ...m0, lineup: (m0.lineup || []).map((x) => ({ ...x })) };
+    const draw = () => {
+      const inIds = new Set(m.lineup.map((x) => x.pid));
+      openSheet(`<div class="sheet-head"><h2 id="sheet-title">Team &amp; batting order</h2><button class="close" data-close aria-label="Close">×</button></div>
+      <div class="row2"><label class="f">Date<input id="tmday" type="date" value="${esc(m.day)}"></label><label class="f">Opponent<input id="tmopp" maxlength="80" placeholder="e.g. Wests U14" value="${esc(m.opponent || "")}"></label></div>
+      <div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;margin:6px 0">BATTING ORDER (${m.lineup.length})</div>
+      ${m.lineup.length ? m.lineup.map((x, i) => `<div class="entry" style="padding:6px 0"><b style="width:26px;text-align:center">${i + 1}</b><div style="flex:1">${esc(x.name)}${x.role ? ` <span class="muted" style="font-size:12px">${esc(x.role)}</span>` : ""}</div>
+        <button class="x" data-up="${i}" aria-label="Move ${esc(x.name)} up" ${i === 0 ? "disabled" : ""}>▲</button><button class="x" data-dn="${i}" aria-label="Move ${esc(x.name)} down" ${i === m.lineup.length - 1 ? "disabled" : ""}>▼</button>
+        <button class="x" data-role="${i}" aria-label="Set captain or keeper for ${esc(x.name)}" style="font-size:12px;width:auto;padding:0 8px">C/WK</button><button class="x" data-rm="${i}" aria-label="Take ${esc(x.name)} out">×</button></div>`).join("") : `<p class="soft">Tap players below to pick them. The order you tap is the batting order, and you can move them after.</p>`}
+      <div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;margin:12px 0 6px">SQUAD</div>
+      <div class="chips">${players.filter((p) => !inIds.has(p.pid)).map((p) => `<button type="button" class="chip" data-add="${esc(p.pid)}">+ ${esc(p.name)}</button>`).join("") || '<span class="muted">Everyone is picked.</span>'}</div>
+      ${players.length ? "" : `<p class="soft">Nobody has joined this squad yet. Share the join code first.</p>`}
+      <p class="err" id="tmerr"></p>
+      <div class="row2" style="margin-top:10px"><button class="btn ghost" id="tmback">Back</button><button class="btn" id="tmsave">Save team</button></div>
+      ${m.id ? `<button class="btn ghost" id="tmshare" style="margin-top:8px">📤 Share team sheet to the group chat</button><button class="btn ghost" id="tmdel" style="margin-top:8px;color:var(--coral)">Delete this match</button>` : ""}`);
+      const keepForm = () => { m.day = $("tmday").value || m.day; m.opponent = $("tmopp").value.trim().slice(0, 80); };
+      const body = $("sheet-body");
+      body.querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => { keepForm(); if (m.lineup.length >= 15) return toast("15 players max"); const p = players.find((x) => x.pid === b.dataset.add); m.lineup.push({ pid: p.pid, name: p.name }); draw(); }));
+      body.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { keepForm(); m.lineup.splice(+b.dataset.rm, 1); draw(); }));
+      body.querySelectorAll("[data-up]").forEach((b) => (b.onclick = () => { keepForm(); const i = +b.dataset.up; [m.lineup[i - 1], m.lineup[i]] = [m.lineup[i], m.lineup[i - 1]]; draw(); }));
+      body.querySelectorAll("[data-dn]").forEach((b) => (b.onclick = () => { keepForm(); const i = +b.dataset.dn; [m.lineup[i + 1], m.lineup[i]] = [m.lineup[i], m.lineup[i + 1]]; draw(); }));
+      body.querySelectorAll("[data-role]").forEach((b) => (b.onclick = () => { keepForm(); const x = m.lineup[+b.dataset.role], order = ["", "C", "WK", "C, WK"]; x.role = order[(order.indexOf(x.role || "") + 1) % order.length] || undefined; draw(); }));
+      $("tmback").onclick = () => listView();
+      $("tmsave").onclick = async () => {
+        keepForm(); if (!/^\d{4}-\d{2}-\d{2}$/.test(m.day)) return ($("tmerr").textContent = "Pick a date.");
+        if (!m.lineup.length) return ($("tmerr").textContent = "Pick at least one player.");
+        $("tmsave").disabled = true;
+        try { await Store.saveTeamMatch({ id: m.id, squad_id: squadId, day: m.day, opponent: m.opponent || null, lineup: m.lineup }); list = await Store.teamMatches(squadId); toast("Team saved. Your squad can see it."); listView(); }
+        catch (x) { $("tmerr").textContent = /squad_matches|relation/.test(x.message || "") ? "Team sheets are still being switched on." : "Couldn't save. Try again."; $("tmsave").disabled = false; }
+      };
+      if ($("tmshare")) $("tmshare").onclick = () => shareText(`📋 ${q.name} team${m.opponent ? " vs " + m.opponent : ""}, ${fmtDay(m.day)}\n\n${m.lineup.map((x, i) => `${i + 1}. ${x.name}${x.role ? " (" + x.role + ")" : ""}`).join("\n")}\n\nvia Crease · creasecricket.app`);
+      if ($("tmdel")) $("tmdel").onclick = async () => { if (!confirmDel.armed) { confirmDel.armed = true; $("tmdel").textContent = "Tap again to delete"; return; } confirmDel.armed = false; try { await Store.deleteTeamMatch(m.id); list = await Store.teamMatches(squadId); listView(); } catch (x) { toast("Couldn't delete."); } };
+    };
+    const confirmDel = { armed: false };
+    draw();
+  };
+  const cardView = (m) => {
+    const c = { ...(m.card || {}) };
+    const n = (v) => (v === undefined || v === null ? "" : v);
+    const inp = (pid, k, max, w = "") => `<input type="number" inputmode="numeric" min="0" max="${max}" data-c="${esc(pid)}" data-k="${k}" value="${esc(n((c[pid] || {})[k]))}" style="width:100%;min-height:40px;padding:4px;text-align:center;${w}" aria-label="${k}">`;
+    openSheet(`<div class="sheet-head"><h2 id="sheet-title">Scorecard</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <p class="muted" style="margin:0 0 8px">${esc(fmtDay(m.day))}${m.opponent ? " vs " + esc(m.opponent) : ""}. Leave anything blank that didn't happen.</p>
+    <div style="overflow-x:auto"><table class="sc"><thead><tr><th style="text-align:left">Player</th><th>R</th><th>B</th><th>Out</th><th>Ov</th><th>W</th><th>Runs off</th><th>Ct</th></tr></thead><tbody>
+    ${(m.lineup || []).map((x, i) => `<tr><td style="text-align:left;white-space:nowrap">${i + 1}. ${esc(x.name)}</td><td>${inp(x.pid, "runs", 400)}</td><td>${inp(x.pid, "balls", 500)}</td>
+      <td><select data-c="${esc(x.pid)}" data-k="out" style="min-height:40px" aria-label="Out?"><option value="">–</option><option value="out" ${(c[x.pid] || {}).out === true ? "selected" : ""}>Out</option><option value="no" ${(c[x.pid] || {}).out === false ? "selected" : ""}>Not out</option><option value="dnb" ${(c[x.pid] || {}).dnb ? "selected" : ""}>DNB</option></select></td>
+      <td>${inp(x.pid, "overs", 50)}</td><td>${inp(x.pid, "wkts", 10)}</td><td>${inp(x.pid, "conceded", 300)}</td><td>${inp(x.pid, "catches", 10)}</td></tr>`).join("")}
+    </tbody></table></div>
+    <label class="f" style="margin-top:10px">Result<input id="tmres" maxlength="120" placeholder="e.g. Won by 23 runs" value="${esc(m.result || "")}"></label>
+    <p class="err" id="tmerr"></p>
+    <div class="row2"><button class="btn ghost" id="tmback">Back</button><button class="btn" id="tmsave">Save scorecard</button></div>
+    <button class="btn ghost" id="tmshare" style="margin-top:8px">📤 Share scorecard to the group chat</button>
+    <p class="note">Players get a card in their app to add their own score to their diary with one tap.</p>`);
+    const read = () => {
+      const out = {};
+      $("sheet-body").querySelectorAll("[data-c]").forEach((el) => {
+        const pid = el.dataset.c, k = el.dataset.k, r = (out[pid] = out[pid] || {});
+        if (k === "out") { if (el.value === "out") r.out = true; else if (el.value === "no") r.out = false; else if (el.value === "dnb") r.dnb = true; return; }
+        if (el.value === "") return; const v = Math.round(Number(el.value)); if (v >= 0 && v <= Number(el.max)) r[k] = v;
+      });
+      for (const k of Object.keys(out)) if (!Object.keys(out[k]).length) delete out[k];
+      return out;
+    };
+    $("tmback").onclick = () => listView();
+    $("tmsave").onclick = async () => {
+      $("tmsave").disabled = true;
+      try { await Store.saveTeamMatch({ id: m.id, card: read(), result: $("tmres").value.trim().slice(0, 120) || null }); list = await Store.teamMatches(squadId); toast("Scorecard saved"); listView(); }
+      catch (x) { $("tmerr").textContent = "Couldn't save. Try again."; $("tmsave").disabled = false; }
+    };
+    $("tmshare").onclick = () => { const cc = read(); shareText(`🏏 ${q.name}${m.opponent ? " vs " + m.opponent : ""}, ${fmtDay(m.day)}${$("tmres").value.trim() ? "\n" + $("tmres").value.trim() : ""}\n\nBATTING\n${(m.lineup || []).filter((x) => cc[x.pid] && cc[x.pid].runs !== undefined).map((x) => `${x.name} ${cc[x.pid].runs}${cc[x.pid].out === false ? "*" : ""}${cc[x.pid].balls !== undefined ? " (" + cc[x.pid].balls + ")" : ""}`).join("\n") || "–"}\n\nBOWLING\n${(m.lineup || []).filter((x) => cc[x.pid] && cc[x.pid].overs !== undefined).map((x) => `${x.name} ${cc[x.pid].overs}-${cc[x.pid].conceded ?? "?"}-${cc[x.pid].wkts ?? 0}`).join("\n") || "–"}\n\nvia Crease · creasecricket.app`); };
+  };
+  if (openId) { const m = list.find((x) => x.id === openId); if (m) return cardView(m); }
+  listView();
+}
+async function shareText(text) {
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (x) { if (x && x.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(text); toast("Copied. Paste it in the group chat."); } catch (x) { toast("Couldn't share"); }
+}
+// Player side: picked for a game, or the coach filled in your score.
+function teamCards() {
+  const me = S.user && S.user.id, done = new Set(pref("tmdone", "").split(",")), t = today(), out = [];
+  for (const m of S.tm || []) {
+    const i = (m.lineup || []).findIndex((x) => x.pid === me); if (i < 0 || done.has(m.id)) continue;
+    const sq = ((S.joined || []).find((j) => j.squad_id === m.squad_id) || {}).squad || "your team", mine = (m.card || {})[me];
+    if (m.day >= t && !m.card) out.push(`<div class="card" style="border:2px solid var(--lime)"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.1em">📋 YOU'RE PICKED</div><h2 style="margin:4px 0">${esc(fmtDay(m.day))}${m.opponent ? " vs " + esc(m.opponent) : ""}</h2>
+      <p class="soft" style="margin:0">${esc(sq)} · batting <b>#${i + 1}</b>${m.lineup[i].role ? " · " + esc(m.lineup[i].role) : ""}</p>
+      <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Full team</summary><ol style="margin:6px 0 0;padding-left:22px">${m.lineup.map((x) => `<li${x.pid === me ? ' style="color:var(--lime);font-weight:800"' : ""}>${esc(x.name)}${x.role ? " (" + esc(x.role) + ")" : ""}</li>`).join("")}</ol></details></div>`);
+    else if (mine && !mine.dnb && Object.keys(mine).length) out.push(`<div class="card" style="border:1px solid #F5C45166"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.1em">🏏 YOUR COACH ADDED YOUR SCORE</div>
+      <h2 style="margin:4px 0">${mine.runs !== undefined ? `${mine.runs}${mine.out === false ? "*" : ""}${mine.balls !== undefined ? ` (${mine.balls})` : ""}` : ""}${mine.runs !== undefined && mine.wkts !== undefined ? " · " : ""}${mine.wkts !== undefined ? `${mine.wkts}/${mine.conceded ?? "?"}` : ""}</h2>
+      <p class="soft" style="margin:0">${esc(fmtDay(m.day))}${m.opponent ? " vs " + esc(m.opponent) : ""}${m.result ? " · " + esc(m.result) : ""}</p>
+      <div class="row2" style="margin-top:10px"><button class="btn" data-act="tmadd" data-v="${esc(m.id)}">Add to my diary</button><button class="btn ghost" data-act="tmhide" data-v="${esc(m.id)}">Hide</button></div></div>`);
+  }
+  return out.slice(0, 2).join("");
+}
+function addTmToDiary(id) {
+  const m = (S.tm || []).find((x) => x.id === id); if (!m) return;
+  const mine = (m.card || {})[S.user.id] || {}, extra = {};
+  for (const k of ["runs", "balls", "out", "wkts", "conceded", "catches"]) if (mine[k] !== undefined) extra[k] = mine[k];
+  setPref("tmdone", (pref("tmdone", "") + "," + id).slice(-2000));
+  logSheet(null, { kind: "match", day: m.day, overs: mine.overs, extra });
+}
 // After game day: ask how it went (until PlayHQ fills it in by itself).
 function gameCard() {
   const ph = pref("phase", ""), t = today(), dow = (new Date().getDay() + 6) % 7, g = gameDay(), hr = new Date().getHours();
@@ -274,6 +394,7 @@ function home() {
   return `<div class="top">${logo}<span class="hello">${greet}, ${first}</span></div>
   ${c ? "" : `<button class="cta" data-act="checkin"><span>Daily check-in<small>30 seconds · how did you sleep and feel?</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`}
   ${coachMsgCard()}
+  ${teamCards()}
   ${gameCard()}
   ${primerCard()}
   ${(() => { const r = injuryRisk(); return r.noData || r.level === "Low" ? "" : `<button class="alert${r.level === "High" ? " bad" : ""}" data-tab="load" style="width:100%;text-align:left;border:0;color:inherit"><span class="dot" style="background:${r.color}"></span><div><b>Injury risk: ${r.level}.</b> ${esc(r.why[0] ? r.why[0][0].toUpperCase() + r.why[0].slice(1) : "")}. Tap for more.</div></button>`; })()}
@@ -913,6 +1034,7 @@ async function loadSquads() {
     }
     S.joined = await Store.mySquads();
     S.messages = await Store.squadMessages([...(S.squads || []).map((q) => q.id), ...(S.joined || []).map((q) => q.squad_id)]).catch(() => []);
+    S.tm = (S.joined || []).length ? await Store.teamMatches().catch(() => []) : [];
   } catch (x) { S.squads = S.squads || []; S.joined = S.joined || []; S.messages = S.messages || []; }
 }
 function playerFlag(r) {
@@ -946,6 +1068,7 @@ function coachHome() {
       <label class="f">This week's focus<input maxlength="140" id="tpf-${esc(q.id)}" placeholder="e.g. Hit top of off, make them play every ball" value="${esc((q.plan && q.plan.focus) || "")}"></label>
       <button class="btn ghost" style="min-height:42px" data-act="saveplan" data-v="${esc(q.id)}">Save game plan</button>
       <p class="note" style="margin:6px 0 0">Players see this on their pitch map, with a tick or cross for each target, and it goes in the recap they share to the team chat.</p></details>
+    <button class="btn ghost" style="min-height:44px;margin:8px 0" data-act="teamsheet" data-v="${esc(q.id)}">📋 Team sheet, batting order &amp; scorecard</button>
     <div class="msgbox"><label><span style="position:absolute;left:-9999px">Message to ${esc(q.name)}</span><textarea id="msg-${esc(q.id)}" maxlength="500" rows="2" placeholder="Message the whole squad, e.g. Training moved to 5pm Thursday"></textarea></label>
       <button class="btn" style="min-height:42px" data-act="postmsg" data-v="${esc(q.id)}">Send to squad</button>
       ${(S.messages || []).filter((m) => m.squad_id === q.id).slice(0, 3).map((m) => `<div class="cm"><div class="m">${esc(when(m.created_at))}</div><div style="display:flex;gap:8px"><div class="t" style="flex:1">${esc(m.body)}</div><button class="x" data-act="delmsg" data-v="${esc(m.id)}" aria-label="Delete message">×</button></div></div>`).join("")}</div>
@@ -2231,7 +2354,8 @@ function checkinSheet() {
 }
 
 function logSheet(edit, preset) {
-  const v = edit ? { ...edit } : { day: (preset && preset.day) || today(), kind: (preset && preset.kind) || "nets", minutes: "", overs: "", effort: null, went_well: "", work_on: "" };
+  const v = edit ? { ...edit } : { day: (preset && preset.day) || today(), kind: (preset && preset.kind) || "nets", extra: preset && preset.extra ? preset.extra : undefined, minutes: "", overs: "", effort: null, went_well: "", work_on: "" };
+  if (!edit && preset && preset.overs !== undefined) v.overs = preset.overs;
   const ex = { ...(v.extra || {}) };
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">${edit ? "Edit entry" : "Log a session"}</h2><button class="close" data-close aria-label="Close">×</button></div>
   <div class="f"><span>What was it?</span><div class="chips" id="lk">${Object.entries(KINDS).map(([k, [l]]) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === v.kind}">${l}</button>`).join("")}</div></div>
@@ -2357,6 +2481,9 @@ document.addEventListener("click", async (e) => {
     if (a === "focusdel") list.splice(i, 1); else list[i] = { ...list[i], done: true };
     try { await Store.saveFocus(S.user.id, list); S.profile.focus = list; render(); if (a === "focusdone") toast("Nice work. Ticked off."); } catch (x) { toast("Could not save. Try again."); }
   }
+  else if (a === "teamsheet") teamSheet(t.dataset.v);
+  else if (a === "tmadd") addTmToDiary(t.dataset.v);
+  else if (a === "tmhide") { setPref("tmdone", (pref("tmdone", "") + "," + t.dataset.v).slice(-2000)); render(); }
   else if (a === "saveplan") {
     const id = t.dataset.v, cl = (x) => Math.max(0, Math.min(100, Math.round(Number(x) || 0)));
     const plan = { good: cl($("tpg-" + id).value), line: cl($("tpl-" + id).value), focus: ($("tpf-" + id).value || "").trim().slice(0, 140) || undefined, set: today() };

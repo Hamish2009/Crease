@@ -182,6 +182,22 @@ window.Store = (() => {
     if (!live) { const d = dq(); d.squads = d.squads.map((q) => (q.id === id ? { ...q, plan } : q)); d.joined = (d.joined || []).map((q) => q); save(d); return; }
     const { error } = await sb.from("squads").update({ plan }).eq("id", id); fail(error);
   }
+  // Team sheets (coach picks the team + batting order, then a scorecard). Squad members can read them.
+  async function teamMatches(squadId) {
+    if (!live) return (dq().tm || []).filter((m) => !squadId || m.squad_id === squadId).sort((a, b) => (a.day < b.day ? 1 : -1));
+    let q = sb.from("squad_matches").select("id,squad_id,day,opponent,lineup,card,result,created_at").order("day", { ascending: false }).limit(40);
+    if (squadId) q = q.eq("squad_id", squadId);
+    const { data, error } = await q; if (error && /squad_matches/.test(error.message || "")) return []; fail(error); return data || [];
+  }
+  async function saveTeamMatch(row) {
+    if (!live) { const d = dq(); d.tm = d.tm || []; if (row.id) d.tm = d.tm.map((m) => (m.id === row.id ? { ...m, ...row } : m)); else d.tm.push({ ...row, id: uid(), created_at: new Date().toISOString() }); save(d); return; }
+    const { id, ...rest } = row;
+    const { error } = id ? await sb.from("squad_matches").update(rest).eq("id", id) : await sb.from("squad_matches").insert(rest); fail(error);
+  }
+  async function deleteTeamMatch(id) {
+    if (!live) { const d = dq(); d.tm = (d.tm || []).filter((m) => m.id !== id); save(d); return; }
+    const { error } = await sb.from("squad_matches").delete().eq("id", id); fail(error);
+  }
   async function deleteSquad(id) {
     if (!live) { const d = dq(); d.squads = d.squads.filter((x) => x.id !== id); save(d); return; }
     const { error } = await sb.from("squads").delete().eq("id", id); fail(error);
@@ -262,5 +278,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
+  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
 })();
