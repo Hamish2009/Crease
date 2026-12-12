@@ -1134,8 +1134,11 @@ async function hawkSheet() {
     cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
     const pop = (b) => {
       const el = $("lvpop"); if (!el) return;
-      el.style.borderColor = b.color; el.innerHTML = `<div style="font-size:26px;font-weight:850;color:${b.color};letter-spacing:-.02em">${esc(b.length)}</div><div style="font-size:16px;font-weight:700">${esc(b.line)}${b.kmh ? ` · <span style="color:var(--coral)">${b.kmh} km/h</span>` : ""}</div>`;
-      el.style.display = "block"; clearTimeout(pop.t); pop.t = setTimeout(() => { if ($("lvpop")) $("lvpop").style.display = "none"; }, 4500);
+      el.style.borderColor = b.color; el.innerHTML = `<div style="font-size:26px;font-weight:850;color:${b.color};letter-spacing:-.02em">${esc(b.length)}</div><div style="font-size:16px;font-weight:700">${esc(b.line)}${b.kmh ? ` · <span style="color:var(--coral)">${b.kmh} km/h</span>` : ""}</div>
+        <button id="lvnot" style="margin-top:8px;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #fff5;background:rgba(0,0,0,.4);color:#fff;font-weight:700;pointer-events:auto">✕ Not a ball</button>`;
+      el.style.pointerEvents = "auto";
+      $("lvnot").onclick = (ev) => { ev.stopPropagation(); const k = balls.lastIndexOf(b); if (k >= 0) { balls.splice(k, 1); keep(); } el.style.display = "none"; const n = balls.length - startN; $("lvcount").textContent = `${n} ball${n === 1 ? "" : "s"}`; toast("Removed"); };
+      el.style.display = "block"; clearTimeout(pop.t); pop.t = setTimeout(() => { if ($("lvpop")) $("lvpop").style.display = "none"; }, 6000);
       const n = balls.length - startN; $("lvcount").style.display = "block"; $("lvcount").textContent = `${n} ball${n === 1 ? "" : "s"}`;
       try { navigator.vibrate && navigator.vibrate(60); } catch (x) {}
     };
@@ -1348,6 +1351,7 @@ async function hawkSheet() {
     ${sm ? planCheckHtml(sm) : ""}
     <details class="card" style="background:var(--s1)"><summary style="cursor:pointer;font-weight:800">Every ball (${balls.length})</summary>
     <div style="margin-top:8px">${balls.map((b, i) => `<div class="entry" style="padding:6px 0"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:${b.color};color:#000;font-weight:800;font-size:12px;display:grid;place-items:center">${i + 1}</span><div style="flex:1;font-size:15px">${esc(b.length)} · ${esc(b.line)}${b.kmh ? ` · <b>${b.kmh} km/h</b>` : ""}${b.auto ? ' <span class="muted" style="font-size:12px">(auto)</span>' : ""}</div><button class="x" data-hdel="${i}" aria-label="Remove ball ${i + 1}">×</button></div>`).join("")}</div></details>
+    ${balls.filter((b) => b.auto).length > 1 ? `<button class="btn ghost" id="hkclrauto" style="margin-bottom:10px">Remove all ${balls.filter((b) => b.auto).length} auto-found balls</button>` : ""}
     <p class="err" id="hkerr"></p>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2>What to work on</h2>${workOnFor(sm).map((w) => `<p class="soft" style="margin:0 0 6px">• ${esc(w)}</p>`).join("")}</div>
     <button class="btn" id="hksave">Add to today's diary</button>
@@ -1359,6 +1363,7 @@ async function hawkSheet() {
     tiltDrag($("hkmap"), (t) => { if ($("hktilt")) $("hktilt").value = Math.round(t * 100); return drawMap(t); });
     $("hktilt").oninput = (ev) => { const t = ev.target.value / 100; $("hkmap").innerHTML = drawMap(t); setPref("maptilt", t.toFixed(2)); };
     $("sheet-body").querySelectorAll("[data-hdel]").forEach((b) => (b.onclick = () => { balls.splice(Number(b.dataset.hdel), 1); keep(); results(); }));
+    if ($("hkclrauto")) $("hkclrauto").onclick = () => { for (let k = balls.length - 1; k >= 0; k--) if (balls[k].auto) balls.splice(k, 1); keep(); results(); };
     $("hkf2").onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) marker(f); };
     if ($("hkclear")) $("hkclear").onclick = () => { if ($("hkclear").dataset.armed !== "1") { $("hkclear").dataset.armed = "1"; $("hkclear").textContent = "Tap again to clear this map"; return; } balls = []; keep(); intro(); };
     if ($("hkshare")) $("hkshare").onclick = () => shareRecap(balls, sm, style, pitch, hand);

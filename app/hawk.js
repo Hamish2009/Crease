@@ -135,7 +135,7 @@
   // From behind the bowler a ball travels up the screen. Before it bounces it's dropping, which slows its climb up
   // the screen; after the bounce it rises, so it climbs faster. The bounce is where that climb suddenly speeds up.
   function findBalls(frames, w, h, map, H, style, hand, opts = {}) {
-    const thr = opts.thr || 22, maxA = Math.max(30, (w * h) / 900), minA = 1;
+    const thr = opts.thr || 22, maxA = Math.max(opts.strict ? 16 : 30, (w * h) / (opts.strict ? 2000 : 900)), minA = 1;
     const cand = frames.map(() => []);
     // In high frame-rate clips the far-away ball barely moves between frames, so compare with frames a little further apart.
     const fps = frames.length > 2 ? (frames.length - 1) / (frames[frames.length - 1].t - frames[0].t || 1) : 30, S = Math.max(1, Math.round(fps / 40));
@@ -194,7 +194,11 @@
       if (tr.length < 5) { for (const p of tr.slice(1)) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = false; } continue; }
       let travel = 0; for (let q = 1; q < tr.length; q++) travel += Math.hypot(tr[q].x - tr[q - 1].x, tr[q].y - tr[q - 1].y);
       const dur = frames[tr[tr.length - 1].i].t - frames[tr[0].i].t;
-      if (travel < span * 0.2 || dur > 1.4 || dur < 0.06) { for (const p of tr.slice(1)) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = false; } continue; }
+      const ext = Math.hypot(tr[tr.length - 1].x - tr[0].x, tr[tr.length - 1].y - tr[0].y);
+      if (opts.why) opts.why({ n: tr.length, travel: +(travel / span).toFixed(2), ext: +(ext / span).toFixed(2), dur: +dur.toFixed(2) });
+      // A real delivery covers a good chunk of the pitch in a fairly straight line; jitter and hands waving don't.
+      const strictBad = opts.strict && (tr.length < 6 || travel < span * 0.35);
+      if (strictBad || travel < span * 0.2 || dur > 1.4 || dur < 0.06) { for (const p of tr.slice(1)) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = false; } continue; }
       c0.used = true; tracks.push(tr);
     }
     if (opts.debug) opts.debug({ cands: cand.reduce((a, c) => a + c.length, 0), tracks: tracks.length, lens: tracks.map((t) => t.length) });
