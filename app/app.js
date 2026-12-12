@@ -615,7 +615,7 @@ function tiltDrag(el, draw) {
   el.addEventListener("pointerdown", (ev) => { y0 = ev.clientY; t0 = t; try { el.setPointerCapture(ev.pointerId); } catch (x) {} });
   el.addEventListener("pointermove", (ev) => {
     if (y0 == null) return;
-    t = Math.max(0, Math.min(1, t0 - (ev.clientY - y0) / 160)); // drag down = flatter, drag up = more 3D
+    t = Math.max(0, Math.min(1, t0 + (ev.clientY - y0) / 160)); // drag down = tilt into 3D, drag up = flat again
     if (!raf) raf = requestAnimationFrame(() => { raf = 0; el.innerHTML = draw(t); });
   });
   const end = () => { if (y0 == null) return; y0 = null; setPref("maptilt", t.toFixed(2)); };
@@ -915,23 +915,53 @@ async function hawkSheet() {
       <canvas id="lvc" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
       <div id="lvpop" aria-live="assertive" style="position:absolute;left:10px;right:10px;top:10px;display:none;border-radius:16px;padding:12px 14px;background:rgba(0,0,0,.82);border:2px solid var(--lime);text-align:center"></div>
       <div id="lvcount" style="position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.7);border-radius:999px;padding:6px 12px;font-weight:800;font-size:14px;display:none"></div></div>
-    <p class="soft" id="lvst" style="text-align:center;margin:10px 0" aria-live="polite">Put the phone on a tripod where the umpire stands. Move or zoom it until the <b style="color:var(--lime)">outline sits on the pitch</b>: the top line on the batter's crease, the bottom line on the bowler's crease.</p>
+    <p class="soft" id="lvst" style="text-align:center;margin:10px 0" aria-live="polite">Put the phone on a tripod where the umpire stands. <b style="color:var(--lime)">Drag the outline onto the pitch</b> (the corners, or the top and bottom lines), or move the phone until it fits: the top line on the batter's crease, the bottom line on the bowler's crease.</p>
     <button class="btn" id="lvgo">Lined up: start</button>
     <button class="btn ghost" id="lvdone" style="margin-top:8px">Finish and see my map</button>
     <p class="note" style="margin-top:10px">Keep the phone still and the screen on. Nothing is recorded or uploaded: Crease only looks for the ball.</p>`;
     const v = $("lvv"), cv = $("lvc"); v.srcObject = stream; try { await v.play(); } catch (x) {}
     const box = () => { const r = v.getBoundingClientRect(), vw = v.videoWidth || 1, vh = v.videoHeight || 1, k = Math.min(r.width / vw, r.height / vh); return { r, k, ox: (r.width - vw * k) / 2, oy: (r.height - vh * k) / 2, vw, vh }; };
-    const guidePx = () => { const vw = v.videoWidth || 1, vh = v.videoHeight || 1; return GUIDE.map(([x, y]) => [x * vw, y * vh]); };
+    // The outline can be dragged to fit the pitch: grab a corner, or the top or bottom line. Remembered on this phone.
+    let gd = GUIDE.map((p) => p.slice()); try { const s = JSON.parse(pref("liveguide", "null")); if (Array.isArray(s) && s.length === 4 && s.every((p) => p.length === 2 && p.every((n) => n >= 0 && n <= 1))) gd = s; } catch (x) {}
+    const guidePx = () => { const vw = v.videoWidth || 1, vh = v.videoHeight || 1; return gd.map(([x, y]) => [x * vw, y * vh]); };
     const drawGuide = () => {
       const b = box(), dpr = window.devicePixelRatio || 1; cv.width = b.r.width * dpr; cv.height = b.r.height * dpr;
       const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, b.r.width, b.r.height);
       const P = ([x, y]) => [b.ox + x * b.k, b.oy + y * b.k], q = guidePx().map(P);
       g.strokeStyle = running ? "rgba(200,240,49,.55)" : "#C8F031"; g.lineWidth = running ? 2 : 3; g.setLineDash(running ? [6, 6] : []);
       g.beginPath(); q.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.setLineDash([]);
+      if (!running) {
+        g.fillStyle = "#C8F031"; g.strokeStyle = "#000"; g.lineWidth = 2;
+        for (const [x, y] of q) { g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill(); g.stroke(); }
+        for (const [i, j] of [[0, 1], [3, 2]]) { const mx = (q[i][0] + q[j][0]) / 2, my = (q[i][1] + q[j][1]) / 2; g.beginPath(); g.roundRect ? g.roundRect(mx - 22, my - 8, 44, 16, 8) : g.rect(mx - 22, my - 8, 44, 16); g.fill(); g.stroke(); g.fillStyle = "#000"; g.fillRect(mx - 10, my - 1, 20, 2); g.fillStyle = "#C8F031"; }
+      }
       const c = HAWK.calibrate(guidePx(), pitch);
       if (c) for (const [name, a0, , col] of HAWK.zones(style, pitch)) { const y = a0 - 1.22, D = pitch - 2.44; if (y <= 0 || y >= D) continue; const [x1, y1] = P(HAWK.apply(c.toImage, -1.32, y)), [x2, y2] = P(HAWK.apply(c.toImage, 1.32, y)); g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.globalAlpha = 1; g.fillStyle = col; g.font = "700 11px system-ui"; g.fillText(name, x2 + 4, y2 + 4); }
     };
     v.addEventListener("loadedmetadata", drawGuide); addEventListener("resize", drawGuide); setTimeout(drawGuide, 600);
+    // Dragging the outline (before starting only).
+    cv.style.pointerEvents = "auto"; cv.style.touchAction = "none";
+    let drag = null;
+    const toPic = (ev) => { const b = box(), r = cv.getBoundingClientRect(); return [(ev.clientX - r.left - b.ox) / (b.vw * b.k), (ev.clientY - r.top - b.oy) / (b.vh * b.k)]; };
+    cv.addEventListener("pointerdown", (ev) => {
+      if (running) return;
+      const b = box(), [px, py] = toPic(ev), sx = b.vw * b.k, sy = b.vh * b.k;
+      const d = (x, y) => Math.hypot((x - px) * sx, (y - py) * sy);
+      let best = null, bd = 44;
+      gd.forEach(([x, y], i) => { const dd = d(x, y); if (dd < bd) { bd = dd; best = { corners: [i] }; } });
+      for (const [i, j] of [[0, 1], [3, 2]]) { const dd = d((gd[i][0] + gd[j][0]) / 2, (gd[i][1] + gd[j][1]) / 2); if (dd < bd) { bd = dd; best = { corners: [i, j], edge: true }; } }
+      if (!best) return;
+      drag = { ...best, x: px, y: py, start: gd.map((p) => p.slice()) }; try { cv.setPointerCapture(ev.pointerId); } catch (x) {} ev.preventDefault();
+    });
+    cv.addEventListener("pointermove", (ev) => {
+      if (!drag) return;
+      const [px, py] = toPic(ev), dx = px - drag.x, dy = py - drag.y, cl = (n) => Math.max(0, Math.min(1, n));
+      for (const i of drag.corners) gd[i] = [cl(drag.start[i][0] + (drag.edge ? 0 : dx)), cl(drag.start[i][1] + dy)];
+      if (gd[0][1] > gd[3][1] - 0.08) { gd[0][1] = gd[1][1] = Math.min(gd[0][1], gd[3][1] - 0.08); } // keep the far end above the near end
+      drawGuide();
+    });
+    const endDrag = () => { if (!drag) return; drag = null; setPref("liveguide", JSON.stringify(gd.map((p) => p.map((n) => +n.toFixed(4))))); };
+    cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
     const pop = (b) => {
       const el = $("lvpop"); if (!el) return;
       el.style.borderColor = b.color; el.innerHTML = `<div style="font-size:26px;font-weight:850;color:${b.color};letter-spacing:-.02em">${esc(b.length)}</div><div style="font-size:16px;font-weight:700">${esc(b.line)}${b.kmh ? ` · <span style="color:var(--coral)">${b.kmh} km/h</span>` : ""}</div>`;
@@ -976,7 +1006,7 @@ async function hawkSheet() {
       const c = document.createElement("canvas"); c.width = w; c.height = h;
       roi = { c, g: c.getContext("2d", { willReadFrequently: true }), x0, y0, x1, y1, w, h, sc };
       running = true; buf = []; lastT = -9; drawGuide(); loop(); timer = setInterval(check, 700);
-      $("lvst").innerHTML = "Watching for balls… Bowl away. Each ball's length, line and speed will pop up here.";
+      cv.style.pointerEvents = "none"; $("lvst").innerHTML = "Watching for balls… Bowl away. Each ball's length, line and speed will pop up here.";
       $("lvgo").textContent = "Watching…"; $("lvgo").disabled = true;
     };
     $("lvdone").onclick = () => { stop(); removeEventListener("resize", drawGuide); results(); };
@@ -1116,7 +1146,7 @@ async function hawkSheet() {
     ${sm ? `<div class="stats" style="margin-bottom:12px"><div class="stat"><b>${sm.n}</b><span>balls</span></div><div class="stat"><b style="color:#46D17A">${sm.good}%</b><span>good length</span></div><div class="stat"><b style="color:var(--lime)">${sm.channel}%</b><span>stumps or channel</span></div></div>
     ${(() => { const sp = balls.map((b) => b.kmh).filter(Boolean); return sp.length ? `<div class="stats" style="margin:-4px 0 12px"><div class="stat"><b style="color:var(--coral)">${Math.max(...sp)}</b><span>top km/h</span></div><div class="stat"><b>${Math.round(sp.reduce((x, y) => x + y, 0) / sp.length)}</b><span>average km/h</span></div><div class="stat"><b>${sp.length}</b><span>balls timed</span></div></div>` : ""; })()}` : `<p class="empty">No balls yet.</p>`}
     <div class="card" style="background:var(--s1);padding:10px"><div id="hkmap" style="touch-action:none;cursor:ns-resize;user-select:none">${HAWK.mapSVG(balls, style, pitch, hand, { numbers: true, tilt: mapTilt() })}</div>
-    <p class="note" style="text-align:center;margin:6px 0 0">↕ Drag the map to tilt it: down to look at the ground, up for 3D</p></div>
+    <p class="note" style="text-align:center;margin:6px 0 0">↕ Drag the map down to tilt it into 3D, up to flatten it</p></div>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:10px">Line</h2>${HAWK.lineBars(balls, hand)}</div>` : ""}
     ${sm ? planCheckHtml(sm) : ""}
     <details class="card" style="background:var(--s1)"><summary style="cursor:pointer;font-weight:800">Every ball (${balls.length})</summary>
