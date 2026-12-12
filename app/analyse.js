@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=49";
+import { trackBall } from "./ball.js?v=50";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -63,7 +63,20 @@ function smooth(frames) {
 }
 
 // Read the clip frame by frame and track the body. opts: { arm: "right" | "left" }
+// Wrapper: turns crashes with no message (common on iPhones when memory runs out) into something we can read,
+// and says which step it was on.
+let stage = "starting";
 export async function analyse(file, opts, progress) {
+  stage = "starting";
+  const prog = (msg, f) => { stage = msg; progress(msg, f); };
+  try { return await analyseInner(file, opts, prog); }
+  catch (e) {
+    const m = e && e.message ? e.message : String(e || "");
+    if (/^(Couldn't|Keep clips|That clip|That video|Body tracking|Make sure)/.test(m)) throw e; // already a friendly message
+    throw new Error(`Something went wrong at "${String(stage).replace(/…$/, "")}". ${/memory|abort|wasm|OOM/i.test(m) ? "Your phone ran out of memory: close other apps, use a shorter clip (just the run-up and delivery) and try again." : "Try a shorter clip, or close the app fully and try again."} (Details: ${m.slice(0, 140) || "no message"})`);
+  }
+}
+async function analyseInner(file, opts, progress) {
   progress("Loading body tracking (first time can take a minute)…", 0.02);
   const lm = await Promise.race([getLandmarker(), new Promise((_, rej) => setTimeout(() => rej(new Error("Body tracking didn't load. Check your internet, close the app fully and try again.")), 90000))]);
   progress("Opening your video…", 0.04);
@@ -138,14 +151,14 @@ export async function analyse(file, opts, progress) {
   // Run-up pass: the 3 seconds before the delivery stride at 30 frames a second (quick model), for stride rhythm,
   // speeding up or slowing down, and whether the bowler jumps (bounds) into the crease or runs straight through.
   let runF = [];
-  if (!bat && !spd) {
+  if (!bat && !spd) try {
     const r0 = Math.max(0, tr - 3.2), r1 = Math.max(0, tr - 0.65);
     if (r1 - r0 >= 0.8) {
       const k0 = track.filter((x) => x.t <= r0 + 0.05).pop() || track[0]; if (k0) ref = { ...k0.ref };
       const rs = Math.max(1 / Math.min(fps, 30), (r1 - r0) / 80);
       for (let t = r0; t <= r1 + 1e-6; t += rs) { runF.push(await grab(t)); progress("Studying your run-up…", 0.5 + 0.08 * ((t - r0) / (r1 - r0))); }
     }
-  }
+  } catch (e) { runF = []; /* run-up is a bonus */ }
   // Start pass 2 from where the bowler was just before that moment.
   { const t0 = Math.max(0, tr - (opts.mode === "bat" ? 0.4 : 0.7)); const k = track.filter((x) => x.t <= t0 + 0.05).pop() || track[0]; ref = k ? { ...k.ref } : ref; }
   // Pass 2: only around the key moment, at the clip's own frame rate (up to 120 a second) with the more accurate model.
@@ -156,7 +169,8 @@ export async function analyse(file, opts, progress) {
   const step = Math.max(1 / Math.min(fps, 120), (t1 - t0) / 90); // at most about 90 frames, so phones stay quick
   if (!bat) cap = []; // small grey copies of each frame, to find the ball after release
   for (let t = t0; t <= t1 + 1e-6; t += step) {
-    frames.push(await grab(t));
+    try { frames.push(await grab(t)); }
+    catch (e) { if (det === lm) throw e; det = lm; frames.length = 0; if (cap) cap.length = 0; t = t0 - step; continue; } // detailed tracker failed (often memory): redo with the quick one
     progress(bat ? "Measuring your shot…" : spd ? "Following the ball…" : "Measuring your action…", 0.5 + 0.45 * ((t - t0) / (t1 - t0 || 1)));
   }
   progress("Measuring…", 0.95);
@@ -170,7 +184,7 @@ export async function analyse(file, opts, progress) {
     const real = res.runup.tips.filter((t) => t[0] !== "Good run-up");
     if (real.length) { res.tips = res.tips.filter((t) => t[0] !== "Solid action").concat(real).slice(0, 4); }
   }
-  res.image = await snapshot(v, frames[res.releaseIdx], res, W, H, opts);
+  try { res.image = await snapshot(v, frames[res.releaseIdx], res, W, H, opts); } catch (e) { res.image = ""; }
   cleanup();
   return res;
 }
