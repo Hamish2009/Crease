@@ -1177,12 +1177,14 @@ async function hawkSheet() {
     <div class="f"><span>Batter</span><div style="display:flex;gap:8px">${chip("hh", "right", hand, "Right-handed")}${chip("hh", "left", hand, "Left-handed")}</div></div>
     <button class="btn" id="hklive" style="margin-bottom:8px">📡 Live mode: stats after every ball</button>
     <label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Use a video I've filmed<input id="hkf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
-    ${balls.length ? `<button class="btn ghost" id="hkres" style="margin-top:8px">See today's map (${balls.length} balls)</button>` : ""}
+    ${balls.length ? `<div class="card" style="background:var(--s1);margin-top:10px"><p class="soft" style="margin:0 0 8px">Today's map already has <b>${balls.length} ball${balls.length === 1 ? "" : "s"}</b> from earlier. New balls get added to it.</p>
+      <div class="row2"><button class="btn ghost" id="hkres" style="min-height:44px">See today's map</button><button class="btn ghost" id="hkfresh" style="min-height:44px">Start fresh</button></div></div>` : ""}
     <p class="note" style="margin-top:12px">Your video stays on this phone.</p>`;
     $("hkp").onchange = () => { pitch = Number($("hkp").value); setPref("pitch", String(pitch)); };
     $("sheet-body").querySelectorAll("[data-hs]").forEach((b) => (b.onclick = () => { style = b.dataset.hs; setPref("hawkStyle", style); intro(); }));
     $("sheet-body").querySelectorAll("[data-hh]").forEach((b) => (b.onclick = () => { hand = b.dataset.hh; setPref("hawkHand", hand); intro(); }));
     if ($("hkres")) $("hkres").onclick = results;
+    if ($("hkfresh")) $("hkfresh").onclick = () => { balls = []; keep(); toast("Cleared. Fresh map."); intro(); };
     $("hkf").onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) marker(f); };
     $("hklive").onclick = () => live();
   };
