@@ -999,6 +999,7 @@ async function hawkSheet() {
       if (c) for (const [name, a0, , col] of HAWK.zones(style, pitch)) { const y = a0 - 1.22, D = pitch - 2.44; if (y <= 0 || y >= D) continue; const [x1, y1] = P(HAWK.apply(c.toImage, -1.32, y)), [x2, y2] = P(HAWK.apply(c.toImage, 1.32, y)); g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.globalAlpha = 1; g.fillStyle = col; g.font = "700 11px system-ui"; g.fillText(name, x2 + 4, y2 + 4); }
     };
     v.addEventListener("loadedmetadata", drawGuide); addEventListener("resize", drawGuide); setTimeout(drawGuide, 600);
+    const toTop = () => { try { $("lvwrap").scrollIntoView({ block: "start" }); } catch (x) {} }; toTop(); setTimeout(toTop, 300);
     // Dragging the outline (before starting only).
     cv.style.pointerEvents = "auto"; cv.style.touchAction = "none";
     let drag = null;
