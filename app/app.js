@@ -207,9 +207,9 @@ function home() {
   <button class="card" data-act="hawk" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
     <span style="flex:none;width:48px;height:48px;border-radius:16px;background:#46D17A;display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2h8l3 20H5z"/><circle cx="12" cy="12" r="1.6" fill="#000"/><circle cx="10" cy="16" r="1.6" fill="#000"/></svg></span>
     <span style="flex:1"><b style="font-size:17px">Pitch map</b><br><span class="muted" style="font-size:14px">Hawk-Eye for your nets. See where every ball landed.</span></span><span aria-hidden="true" style="font-size:22px;color:#46D17A">→</span></button>
-  <button class="card" data-act="breathe" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
+  <button class="card" data-act="mindset" style="display:flex;width:100%;align-items:center;gap:14px;text-align:left;border:1px solid #2C3631">
     <span style="flex:none;width:48px;height:48px;border-radius:16px;background:var(--sky);display:grid;place-items:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/></svg></span>
-    <span style="flex:1"><b style="font-size:17px">Breathe and reset</b><br><span class="muted" style="font-size:14px">One minute to calm nerves before you bat or bowl.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--sky)">→</span></button>
+    <span style="flex:1"><b style="font-size:17px">Mindset</b><br><span class="muted" style="font-size:14px">Routines, breathing, match-day prep and bouncing back.</span></span><span aria-hidden="true" style="font-size:22px;color:var(--sky)">→</span></button>
   <div class="card"><h2>This week</h2><div class="stats">
     <div class="stat"><b>${L.n7}</b><span>sessions</span></div><div class="stat"><b>${fmt(L.acute)}</b><span>overs</span></div><div class="stat"><b>${Math.round(L.mins7 / 6) / 10}</b><span>hours</span></div></div></div>
   <div class="card"><h2>Last entry</h2>${lastS ? entryHtml(lastS, false) : `<p class="empty" style="padding:8px">Nothing logged yet. Tap <b style="color:var(--lime)">+</b> after your next session.</p>`}</div>`;
@@ -773,6 +773,120 @@ async function leaderSheet() {
   openSheet(""); draw();
 }
 
+// ---------- mindset: how pros get their head right ----------
+const ROUTINE_DEFAULT = { reset: "Walk back slowly and let out one long breath", focus: "Pick one small target", word: "Smooth" };
+const PREP = [
+  ["Night before", ["Pack my bag (whites, boots, gear, water, snacks)", "Lights out at a decent time", "Picture my best over or innings for 2 minutes"]],
+  ["Morning", ["Proper breakfast and a big drink of water", "Read my routine and my trigger word", "Leave early so I'm not rushed"]],
+  ["At the ground", ["Full warm-up: jog, stretches, sprints", "A few balls or throwdowns at match pace", "Box breathing for 1 minute"]],
+  ["Before I bat or bowl", ["One clear plan (e.g. hit the top of off, or watch the ball and play late)", "Say my trigger word", "Only the next ball counts"]],
+];
+function mindsetSheet() {
+  const home = () => {
+    $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Mindset</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <p class="soft" style="margin-top:0">At the top level, everyone has skill. What separates the best is what's going on between their ears: routines, staying calm, and forgetting the last ball fast.</p>
+    ${[["breathe", "Breathe and reset", "One minute to calm nerves", "var(--sky)"], ["routine", "My pre-ball routine", "The same 3 steps before every ball", "var(--lime)"], ["prep", "Match-day prep", "A checklist from the night before to your first ball", "var(--gold)"], ["mistake", "After a bad ball or getting out", "Reset in 10 seconds", "var(--coral)"], ["visual", "Picture it", "A guided 2-minute visualisation", "#46D17A"], ["reflect", "After the game", "3 quick questions, saved to your diary", "#B08CFF"], ["pros", "What the best players do", "6 habits of a strong mind", "var(--ink)"]]
+      .map(([k, t, d, c]) => `<button class="card" data-ms="${k}" style="display:flex;width:100%;align-items:center;gap:12px;text-align:left;background:var(--s1);margin-bottom:8px;border:1px solid var(--line)"><span style="flex:none;width:10px;height:40px;border-radius:5px;background:${c}"></span><span style="flex:1"><b>${t}</b><br><span class="muted" style="font-size:14px">${d}</span></span><span aria-hidden="true" style="color:var(--mut);font-size:20px">→</span></button>`).join("")}`;
+    $("sheet-body").querySelectorAll("[data-ms]").forEach((b) => (b.onclick = () => { const k = b.dataset.ms; if (k === "breathe") breatheSheet(); else views[k](); }));
+  };
+  const back = `<button class="link" id="msback" style="padding:0;min-height:36px">← Mindset</button>`;
+  const wireBack = () => { if ($("msback")) $("msback").onclick = home; };
+  const views = {
+    routine() {
+      let r = ROUTINE_DEFAULT; try { r = { ...r, ...JSON.parse(pref("routine", "{}")) }; } catch (x) {}
+      $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">My pre-ball routine</h2><button class="close" data-close aria-label="Close">×</button></div>${back}
+      <p class="soft">Top players do the same thing before every ball. It clears the last ball out and gets you ready for this one. Make yours:</p>
+      <label class="f">1. Reset (between balls)<input id="rr" maxlength="80" value="${esc(r.reset)}"></label>
+      <label class="f">2. Focus (just before the ball)<input id="rf" maxlength="80" value="${esc(r.focus)}"></label>
+      <label class="f">3. Trigger word (one word you say to yourself)<input id="rw" maxlength="20" value="${esc(r.word)}"></label>
+      <p class="muted" style="font-size:14px">Ideas: batters often watch the bowler's hand and say "watch" or "ball". Bowlers often look at their target and say "smooth", "hit it" or "top of off".</p>
+      <button class="btn" id="rsave">Save my routine</button>
+      <div class="card" style="background:var(--s1);margin-top:12px;border:2px solid var(--lime)"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em">READ THIS BEFORE YOU PLAY</div>
+      <p style="margin:8px 0 4px"><b>1.</b> ${esc(r.reset)}</p><p style="margin:0 0 4px"><b>2.</b> ${esc(r.focus)}</p><p style="margin:0;font-size:22px;font-weight:800;color:var(--lime)">"${esc(r.word)}"</p></div>`;
+      wireBack();
+      $("rsave").onclick = () => { setPref("routine", JSON.stringify({ reset: $("rr").value.trim() || ROUTINE_DEFAULT.reset, focus: $("rf").value.trim() || ROUTINE_DEFAULT.focus, word: $("rw").value.trim() || ROUTINE_DEFAULT.word })); toast("Routine saved"); views.routine(); };
+    },
+    prep() {
+      let done = {}; try { const d = JSON.parse(pref("prep", "{}")); if (d.day === today()) done = d.done || {}; } catch (x) {}
+      const total = PREP.reduce((a, [, xs]) => a + xs.length, 0), n = Object.values(done).filter(Boolean).length;
+      $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Match-day prep</h2><button class="close" data-close aria-label="Close">×</button></div>${back}
+      <p class="soft">Good preparation means fewer things to worry about, so your head is free for cricket. Ticks reset each day.</p>
+      <p style="font-weight:800;color:var(--lime)">${n} of ${total} done</p>
+      ${PREP.map(([title, xs], gi) => `<div class="daytitle">${title}</div><div class="card" style="background:var(--s1);padding:4px 14px">${xs.map((x, i) => { const k = gi + "-" + i, on = !!done[k]; return `<label style="display:flex;gap:12px;align-items:center;padding:10px 0;min-height:44px;border-top:${i ? "1px solid var(--s2)" : "0"}"><input type="checkbox" data-pk="${k}" ${on ? "checked" : ""} style="width:22px;height:22px;flex:none"><span style="${on ? "text-decoration:line-through;color:var(--mut)" : ""}">${esc(x)}</span></label>`; }).join("")}</div>`).join("")}`;
+      wireBack();
+      $("sheet-body").querySelectorAll("[data-pk]").forEach((c) => (c.onchange = () => { done[c.dataset.pk] = c.checked; setPref("prep", JSON.stringify({ day: today(), done })); views.prep(); }));
+    },
+    mistake() {
+      let r = ROUTINE_DEFAULT; try { r = { ...r, ...JSON.parse(pref("routine", "{}")) }; } catch (x) {}
+      $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">After a bad ball</h2><button class="close" data-close aria-label="Close">×</button></div>${back}
+      <p class="soft">Everyone bowls bad balls and gets out. The best players just move on faster. Use the 3 Rs:</p>
+      ${[["Recognise", "Notice it: “that was a bad ball” or “I'm angry”. Naming it takes the sting out.", "var(--coral)"], ["Release", "Let it go with something physical: a long breath out, wipe the ball on your pants, or adjust your gloves.", "var(--gold)"], ["Refocus", `Back to your routine and your word: "${r.word}". Only the next ball counts.`, "var(--lime)"]]
+        .map(([t, d, c], i) => `<div class="card" style="background:var(--s1);border-left:6px solid ${c}"><b style="font-size:18px;color:${c}">${i + 1}. ${t}</b><p class="soft" style="margin:6px 0 0">${esc(d)}</p></div>`).join("")}
+      <div class="card" style="background:var(--s1)"><b>Got out?</b><p class="soft" style="margin:6px 0 0">Give yourself 5 minutes to be annoyed. Then ask one question: "What's one thing I'd do differently?" Write it in your diary, and you're done with it.</p></div>
+      <button class="btn" id="mbreath">Do a long breath out now</button>`;
+      wireBack();
+      $("mbreath").onclick = () => { setPref("breath", "calm"); breatheSheet(); };
+    },
+    visual() {
+      const steps = [
+        ["Get comfy", "Sit or lie down. Close your eyes. Take three slow breaths."],
+        ["See the ground", "Picture where you're playing: the pitch, the grass, the sounds, the weather."],
+        ["Your routine", "See yourself doing your pre-ball routine, calm and in control."],
+        ["Your best ball", "Watch yourself bowl your best ball or play your best shot. See it in slow motion, then full speed. Feel it."],
+        ["Again", "Do it twice more. Same smooth action, same great result."],
+        ["Something goes wrong", "Now picture a bad ball, or getting beaten. See yourself breathe out, reset, and nail the next one."],
+        ["Open your eyes", "Take one big breath. You're ready."],
+      ];
+      let i = -1, timer = null;
+      const show = () => {
+        clearTimeout(timer);
+        if (!$("vstep")) return;
+        if (i >= steps.length) { $("vstep").innerHTML = `<b style="font-size:22px;color:var(--lime)">Done.</b><p class="soft">Do this the night before a game, or while you wait to bat.</p>`; $("vgo").textContent = "Start again"; i = -1; return; }
+        const [t, d] = steps[i];
+        $("vstep").innerHTML = `<div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em">STEP ${i + 1} OF ${steps.length}</div><b style="font-size:22px">${t}</b><p class="soft" style="font-size:18px">${d}</p>`;
+        timer = setTimeout(() => { i++; show(); }, 17000);
+      };
+      $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Picture it</h2><button class="close" data-close aria-label="Close">×</button></div>${back}
+      <p class="soft">Lots of top players picture their game before they play. Your brain practises without your body. About 2 minutes, and it moves on by itself.</p>
+      <div class="card" id="vstep" style="background:var(--s1);min-height:160px" aria-live="polite"><p class="soft" style="margin:0">Tap start when you're settled.</p></div>
+      <div class="row2"><button class="btn ghost" id="vnext">Next</button><button class="btn" id="vgo">Start</button></div>`;
+      wireBack();
+      $("vgo").onclick = () => { i = 0; $("vgo").textContent = "Restart"; show(); };
+      $("vnext").onclick = () => { i = Math.min(steps.length, i + 1); show(); };
+    },
+    reflect() {
+      $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">After the game</h2><button class="close" data-close aria-label="Close">×</button></div>${back}
+      <p class="soft">Two minutes now beats a week of replaying it in your head. Win or lose, answer these:</p>
+      <label class="f">What went well?<textarea id="q1" maxlength="300" rows="2"></textarea></label>
+      <label class="f">What did I learn?<textarea id="q2" maxlength="300" rows="2"></textarea></label>
+      <label class="f">One thing to work on next time<textarea id="q3" maxlength="200" rows="2"></textarea></label>
+      <p class="err" id="qerr"></p><button class="btn" id="qsave">Save to my diary</button>`;
+      wireBack();
+      $("qsave").onclick = async () => {
+        const a = $("q1").value.trim(), b = $("q2").value.trim(), c = $("q3").value.trim();
+        if (!a && !b && !c) return ($("qerr").textContent = "Write at least one answer.");
+        try { const had = await addToToday(["Reflection", a && `went well: ${a}`, b && `learnt: ${b}`].filter(Boolean).join(" · "), { kind: "match" }, c || null); closeSheet(); render(); toast(had ? "Added to today's session" : "Saved to your diary"); }
+        catch (x) { $("qerr").textContent = "Could not save. Try again."; }
+      };
+    },
+    pros() {
+      const H = [
+        ["Process, not results", "They focus on what they can do this ball (a good line, watching the ball), not the score or what people think."],
+        ["Control the controllables", "Weather, umpires and the pitch aren't up to you. Your effort, attitude and preparation are."],
+        ["The same routine, every ball", "A routine is a reset button. It makes ball 1 and ball 100 feel the same."],
+        ["Talk to yourself like a coach", "Short, positive cues (“watch it”, “smooth”) beat “don't stuff this up”."],
+        ["Short memory", "Great ball or terrible ball, it's gone. They treat every ball as a fresh start."],
+        ["Prepare so you can relax", "Doing the work in training and packing the night before means there's less to worry about on game day."],
+      ];
+      $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">What the best players do</h2><button class="close" data-close aria-label="Close">×</button></div>${back}
+      ${H.map(([t, d], i) => `<div class="card" style="background:var(--s1)"><b style="font-size:17px">${i + 1}. ${t}</b><p class="soft" style="margin:6px 0 0">${esc(d)}</p></div>`).join("")}
+      <p class="note">Feeling really nervous, down or stressed a lot of the time? Talk to a parent, coach or someone you trust. That's what strong players do too.</p>`;
+      wireBack();
+    },
+  };
+  openSheet(""); home();
+}
+
 // ---------- bowl faster: drills to add to My drills ----------
 const FASTER = "Bowling faster";
 const SPEED_DRILLS = [
@@ -1267,6 +1381,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "analyse") analyseSheet();
   else if (a === "speed") speedSheet();
   else if (a === "breathe") breatheSheet();
+  else if (a === "mindset") mindsetSheet();
   else if (a === "hawk") hawkSheet();
   else if (a === "leader") leaderSheet();
   else if (a === "newsquad") newSquadSheet();
