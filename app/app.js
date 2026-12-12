@@ -206,6 +206,58 @@ function setupView(root, editing) {
   };
 }
 
+// After game day: ask how it went (until PlayHQ fills it in by itself).
+function gameCard() {
+  const ph = pref("phase", ""), t = today(), dow = (new Date().getDay() + 6) % 7, g = gameDay(), hr = new Date().getHours();
+  if (!(ph === "pre" || ph === "comp")) return "";
+  const gameToday = dow === g && hr >= 15, gameYday = (g + 1) % 7 === dow;
+  if (!gameToday && !gameYday) return "";
+  const gd = gameToday ? t : addDays(t, -1);
+  if (S.sessions.some((s) => s.kind === "match" && s.day === gd) || pref("gameasked", "") === gd) return "";
+  return `<div class="card" style="background:linear-gradient(135deg,#2e2608,#141a10);border:1px solid #F5C45166"><div style="display:flex;gap:12px;align-items:center"><span style="font-size:30px" aria-hidden="true">🏏</span><div style="flex:1"><h2 style="margin:0">How was your game${gameToday ? " today" : " yesterday"}?</h2><p class="soft" style="margin:2px 0 0;font-size:14px">Log your runs, wickets and how you felt. It's how Crease learns when you play your best.</p></div></div>
+    <div class="row2" style="margin-top:12px"><button class="btn" data-act="logmatch" data-v="${gd}">Log my game</button><button class="btn ghost" data-act="nogame" data-v="${gd}">Didn't play</button></div></div>`;
+}
+// Primer day: a nudge on the home screen.
+function primerCard() {
+  const ph = pref("phase", ""); if (S.isAdmin === false || !(ph === "pre" || ph === "comp")) return "";
+  const dow = (new Date().getDay() + 6) % 7; if ((gameDay() + 6) % 7 !== dow) return "";
+  if (S.workouts.some((w) => w.plan === "primer" && w.day === today())) return `<div class="alert"><span class="dot" style="background:#FFD23F"></span><div><b>Primed.</b> Big sleep tonight, pack your bag, and go get 'em tomorrow.</div></div>`;
+  return `<button class="cta" data-act="workout" data-v="primer:P" style="background:linear-gradient(135deg,#FFD23F,#F5C451)"><span>⚡ Primer day: game tomorrow<small>20 minutes to feel sharp, not sore</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`;
+}
+// What your best games have in common, from the matches you log.
+function bestWhen() {
+  const ms = S.sessions.filter((s) => s.kind === "match" && s.extra && (s.extra.runs !== undefined || s.extra.wkts !== undefined));
+  if (ms.length < 3) return `<div class="card" style="background:var(--s1)"><h2>🔍 When you play your best</h2><p class="soft" style="margin:0">Log ${3 - ms.length} more match${3 - ms.length === 1 ? "" : "es"} with your runs or wickets and Crease starts spotting what your best games have in common: sleep, rest, readiness, the primer and your workload.</p></div>`;
+  const bat = ms.filter((s) => s.extra.runs !== undefined).length >= ms.filter((s) => s.extra.wkts !== undefined).length;
+  const score = (s) => bat ? s.extra.runs : s.extra.wkts, unit = bat ? "runs" : "wickets";
+  const use = ms.filter((s) => (bat ? s.extra.runs : s.extra.wkts) !== undefined);
+  const ck = (d) => S.checkins.find((c) => c.day === d);
+  const did = (d) => S.sessions.some((s) => s.day === d) || S.workouts.some((w) => w.day === d);
+  const overs7 = (d) => S.sessions.filter((s) => s.day < d && s.day >= addDays(d, -7)).reduce((x, s) => x + (num(s.overs) || 0), 0);
+  const L = load();
+  const tests = [
+    ["you slept 8+ hours the night before", (s) => { const c = ck(s.day); return c ? num(c.sleep_hours) >= 8 : null; }],
+    ["your readiness was 67% or higher", (s) => { const c = ck(s.day); if (!c) return null; const r = num(c.readiness) ?? readinessOf(c); return r >= 67; }],
+    ["you did the primer the day before", (s) => S.workouts.some((w) => w.plan === "primer" && w.day === addDays(s.day, -1))],
+    ["you rested the day before", (s) => !did(addDays(s.day, -1))],
+    ["your overs that week stayed under your limit", (s) => overs7(s.day) <= L.target],
+    ["you were in a good mood going in", (s) => { const c = ck(s.day); return c && c.mood ? num(c.mood) >= 4 : null; }]
+  ];
+  const avg = (xs) => xs.reduce((x, s) => x + score(s), 0) / xs.length;
+  const found = [];
+  for (const [txt, f] of tests) {
+    const yes = use.filter((s) => f(s) === true), no = use.filter((s) => f(s) === false);
+    if (yes.length < 2 || no.length < 1) continue;
+    const ay = avg(yes), an = avg(no), diff = ay - an;
+    if (Math.abs(diff) < (bat ? 5 : 0.5)) continue;
+    found.push({ txt, ay, an, diff });
+  }
+  found.sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff));
+  const f1 = (n) => (bat ? Math.round(n) : Math.round(n * 10) / 10);
+  const lines = found.slice(0, 3).map((x) => `<li style="margin-bottom:6px">${x.diff > 0 ? "✅" : "⚠️"} When ${x.txt}, you average <b>${f1(x.ay)} ${unit}</b> vs ${f1(x.an)} when you don't.</li>`);
+  return `<div class="card" style="background:var(--s1)"><h2>🔍 When you play your best</h2>
+    ${lines.length ? `<ul style="padding-left:6px;list-style:none;margin:8px 0 0">${lines.join("")}</ul><p class="note" style="margin:6px 0 0">From your last ${use.length} matches. The more games you log (with check-ins), the more Crease can tell you.</p>` : `<p class="soft" style="margin:0">No clear pattern yet from ${use.length} matches. Keep logging games and daily check-ins, and it'll show up.</p>`}</div>`;
+}
 function home() {
   if (S.profile.role === "coach") return coachHome();
   const t = today(), c = S.checkins.find((x) => x.day === t), L = load();
@@ -220,6 +272,8 @@ function home() {
   return `<div class="top">${logo}<span class="hello">${greet}, ${first}</span></div>
   ${c ? "" : `<button class="cta" data-act="checkin"><span>Daily check-in<small>30 seconds · how did you sleep and feel?</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`}
   ${coachMsgCard()}
+  ${gameCard()}
+  ${primerCard()}
   ${streakStrip()}
   <div class="rings">
     <button class="ring" data-act="checkin" aria-label="Readiness ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
@@ -1338,6 +1392,7 @@ async function weekSheet() {
     <p class="muted" style="margin-top:0">This week (from ${nice(ws)}) vs last week</p>
     <div class="card" style="background:var(--s1)"><h2>Training</h2>${row("Sessions", sessions)}${row("Overs bowled", overs)}${row("Gym workouts", gym)}${row("Fastest ball", fast, " km/h")}${lb}</div>
     ${tech}
+    ${bestWhen()}
     ${lastGoal ? `<div class="card" style="background:var(--s1)"><h2>Last week's goal</h2><p style="margin:0 0 10px">"${esc(lastGoal)}"</p><div style="display:flex;gap:8px">${["Nailed it", "Partly", "Not this time"].map((x) => `<button class="btn ${goal.result === x ? "" : "ghost"}" data-gr="${x}" style="flex:1;min-height:44px;font-size:14px">${x}</button>`).join("")}</div></div>` : ""}
     <div class="card" style="background:var(--s1)"><h2>${thisGoal ? "This week's goal" : "Set a goal for this week"}</h2>
       <label class="f" style="margin:0 0 10px">One thing you'll work on<input id="wkg" maxlength="100" value="${esc(thisGoal || "")}" placeholder="e.g. Land with a firm front leg every ball"></label>
@@ -2011,8 +2066,8 @@ function checkinSheet() {
   };
 }
 
-function logSheet(edit) {
-  const v = edit ? { ...edit } : { day: today(), kind: "nets", minutes: "", overs: "", effort: null, went_well: "", work_on: "" };
+function logSheet(edit, preset) {
+  const v = edit ? { ...edit } : { day: (preset && preset.day) || today(), kind: (preset && preset.kind) || "nets", minutes: "", overs: "", effort: null, went_well: "", work_on: "" };
   const ex = { ...(v.extra || {}) };
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">${edit ? "Edit entry" : "Log a session"}</h2><button class="close" data-close aria-label="Close">×</button></div>
   <div class="f"><span>What was it?</span><div class="chips" id="lk">${Object.entries(KINDS).map(([k, [l]]) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === v.kind}">${l}</button>`).join("")}</div></div>
@@ -2026,6 +2081,10 @@ function logSheet(edit) {
     <div class="mb-h">🎯 Bowling</div>
     <div class="row2"><label class="f">Wickets<input id="mw" type="number" inputmode="numeric" min="0" max="10" value="${esc(ex.wkts ?? "")}"></label><label class="f">Runs given<input id="mc" type="number" inputmode="numeric" min="0" max="300" value="${esc(ex.conceded ?? "")}"></label></div>
     <label class="f">Catches<input id="mk" type="number" inputmode="numeric" min="0" max="10" value="${esc(ex.catches ?? "")}"></label>
+    <div class="mb-h">🧠 How did you go?</div>
+    <div class="f"><span>Did you bowl your lines and lengths?</span><div class="chips" id="mll">${["Spot on", "Mostly", "Patchy", "Struggled", "Didn't bowl"].map((x) => `<button type="button" class="chip" data-v="${x}" aria-pressed="${ex.ll === x}">${x}</button>`).join("")}</div></div>
+    <div class="f"><span>Where did it go wrong?</span><div class="chips" id="merr">${["Dropped a catch", "Misfield", "Bad shot", "Run out", "Too short", "Too full", "Too wide", "No-balls", "Lost focus"].map((x) => `<button type="button" class="chip" data-v="${x}" aria-pressed="${(ex.errs || []).includes(x)}">${x}</button>`).join("")}</div></div>
+    <label class="f">What would you do differently?<input id="mdiff" maxlength="200" placeholder="e.g. Leave more outside off early on" value="${esc(ex.diff || "")}"></label>
   </div>
   <label class="f">Best moment<input id="lbest" maxlength="200" placeholder="e.g. Bowled their opener with a yorker" value="${esc(ex.best || "")}"></label>
   <label class="f">What went well?<textarea id="lw" maxlength="1000" placeholder="e.g. Hit my yorker 4 out of 6">${esc(v.went_well || "")}</textarea></label>
@@ -2036,6 +2095,8 @@ function logSheet(edit) {
     const b = $("ldel"); if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to delete"; return; }
     try { await Store.deleteSession(edit.id); S.sessions = S.sessions.filter((x) => x.id !== edit.id); closeSheet(); render(); toast("Entry deleted"); } catch (x) { $("lerr").textContent = "Could not delete. Try again."; }
   };
+  document.querySelectorAll("#mll .chip").forEach((b) => (b.onclick = () => { const on = b.getAttribute("aria-pressed") === "true"; document.querySelectorAll("#mll .chip").forEach((x) => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", on ? "false" : "true"); }));
+  document.querySelectorAll("#merr .chip").forEach((b) => (b.onclick = () => b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true")));
   const showOvers = () => { $("low").hidden = !["nets", "match"].includes(v.kind); $("lmatch").hidden = v.kind !== "match"; };
   document.querySelectorAll("#lmood .chip").forEach((b) => (b.onclick = () => { const n = Number(b.dataset.v); ex.mood = ex.mood === n ? null : n; document.querySelectorAll("#lmood .chip").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.v) === ex.mood))); }));
   document.querySelectorAll("#lk .chip").forEach((b) => (b.onclick = () => { v.kind = b.dataset.v; document.querySelectorAll("#lk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); showOvers(); }));
@@ -2051,6 +2112,7 @@ function logSheet(edit) {
     const n = (id, max) => { const x = $(id).value; if (x === "") return undefined; const k = Math.round(Number(x)); return k >= 0 && k <= max ? k : undefined; };
     const extra = { mood: ex.mood || undefined, best: $("lbest").value.trim().slice(0, 200) || undefined };
     if (v.kind === "match") Object.assign(extra, { runs: n("mr", 400), balls: n("mb", 500), out: $("mo").value === "" ? undefined : $("mo").value === "1", wkts: n("mw", 10), conceded: n("mc", 300), catches: n("mk", 10) });
+    if (v.kind === "match") { const ll = document.querySelector('#mll [aria-pressed="true"]'), errs = [...document.querySelectorAll('#merr [aria-pressed="true"]')].map((b) => b.dataset.v), diff = ($("mdiff").value || "").trim().slice(0, 200); Object.assign(extra, { ll: ll ? ll.dataset.v : undefined, errs: errs.length ? errs : undefined, diff: diff || undefined }); }
     Object.keys(extra).forEach((k) => extra[k] === undefined && delete extra[k]);
     if (Object.keys(extra).length || (edit && edit.extra)) row.extra = Object.keys(extra).length ? extra : null;
     const b = $("lsave"); b.disabled = true;
@@ -2086,6 +2148,8 @@ document.addEventListener("click", async (e) => {
   const a = t.dataset.act;
   if (a === "checkin") checkinSheet();
   else if (a === "log") logSheet();
+  else if (a === "logmatch") logSheet(null, { kind: "match", day: t.dataset.v });
+  else if (a === "nogame") { setPref("gameasked", t.dataset.v); render(); }
   else if (a === "wipe") wipeSheet();
   else if (a === "analyse") analyseSheet();
   else if (a === "speed") speedSheet();
