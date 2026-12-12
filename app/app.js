@@ -1048,7 +1048,8 @@ async function hawkSheet() {
         line(-0.15, -1.22, -0.15, D, "rgba(255,255,255,.35)", 1); line(0.15, -1.22, 0.15, D, "rgba(255,255,255,.35)", 1);
         line(-1.32, 0, 1.32, 0, "#C8F031", 2); line(-1.32, D, 1.32, D, "#C8F031", 2);
       }
-      taps.forEach(([x, y], i) => { const [a, c] = P(x, y); g.fillStyle = "#C8F031"; g.beginPath(); g.arc(a, c, 7, 0, 7); g.fill(); g.fillStyle = "#000"; g.font = "800 10px system-ui"; g.textAlign = "center"; g.fillText(i + 1, a, c + 3.5); g.textAlign = "left"; });
+      if (taps.length === 4) for (const [i, j] of [[0, 1], [3, 2]]) { const [a1, c1] = P(...taps[i]), [a2, c2] = P(...taps[j]), mx = (a1 + a2) / 2, my = (c1 + c2) / 2; g.fillStyle = "#C8F031"; g.strokeStyle = "#000"; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(mx - 22, my - 8, 44, 16, 8) : g.rect(mx - 22, my - 8, 44, 16); g.fill(); g.stroke(); g.fillStyle = "#000"; g.fillRect(mx - 10, my - 1, 20, 2); }
+      taps.forEach(([x, y], i) => { const [a, c] = P(x, y); g.fillStyle = "#C8F031"; g.beginPath(); g.arc(a, c, taps.length === 4 ? 11 : 7, 0, 7); g.fill(); g.fillStyle = "#000"; g.font = "800 10px system-ui"; g.textAlign = "center"; g.fillText(i + 1, a, c + 3.5); g.textAlign = "left"; });
       if (pend) { const [a, c] = P(pend[0], pend[1]); g.strokeStyle = "#FF7A59"; g.lineWidth = 3; g.beginPath(); g.arc(a, c, 12, 0, 7); g.stroke(); g.beginPath(); g.moveTo(a - 18, c); g.lineTo(a + 18, c); g.moveTo(a, c - 18); g.lineTo(a, c + 18); g.stroke(); }
     };
     addEventListener("resize", draw);
@@ -1063,7 +1064,7 @@ async function hawkSheet() {
       } else {
         cal = HAWK.calibrate(taps, pitch);
         if (!cal) { taps = []; toast("Those taps didn't work. Try again."); return stepCal(); }
-        $("hkst").textContent = "Do the coloured length lines sit on the pitch properly?";
+        $("hkst").innerHTML = "Do the coloured length lines sit on the pitch? If not, <b>drag the corners</b> (or the bar on the top or bottom line) onto the creases.";
         $("hkbtns").innerHTML = `<div class="row2"><button class="btn ghost" id="hkredo">Redo set-up</button><button class="btn" id="hkok">Looks right</button></div>`;
         $("hkredo").onclick = () => { taps = []; stepCal(); };
         $("hkok").onclick = () => { setPref("hawkCal", JSON.stringify({ L: pitch, taps })); taps = []; stepBall(); };
@@ -1119,7 +1120,31 @@ async function hawkSheet() {
       $("hkauto").onclick = () => autoFind();
       $("hkrecal").onclick = () => { taps = []; cal = null; stepCal(); };
     };
+    // While checking the set-up, drag a corner (or the top or bottom line) to fit the pitch.
+    let drg = null, dragged = false;
+    const wrapEl = $("hkwrap");
+    wrapEl.addEventListener("pointerdown", (e) => {
+      if (taps.length !== 4 || !v.videoWidth) return;
+      const b = box(), pt = toVid(e.clientX, e.clientY), sd = (p) => Math.hypot(p[0] - pt[0], p[1] - pt[1]) * b.k;
+      let best = null, bd = 44;
+      taps.forEach((p, i) => { const d = sd(p); if (d < bd) { bd = d; best = { idx: [i] }; } });
+      for (const [i, j] of [[0, 1], [3, 2]]) { const d = sd([(taps[i][0] + taps[j][0]) / 2, (taps[i][1] + taps[j][1]) / 2]); if (d < bd) { bd = d; best = { idx: [i, j], edge: true }; } }
+      if (!best) return;
+      drg = { ...best, pt, start: taps.map((p) => p.slice()) }; dragged = false; wrapEl.style.touchAction = "none"; try { wrapEl.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault();
+    });
+    wrapEl.addEventListener("pointermove", (e) => {
+      if (!drg) return;
+      const pt = toVid(e.clientX, e.clientY), dx = pt[0] - drg.pt[0], dy = pt[1] - drg.pt[1];
+      if (Math.abs(dx) + Math.abs(dy) > 2) dragged = true;
+      const cx = (n) => Math.max(0, Math.min(v.videoWidth, n)), cy = (n) => Math.max(0, Math.min(v.videoHeight, n));
+      for (const i of drg.idx) taps[i] = [cx(drg.start[i][0] + (drg.edge ? 0 : dx)), cy(drg.start[i][1] + dy)];
+      const c2 = HAWK.calibrate(taps, pitch); if (c2) cal = c2;
+      draw();
+    });
+    const endDrg = () => { if (!drg) return; drg = null; wrapEl.style.touchAction = ""; if (cal && !$("hkok") && $("hkadd")) setPref("hawkCal", JSON.stringify({ L: pitch, taps })); };
+    wrapEl.addEventListener("pointerup", endDrg); wrapEl.addEventListener("pointercancel", endDrg);
     $("hkwrap").onclick = (e) => {
+      if (dragged) { dragged = false; return; }
       if (!v.videoWidth) return;
       v.pause(); const pt = toVid(e.clientX, e.clientY);
       if (pt[0] < 0 || pt[1] < 0 || pt[0] > v.videoWidth || pt[1] > v.videoHeight) return;
