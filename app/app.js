@@ -328,7 +328,8 @@ function goalsCard() {
 }
 
 function diary() {
-  if (!S.sessions.length) return `<div class="top"><h1 style="font-size:28px">Diary</h1></div>${goalsCard()}<div class="card"><p class="empty">Your sessions and matches show up here. Tap <b style="color:var(--lime)">+</b> to log one.</p></div>`;
+  if (!S.sessions.length) return `<div class="top"><h1 style="font-size:28px">Diary</h1></div>${diaryStats()}${goalsCard()}
+  <div class="card"><h2>Your first entry</h2><p class="soft" style="margin:0 0 10px">Log nets, a match, gym or fielding. For matches you can add your runs, wickets and catches, and they build your season stats above.</p><button class="btn" data-act="log">Log a session</button></div>`;
   const by = {}; for (const s of S.sessions) (by[s.day] = by[s.day] || []).push(s);
   const seen = new Set(), workOn = S.sessions.filter((s) => { const k = (s.work_on || "").trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
   return `<div class="top"><h1 style="font-size:28px">Diary</h1><span class="hello">${S.sessions.length} entries</span></div>
