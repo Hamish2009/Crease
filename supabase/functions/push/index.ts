@@ -8,7 +8,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? (() => { try { const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"); return Object.values(k)[0] as string; } catch { return ""; } })();
-const PUB = Deno.env.get("VAPID_PUBLIC_KEY") ?? "", PRIV = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
+// Clean pasted keys: drop spaces, line breaks, quotes and "=" padding, and use URL-safe characters.
+const clean = (k: string) => k.replace(/["'\s=]/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+const PUB = clean(Deno.env.get("VAPID_PUBLIC_KEY") ?? ""), PRIV = clean(Deno.env.get("VAPID_PRIVATE_KEY") ?? "");
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -33,7 +35,8 @@ async function send(db: ReturnType<typeof admin>, subs: Sub[], msg: { title: str
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (!PUB || !PRIV) return json({ error: "Notifications aren't set up yet (missing VAPID keys)." }, 503);
-  webpush.setVapidDetails("mailto:hello@creasecricket.app", PUB, PRIV);
+  try { webpush.setVapidDetails("mailto:hello@creasecricket.app", PUB, PRIV); }
+  catch (e) { console.error(e); return json({ error: "The notification keys in Supabase look wrong. Make new keys and paste them again." }, 500); }
   if (req.method === "GET") return json({ publicKey: PUB });
 
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
