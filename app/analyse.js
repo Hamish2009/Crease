@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=33";
+import { trackBall } from "./ball.js?v=34";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -211,7 +211,7 @@ function measureBat(frames, opts) {
   if (stride !== null && stride < 0.25) tips.push(["Bigger stride", "You're not getting far forward. A bigger stride gets you closer to the pitch of the ball.", D.stride]);
   if (lift !== null && lift < 0.15) tips.push(["Higher backlift", "Your hands stay low before the downswing, which limits power.", D.lift]);
   if (!tips.length) tips.push(["Solid shot", "Nothing big stood out on this clip.", D.solid]);
-  return { releaseIdx: hit, metrics, tips: tips.slice(0, 3), title: "At contact" };
+  return { releaseIdx: hit, metrics, tips: tips.slice(0, 3), title: "At contact", raw: { bob, headOver, knee, stride, lift } };
 }
 
 function measure(frames, opts, W, H) {
@@ -295,7 +295,7 @@ function measure(frames, opts, W, H) {
   if (!tips.length) tips.push(["Solid action", "Nothing big stood out on this clip. Check it holds up when you're tired.", D.solid]);
 
   const seen = frames.filter((f) => f.p).length / frames.length;
-  return { releaseIdx, ffcIdx: ffc, metrics, tips: tips.slice(0, 3), confidence: seen > 0.85 && R[fKn].vis > 0.5 && R[wr].vis > 0.5 ? "high" : seen > 0.6 ? "medium" : "low" };
+  return { releaseIdx, ffcIdx: ffc, metrics, tips: tips.slice(0, 3), raw: { relRatio, kneeFfc, collapse, headOff, trunk }, confidence: seen > 0.85 && R[fKn].vis > 0.5 && R[wr].vis > 0.5 ? "high" : seen > 0.6 ? "medium" : "low" };
 }
 
 // ---------- speed: run-up, arm, hand and ball ----------
@@ -351,6 +351,7 @@ function speeds(frames, res, opts, grays, gw, gh, fps) {
   else out.speeds.push({ k: "Ball speed", v: "Not found", note: "Couldn't spot the ball after release. Use plain background, good light and slo-mo, or use the speed check" });
   if (handMax) out.speeds.push({ k: "Hand speed at release", v: `${kmh(handMax)} km/h`, note: "How fast your bowling hand is moving" });
   if (armMax) out.speeds.push({ k: "Arm speed", v: `${Math.round(armMax / 10) * 10}°/s`, note: fps < 50 ? "How fast your arm swings over. Slo-mo gives a much truer number" : "How fast your arm swings over" });
+  out.rawSpeed = { ball: ball ? ball.kmh : null, runup: vHip ? kmh(Math.abs(vHip)) : null, hand: handMax ? kmh(handMax) : null };
   if (vHip) out.speeds.push({ k: "Run-up speed", v: `${kmh(Math.abs(vHip))} km/h`, note: "Your speed coming into the crease" });
   return out;
 }

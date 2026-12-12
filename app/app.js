@@ -437,12 +437,26 @@ async function analyseSheet() {
         ${r.speeds.map((m) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--s2)"><span style="flex:1"><b>${esc(m.k)}</b><br><span class="muted" style="font-size:13px">${esc(m.note)}</span></span><b style="font-size:18px;white-space:nowrap">${esc(m.v)}</b></div>`).join("")}
         ${r.ballKmh && r.ballKmh > (num(S.profile.speed_pb) || 0) ? `<button class="btn" id="anpb" style="margin-top:8px">Save ${r.ballKmh} km/h as my speed PB</button>` : ""}
         <p class="note" style="margin:8px 0 0">${!h ? "Add your height above for truer speeds. " : ""}Ball speed is an estimate from video. Film landscape (phone sideways) so the ball stays in shot.</p></div>` : ""}
+      ${(() => { const pm = window.PROS && window.PROS.match(mode, r.raw, { style, arm }, r.rawSpeed || {}); r.pro = pm; if (!pm) return "";
+        return `<div class="card" style="background:var(--s1);border:2px solid var(--sky)"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em">${mode === "bat" ? "YOU BAT MOST LIKE" : "YOU BOWL MOST LIKE"}</div>
+        <h2 style="font-size:26px;margin:4px 0 2px;color:var(--sky)">${esc(pm.name)}</h2><p class="muted" style="margin:0 0 8px;font-size:14px">${esc(pm.style)} · ${pm.similarity}% match${pm.runnerUp ? ` · then ${esc(pm.runnerUp)}` : ""}</p>
+        <p class="soft" style="margin:0 0 10px">${esc(pm.what)}</p>
+        ${pm.work.length ? `<div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;margin-bottom:4px">TO BE MORE LIKE ${esc(pm.name.split(" ").pop().toUpperCase())}</div>${pm.work.map((w) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--s2)"><b>${esc(w.k)}</b><span style="white-space:nowrap">you ${esc(w.you)} <span class="muted">→</span> <b style="color:var(--sky)">${esc(w.style)}</b></span></div>`).join("")}` : `<p class="soft" style="margin:0">Your numbers are already close to this style. Keep doing what you're doing.</p>`}
+        <button class="btn" id="anpro" style="margin-top:10px;background:var(--sky)">Work towards this style (add ${pm.drills.length} drills)</button>
+        <p class="note" style="margin:8px 0 0">A fun match based on your clip's numbers and Crease's picture of each style, not official measurements of the player. Every body is different, so make it your own.</p></div>`; })()}
       <h2 style="font-size:20px;margin:18px 0 10px">What to work on</h2>${r.tips.map(([t, d, drills]) => `<div class="card" style="background:var(--s1)"><p style="margin:0 0 4px"><b style="color:var(--lime);font-size:17px">${esc(t)}</b></p><p class="soft" style="margin:0 0 10px">${esc(d)}</p>
         <div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.08em;margin-bottom:4px">DRILLS</div>
         ${(drills || []).map(([n, how, dose]) => `<div style="padding:10px 0;border-top:1px solid var(--s2)"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(n)}</b><span style="color:var(--gold);font-weight:700;white-space:nowrap">${esc(dose)}</span></div><div class="soft" style="font-size:14px;margin-top:2px">${esc(how)}</div></div>`).join("")}</div>`).join("")}
       <p class="err" id="anerr"></p><button class="btn" id="andrills">Add these drills to my plan</button><button class="btn ghost" id="ansave" style="margin-top:8px">Save to my diary</button><button class="btn ghost" id="anagain" style="margin-top:8px">Analyse another ball</button>
       <p class="note" style="margin-top:12px">Estimates from a 2D video. Camera angle changes the numbers, so compare clips filmed the same way.</p>`;
       $("anagain").onclick = () => analyseSheet();
+      if ($("anpro") && r.pro) $("anpro").onclick = async () => {
+        const have = new Set((S.profile.drills || []).map((d) => d.name));
+        const add = r.pro.drills.filter(([n]) => !have.has(n)).map(([name, how, dose, type]) => ({ name, how, dose, type, fix: `Like ${r.pro.name}`, added: today(), done: null }));
+        const list = (S.profile.drills || []).concat(add).slice(-20);
+        try { await Store.saveDrills(S.user.id, list); S.profile.drills = list; $("anpro").textContent = add.length ? `Added ${add.length} drills to Gym → My drills` : "Already in your plan"; $("anpro").disabled = true; }
+        catch (x) { $("anerr").textContent = "Could not save. Try again."; }
+      };
       if ($("anpb")) $("anpb").onclick = async () => { try { await Store.saveSpeedPb(S.user.id, r.ballKmh); S.profile.speed_pb = r.ballKmh; await addToToday(`Speed (AI): about ${r.ballKmh} km/h (new PB)`, { kind: "nets" }); $("anpb").textContent = "New PB saved!"; $("anpb").disabled = true; render(); } catch (x) { $("anerr").textContent = "Could not save. Try again."; } };
       $("andrills").onclick = async () => {
         const have = new Set((S.profile.drills || []).map((d) => d.name));
