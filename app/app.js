@@ -186,7 +186,9 @@ function setupView(root, editing) {
   <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">I'm a</span>
   <div class="chips" id="prole" style="margin-top:8px"><button type="button" class="chip" data-v="player" aria-pressed="${p.role !== "coach"}">Player</button><button type="button" class="chip" data-v="coach" aria-pressed="${p.role === "coach"}">Coach</button></div></div>
   <label class="f">First name<input id="pn" maxlength="60" autocomplete="given-name" value="${esc(p.name || "")}" required></label>
-  <label class="f">Club (optional)<input id="pc" maxlength="80" value="${esc(p.club || "")}"></label>
+  <label class="f">Club (optional)<input id="pc" maxlength="80" list="clublist" autocomplete="off" placeholder="Start typing, e.g. Holland Park" value="${esc(p.club || "")}"></label>
+  <datalist id="clublist">${CLUBS.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
+  <p class="note" style="margin:-6px 0 12px">Pick your club from the list so you line up with your clubmates on the club leaderboard.</p>
   <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">What do you mainly do?</span>
   <div class="chips" id="psk" style="margin-top:8px">${SKILLS.map((s) => `<button type="button" class="chip" data-v="${s}" aria-pressed="${p.skill === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div></div>
   <label class="f">Weekly overs limit (ask your coach)<input id="pt" type="number" inputmode="numeric" min="0" max="200" value="${esc(p.weekly_overs_target ?? "")}" placeholder="Leave blank for a sensible default"></label>
@@ -201,7 +203,7 @@ function setupView(root, editing) {
     e.preventDefault();
     const name = $("pn").value.trim(); if (!name) return ($("perr").textContent = "Add your first name.");
     const t = $("pt").value === "" ? null : Math.max(0, Math.min(200, Math.round(Number($("pt").value))));
-    try { await Store.saveProfile(S.user.id, { name, role, club: $("pc").value.trim(), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
+    try { await Store.saveProfile(S.user.id, { name, role, club: clubName($("pc").value), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
     catch (x) { $("perr").textContent = x.message || "Could not save. Try again."; }
   };
 }
@@ -499,6 +501,16 @@ function nextUp() {
 const phase = () => (S.isAdmin !== false && GYM.PHASES[pref("phase", "")] ? pref("phase", "") : "prep");
 const trainDays = () => String(pref("traindays", "")).split(",").filter((x) => x !== "").map(Number).filter((n) => n >= 0 && n <= 6);
 const gameDay = () => { const v = Number(pref("gameday", "5")); return v >= 0 && v <= 6 ? v : 5; };
+// Running or off-feet conditioning for today's phase.
+function condSheet(kind) {
+  const ph = phase(), [title, steps] = GYM.COND[kind][ph] || GYM.COND[kind].prep, run = kind === "run";
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">${run ? "🏃" : "🚴"} ${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 12px">${run ? "Bowlers need running to stay match-fit: long spells, chasing the ball, running between the wickets." : "Off-feet conditioning (bike, swim, rower) builds your engine without the pounding that hurts backs and shins. Great for fast bowlers."}</p>
+  <div class="card" style="background:var(--s1)"><ol style="margin:0;padding-left:20px;line-height:1.7">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></div>
+  ${run && load().acute > load().target ? `<p class="soft" style="color:var(--coral)">You're over your overs limit this week, so swap this for the bike or pool today.</p>` : ""}
+  <button class="btn" id="condlog">Done it, log it</button>`);
+  $("condlog").onclick = () => { closeSheet(); logSheet(null, { kind: "other" }); };
+}
 // Game-week meal plan: food ideas for each part of the week. Real food, no calorie counting.
 function mealSheet() {
   const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], g = gameDay(), ph = phase(), games = ph === "pre" || ph === "comp";
@@ -520,13 +532,13 @@ function weekCard() {
   if (S.isAdmin === false) return `<button class="card" data-act="gympremium2" style="display:block;width:100%;text-align:left"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR WEEK <span style="color:var(--gold)">★ PREMIUM</span></div><p class="soft" style="margin:6px 0 0">Season phases, a week planned around your game, an elite primer the day before you play, and a game-week meal plan.</p></button>`;
   const ph = phase(), days = GYM.weekPlan(weekTarget(), ph, gameDay(), trainDays()), names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const td = (new Date().getDay() + 6) % 7, rot = rotation(); let ri = Math.max(0, rot.findIndex(([k, w]) => { const [nk, nw] = nextUp(); return k === nk && w === nw; }));
-  const look = { train: ["🏏", "Training", "#C8F031"], game: ["🏆", "Game", "#FFFFFF"], primer: ["⚡", "Primer", "#FFD23F"], recover: ["🧊", "Recover", "#6EA8FF"], rest: ["·", "Rest", "var(--mut)"] };
+  const look = { run: ["🏃", "Run", "#FF9F43"], offfeet: ["🚴", "Bike/swim", "#4FD1C5"], train: ["🏏", "Training", "#C8F031"], game: ["🏆", "Game", "#FFFFFF"], primer: ["⚡", "Primer", "#FFD23F"], recover: ["🧊", "Recover", "#6EA8FF"], rest: ["·", "Rest", "var(--mut)"] };
   // Gym days from today onward get the sessions in the order they're up next.
   const order = [...Array(7).keys()].map((i) => (td + i) % 7), label = {};
   for (const i of order) if (days[i].kind === "gym" || days[i].kind === "double") { const [k, w] = rot[ri % rot.length] || []; label[i] = [k, w]; ri++; }
   const tiles = days.map((d, i) => {
     const gym = d.kind === "gym" || d.kind === "double", [em, txt, col] = d.kind === "double" ? ["🏏🏋️", "Train + " + ((label[i] || [])[1] || "Gym"), "#FF7A59"] : gym ? ["🏋️", (label[i] || [])[1] || "Gym", P((label[i] || [])[0]).color] : look[d.kind];
-    const act = d.kind === "primer" ? 'data-act="workout" data-v="primer:P"' : gym && label[i] ? `data-act="workout" data-v="${label[i][0]}:${label[i][1]}"` : "";
+    const act = d.kind === "run" || d.kind === "offfeet" ? `data-act="cond" data-v="${d.kind}"` : d.kind === "primer" ? 'data-act="workout" data-v="primer:P"' : gym && label[i] ? `data-act="workout" data-v="${label[i][0]}:${label[i][1]}"` : "";
     return `<${act ? "button" : "div"} ${act} style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;border-radius:12px;background:${i === td ? "var(--s2)" : "transparent"};border:2px solid ${i === td ? "var(--lime)" : "transparent"};color:inherit;min-height:72px">
       <span style="font-size:11px;font-weight:800;color:var(--soft)">${names[i]}</span><span style="font-size:18px" aria-hidden="true">${em}</span><span style="font-size:11px;font-weight:800;color:${col}">${esc(txt)}</span></${act ? "button" : "div"}>`;
   }).join("");
@@ -538,7 +550,7 @@ function weekCard() {
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${names.map((n, i) => { const on = trainDays().includes(i); return `<button data-act="trainday" data-v="${i}" aria-pressed="${on}" style="min-height:36px;border-radius:10px;font-size:12px;font-weight:800;border:2px solid ${on ? "var(--lime)" : "transparent"};background:${on ? "rgba(200,240,49,.15)" : "var(--s2)"};color:${on ? "var(--lime)" : "var(--soft)"}">${n}</button>`; }).join("")}</div>
     ${days.some((d) => d.kind === "double") ? `<p class="note" style="margin:8px 0 0;color:#FF7A59">🏏🏋️ Double day: do team training first, then a <b>short</b> gym session after (or the next morning). Eat and drink well in between, and skip the jumps if your legs are cooked.</p>` : ""}
     <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="meals">🍝 Game-week meal plan</button>
-    <p class="note" style="margin:8px 0 0">${games ? "⚡ Elite primer the day before your game: flexibility, then fast and sharp, so you play electric, not sore. Tap a day to start it." : "Gym days are spread out so you recover between them. Tap a day to start it."}</p></div>`;
+    <p class="note" style="margin:8px 0 0">${games ? "⚡ Elite primer the day before your game: flexibility, then fast and sharp, so you play electric, not sore. Tap a day to start it." : "Gym, running and bike/swim days are spread out so you recover between them. Tap a day to start it."}</p></div>`;
 }
 function weekTarget() { const ph = GYM.PHASES[phase()]; return ph.perWeek === 3 ? Math.min(5, planKeys().length > 1 ? 4 : 3) : ph.perWeek; }
 function phaseCard() {
@@ -1385,6 +1397,15 @@ async function notifCard() {
   $("noff").onclick = async () => { try { await Store.deletePushSub(sub.endpoint).catch(() => {}); await sub.unsubscribe(); toast("Reminders off"); notifCard(); } catch (x) { toast("Couldn't turn off. Try again."); } };
 }
 
+// Brisbane clubs for the club picker. Typed names are matched to these, so "holland park cc" becomes "Holland Park".
+const CLUBS = ["Albany Creek", "Ashgrove", "Bulimba", "Burpengary", "Carina", "Everton", "Ferny District", "Gold Crest", "Holland Park", "Ipswich", "Logan", "Mansfield", "Northern Suburbs", "Pine Rivers", "Redcliffe City", "Redlands", "Sandgate-Redcliffe", "South Brisbane", "St Patrick's College", "St Paul's School", "The Lakes", "Toombul", "University of Queensland", "Valley", "Western Suburbs", "Wilston North", "Wynnum Manly"];
+const CLUB_ALIAS = { uq: "University of Queensland", uqcc: "University of Queensland", wests: "Western Suburbs", souths: "South Brisbane", norths: "Northern Suburbs", valleys: "Valley", "sandgate redcliffe": "Sandgate-Redcliffe", "st patricks": "St Patrick's College", "st pauls": "St Paul's School" };
+function clubName(raw) {
+  const s = String(raw || "").trim().slice(0, 80); if (!s) return "";
+  const norm = (x) => x.toLowerCase().replace(/['’.]/g, "").replace(/[^a-z0-9]+/g, " ").replace(/\b(cricket|club|junior|juniors|district|districts|jcc|dcc|cc|inc|college|school|the)\b/g, " ").replace(/\s+/g, " ").trim();
+  const n = norm(s); if (CLUB_ALIAS[n]) return CLUB_ALIAS[n];
+  return CLUBS.find((c) => norm(c) === n) || s;
+}
 // Stop the page scrolling while a finger is on this element (iPhone ignores touch-action sometimes).
 function noScroll(el, active = () => true) {
   if (!el) return;
@@ -2286,6 +2307,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "delmsg") { try { await Store.deleteMessage(t.dataset.v); S.messages = (S.messages || []).filter((m) => m.id !== t.dataset.v); render(); toast("Message deleted"); } catch (x) { toast("Could not delete. Try again."); } }
   else if (a === "calendar") calendarSheet();
   else if (a === "meals") mealSheet();
+  else if (a === "cond") condSheet(t.dataset.v);
   else if (a === "trainday") { const d = Number(t.dataset.v), cur = trainDays(); setPref("traindays", (cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d)).sort().join(",")); render(); }
   else if (a === "gympremium3") premiumSheet("Premium unlocks the whole Gym: cricket gym plans, season phases, your week planned around games and training, the elite game primer, the meal plan, and exactly what to beat every session.");
   else if (a === "gympremium2") premiumSheet("Premium plans your season: pick your phase (preparatory, pre-competition, competition or transition) and Crease lays out your week around game day, with an elite primer (flexibility, power and speed) the day before you play. It also unlocks the Explosive power plan.");

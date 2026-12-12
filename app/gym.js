@@ -198,8 +198,34 @@ window.GYM = (() => {
     pick(days.map((d, i) => (d.kind === "rest" ? i : -1)).filter((i) => i >= 0));
     pick(days.map((d, i) => (d.kind === "train" ? i : -1)).filter((i) => i >= 0));
     for (const i of out) days[i] = { kind: days[i].kind === "train" ? "double" : "gym" };
+    // Conditioning: running keeps bowlers match-fit; off-feet (bike or swim) builds fitness without pounding backs and shins.
+    const nC = { prep: 2, pre: 2, comp: 1, trans: 1 }[phase] || 1, cs = [];
+    const freeC = days.map((d, i) => (d.kind === "rest" ? i : -1)).filter((i) => i >= 0);
+    while (cs.length < nC && freeC.length) {
+      let best = freeC[0], bs = -1;
+      for (const i of freeC) { const all = taken.concat(out, cs), s = all.length ? Math.min(...all.map((j) => dist(i, j))) : 7 - i; if (s > bs) { bs = s; best = i; } }
+      cs.push(best); freeC.splice(freeC.indexOf(best), 1);
+    }
+    cs.sort((a, b) => a - b).forEach((i, k) => (days[i] = { kind: phase === "trans" || k % 2 === 1 ? "offfeet" : "run" }));
+    // A packed week: the day after the game becomes an easy bike or swim (great for recovery anyway).
+    if (cs.length < nC && games && phase === "comp") days[(g + 1) % 7] = { kind: "offfeet" };
     return days;
   }
+  // Conditioning sessions by phase.
+  const COND = {
+    run: {
+      prep: ["Aerobic base run", ["20 to 25 minutes easy running (you can still talk)", "Then 6 × 100 m strides at 80%, walk back", "Grass or a track, not concrete if you can"]],
+      pre: ["Repeat sprints", ["Warm up 10 minutes", "3 sets of 6 × 22 m (one pitch length) at full pace, 20 seconds rest between", "3 minutes rest between sets. This is what a long spell feels like"]],
+      comp: ["Match-fit top-up", ["Warm up 5 minutes", "6 × 40 m at 90%, full walk back", "Keep it short. You want to feel fast, not tired"]],
+      trans: ["Easy run", ["15 to 20 minutes easy, or skip it and play another sport"]]
+    },
+    offfeet: {
+      prep: ["Bike or swim intervals", ["Bike, swim or rower: 5 minutes easy", "8 × 1 minute hard, 1 minute easy", "5 minutes easy to finish. Big fitness, no pounding on your back or shins"]],
+      pre: ["Off-feet power intervals", ["Bike or rower: 5 minutes easy", "10 × 30 seconds flat out, 30 seconds easy", "Saves your legs for bowling while you get fitter"]],
+      comp: ["Recovery spin or swim", ["20 minutes easy on the bike or in the pool", "Should feel like it loosened you up, not worked you"]],
+      trans: ["Other sports", ["30 to 40 minutes of anything fun: swim, surf, bike, footy, tennis", "Move, but give cricket muscles a break"]]
+    }
+  };
   // Season phases (periodisation). Each one changes how much you do, not what you do.
   const PHASES = {
     prep: { name: "Preparatory", short: "Prep", color: "#6EA8FF", when: "Off-season, 3+ months out",
@@ -240,5 +266,5 @@ window.GYM = (() => {
     const best = Math.min(hi, Math.max(...reps, 0) + 1);
     return { text: `Last time ${reps.join(", ")}${kg ? " at " + kg + " kg" : ""}. Beat it: aim for ${best} ${unitShort(unit)} a set.`, target: best };
   }
-  return { PLANS, PHASES, adjust, weekPlan, suggest, unitShort, isTime, isDist };
+  return { PLANS, PHASES, COND, adjust, weekPlan, suggest, unitShort, isTime, isDist };
 })();
