@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=72";
+import { trackBall } from "./ball.js?v=73";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -176,7 +176,7 @@ async function analyseInner(file, opts, progress) {
   progress("Measuring…", 0.95);
   smooth(frames);
   const res = bat ? measureBat(frames, opts) : measure(frames, opts, W, H);
-  if (!res.error) { res.fps = Math.round(1 / step); res.model = det === lm ? "lite" : "full"; }
+  if (!res.error) { res.fps = Math.round(1 / step); res.model = det === lm ? "lite" : "full"; try { res.tRelease = frames[res.releaseIdx].t; } catch (e) {} }
   if (!res.error && !bat) { progress("Tracking the ball…", 0.96); try { Object.assign(res, speeds(frames, res, opts, cap, gw, gh, 1 / step, runF)); } catch (e) { if (spd) res.error = "Couldn't track the ball in this clip."; } }
   if (spd && !res.error && !res.ballKmh && !res.retryBall) res.error = "Couldn't find the ball after it left the hand.";
   if (res.error) { cleanup(); throw new Error(res.error); }

@@ -379,8 +379,41 @@ function entryHtml(s, del) {
 }
 
 // Diary summary: this month in numbers, match stats for the season, and a 4-week activity strip.
+// Start of season vs now: two bowling clips side by side, lined up at release, in slow motion, with the numbers that changed.
+async function compareSheet() {
+  if (S.isAdmin === false) return premiumSheet("Season compare is Premium: put your action from the start of the season next to today's, lined up at release, and see exactly what changed.");
+  const pick = (id, l, sub) => `<label class="card" style="display:block;background:var(--s1);cursor:pointer"><b>${l}</b><br><span class="muted" style="font-size:14px" id="${id}-n">${sub}</span><input id="${id}" type="file" accept="video/*" hidden></label>`;
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Then vs now</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 12px">Pick a bowling clip from the start of the season (or pre-season) and one from now. Crease lines them up at release, plays them side by side in slow motion, and shows what changed.</p>
+  ${pick("cpa", "1. Then", "Start of season or pre-season clip")}${pick("cpb", "2. Now", "Your latest clip")}
+  <p class="note">Best if both are filmed from the same side and distance. Videos stay on your phone.</p>
+  <p class="err" id="cperr"></p><button class="btn" id="cpgo" disabled>Compare</button><div id="cpout"></div>`);
+  const files = {};
+  for (const id of ["cpa", "cpb"]) $(id).onchange = (e) => { const f = e.target.files[0]; if (!f) return; files[id] = f; $(id + "-n").textContent = "✅ " + f.name; $("cpgo").disabled = !(files.cpa && files.cpb); };
+  $("cpgo").onclick = async () => {
+    $("cpgo").disabled = true; $("cperr").textContent = ""; const res = {};
+    for (const [id, nm] of [["cpa", "then"], ["cpb", "now"]]) {
+      $("cpout").innerHTML = `<p class="soft" style="text-align:center">Finding your release in the "${nm}" clip…</p>`;
+      try { res[id] = await window.Analyse.analyse(files[id], { mode: "bowl", style: pref("style", "pace"), arm: pref("arm", "right"), heightCm: Number(pref("height", "")) || null }, () => {}); } catch (x) { res[id] = null; }
+    }
+    const ua = URL.createObjectURL(files.cpa), ub = URL.createObjectURL(files.cpb), ta = res.cpa && res.cpa.tRelease, tb = res.cpb && res.cpb.tRelease;
+    const rows = Object.keys(LABEL).filter((k) => res.cpa && res.cpb && res.cpa.raw && res.cpb.raw && res.cpa.raw[k] != null && res.cpb.raw[k] != null).map((k) => {
+      const [l, f] = LABEL[k], a = res.cpa.raw[k], b = res.cpb.raw[k]; return `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--s2)"><b>${esc(l)}</b><span>${esc(f(a))} <span class="muted">→</span> <b style="color:var(--lime)">${esc(f(b))}</b></span></div>`; });
+    $("cpout").innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
+      <div><div class="note" style="margin:0 0 4px;text-align:center;font-weight:800">THEN</div><video id="cva" src="${ua}" playsinline muted preload="auto" style="width:100%;border-radius:12px;background:#111;aspect-ratio:9/16;object-fit:cover"></video></div>
+      <div><div class="note" style="margin:0 0 4px;text-align:center;font-weight:800;color:var(--lime)">NOW</div><video id="cvb" src="${ub}" playsinline muted preload="auto" style="width:100%;border-radius:12px;background:#111;aspect-ratio:9/16;object-fit:cover"></video></div></div>
+      ${ta == null || tb == null ? `<p class="note">Couldn't find the release in ${ta == null && tb == null ? "either clip" : ta == null ? "the \"then\" clip" : "the \"now\" clip"}, so they start from the beginning.</p>` : ""}
+      <div class="row2" style="margin:10px 0"><button class="btn" id="cvplay">▶ Play together (slow-mo)</button><button class="btn ghost" id="cvrel">Freeze at release</button></div>
+      ${rows.length ? `<div class="card" style="background:var(--s1)"><h2>What changed</h2>${rows.join("")}</div>` : ""}`;
+    const va = $("cva"), vb = $("cvb"), sa = Math.max(0, (ta ?? 1.2) - 1.2), sb = Math.max(0, (tb ?? 1.2) - 1.2);
+    const ready = (v) => new Promise((r) => (v.readyState >= 1 ? r() : v.addEventListener("loadedmetadata", r, { once: true })));
+    $("cvplay").onclick = async () => { await Promise.all([ready(va), ready(vb)]); va.pause(); vb.pause(); va.currentTime = sa; vb.currentTime = sb; va.playbackRate = vb.playbackRate = 0.25; await Promise.all([va.play().catch(() => {}), vb.play().catch(() => {})]); setTimeout(() => { va.pause(); vb.pause(); }, 10000); };
+    $("cvrel").onclick = async () => { await Promise.all([ready(va), ready(vb)]); va.pause(); vb.pause(); va.currentTime = ta ?? 0; vb.currentTime = tb ?? 0; };
+    $("cpgo").disabled = false;
+  };
+}
 function wrappedBtn() {
-  return `<button class="card" data-act="wrapped" style="display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#000;border:1px solid #2BFF8855;color:#fff">
+  return `<button class="card" data-act="compare" style="display:flex;align-items:center;gap:14px;width:100%;text-align:left"><span style="font-size:30px" aria-hidden="true">🎞️</span><span style="flex:1"><b style="font-size:18px">Then vs now</b><br><span class="muted" style="font-size:14px">Your action from the start of the season next to today's, lined up at release.</span></span><span aria-hidden="true" style="font-size:22px">→</span></button>` + `<button class="card" data-act="wrapped" style="display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#000;border:1px solid #2BFF8855;color:#fff">
     <span style="width:54px;height:54px;border-radius:50%;border:6px solid #2BFF88;box-shadow:0 0 18px #2BFF8888;flex:none" aria-hidden="true"></span>
     <span style="flex:1"><b style="font-size:18px">Your season Wrapped</b><br><span style="color:#8A8F98;font-size:14px">Strain, recovery, fastest ball, best game, streak. Made to share.</span></span><span aria-hidden="true" style="font-size:22px">→</span></button>`;
 }
@@ -2335,6 +2368,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "calendar") calendarSheet();
   else if (a === "meals") mealSheet();
   else if (a === "wrapped") wrappedSheet();
+  else if (a === "compare") compareSheet();
   else if (a === "cond") condSheet(t.dataset.v);
   else if (a === "trainday") { const d = Number(t.dataset.v), cur = trainDays(); setPref("traindays", (cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d)).sort().join(",")); render(); }
   else if (a === "gympremium3") premiumSheet("Premium unlocks the whole Gym: cricket gym plans, season phases, your week planned around games and training, the elite game primer, the meal plan, and exactly what to beat every session.");
