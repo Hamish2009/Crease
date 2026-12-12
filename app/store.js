@@ -216,11 +216,25 @@ window.Store = (() => {
     if (!live) return (demo().analyses || []).filter((x) => x.day >= since).reverse();
     const { data, error } = await sb.from("analyses").select("day,mode,style,data,created_at").gte("day", since).order("created_at", { ascending: false }).limit(100); fail(error); return data || [];
   }
+  // Push notifications
+  async function pushKey() {
+    if (!live) throw new Error("Notifications need a real account.");
+    const { data, error } = await sb.functions.invoke("push", { method: "GET" }); if (error) throw error; if (!data || !data.publicKey) throw new Error((data && data.error) || "Notifications aren't set up yet."); return data.publicKey;
+  }
+  async function savePushSub(sub, prefs) {
+    const j = sub.toJSON(); const row = { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth };
+    if (prefs) row.prefs = prefs;
+    const { error } = await sb.from("push_subs").upsert(row, { onConflict: "endpoint" }); fail(error);
+  }
+  async function pushPrefs(endpoint, prefs) { const { error } = await sb.from("push_subs").update({ prefs }).eq("endpoint", endpoint); fail(error); }
+  async function getPushSub(endpoint) { const { data, error } = await sb.from("push_subs").select("prefs").eq("endpoint", endpoint).maybeSingle(); fail(error); return data; }
+  async function deletePushSub(endpoint) { const { error } = await sb.from("push_subs").delete().eq("endpoint", endpoint); fail(error); }
+  async function testPush() { const { data, error } = await sb.functions.invoke("push", { body: { mode: "test" } }); if (error) throw error; return data; }
   async function deleteAll(id) {
     if (!live) { save({ user: demo().user, profile: null, checkins: [], sessions: [] }); return; }
-    for (const t of ["sessions", "checkins", "workouts", "speeds", "analyses"]) { const { error } = await sb.from(t).delete().eq("user_id", id); fail(error); }
+    for (const t of ["sessions", "checkins", "workouts", "speeds", "analyses", "push_subs"]) { const { error } = await sb.from(t).delete().eq("user_id", id); fail(error); }
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, saveDrills, saveFocus, isAdmin, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
+  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, isAdmin, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
 })();

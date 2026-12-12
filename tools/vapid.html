@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Crease: notification keys</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;background:#000;color:#F2F5F3;max-width:640px;margin:0 auto;padding:24px}button{background:#C8F031;color:#000;border:0;border-radius:999px;font-weight:800;padding:14px 22px;font-size:16px;cursor:pointer}textarea{width:100%;background:#101413;color:#F2F5F3;border:1px solid #2C3631;border-radius:12px;padding:10px;font:14px monospace}label{display:block;margin:18px 0 6px;font-weight:700}.m{color:#9AA59F}</style></head>
+<body><h1>Notification keys</h1>
+<p class="m">Makes a key pair for push notifications, right here in your browser. Nothing is sent anywhere. Copy each one into Supabase (Edge Functions, then Secrets), then close this page.</p>
+<button id="go">Make keys</button>
+<div id="out" hidden>
+<label for="pub">VAPID_PUBLIC_KEY</label><textarea id="pub" rows="3" readonly></textarea>
+<label for="priv">VAPID_PRIVATE_KEY (keep this secret, never share it)</label><textarea id="priv" rows="2" readonly></textarea>
+</div>
+<script>
+const b64u=(buf)=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+document.getElementById('go').onclick=async()=>{
+  const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  const raw=await crypto.subtle.exportKey('raw',k.publicKey), jwk=await crypto.subtle.exportKey('jwk',k.privateKey);
+  document.getElementById('pub').value=b64u(raw); document.getElementById('priv').value=jwk.d;
+  document.getElementById('out').hidden=false; document.getElementById('go').textContent='Make new keys';
+};
+</script></body></html>

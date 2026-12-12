@@ -69,6 +69,7 @@ function render() {
     ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}
     ${tabBtn("me", "Me", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>')}
   </div></nav>`;
+  if (S.tab === "me") notifCard().catch(() => {});
 }
 const tabBtn = (id, label, path) => `<button data-tab="${id}" ${S.tab === id ? 'aria-current="page"' : ""}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>${label}</button>`;
 const logo = `<span class="logo"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg>crease<b>.</b></span>`;
@@ -260,6 +261,7 @@ function me() {
   ${squadCard()}
   <div class="card"><h2>Add Crease to your home screen</h2><p class="soft" style="margin:0">iPhone: tap Share, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
   ${S.isAdmin ? `<div class="card" style="border:2px solid var(--lime)"><h2 style="color:var(--lime)">⭐ Founding member</h2><p class="soft" style="margin:0">You joined early, so everything in Crease is free for you: AI analysis, speed checks, pitch maps and whatever comes next. Thanks for being one of the first.</p></div>` : ""}
+  <div class="card" id="notifcard"><h2>Reminders</h2><p class="muted" style="margin:0">Loading…</p></div>
   <div class="card"><h2>Your privacy</h2><p class="soft" style="margin:0 0 14px">Your check-ins, sleep and diary are private to you. Nobody else can see them.</p>
   <button class="btn danger" data-act="wipe">Delete all my Crease data</button></div>
   <button class="btn ghost" data-act="out">Sign out</button>
@@ -742,6 +744,44 @@ async function hawkSheet() {
     };
   };
   openSheet(""); intro();
+}
+
+// ---------- push reminders ----------
+const b64u = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+const REMIND_HOURS = [[7, "7am"], [15, "3pm"], [18, "6pm"]];
+async function notifCard() {
+  const el = $("notifcard"); if (!el) return;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const head = `<h2>Reminders</h2>`;
+  if (!Store.live) { el.innerHTML = head + `<p class="soft" style="margin:0">Reminders need a real account.</p>`; return; }
+  if (!supported) { el.innerHTML = head + `<p class="soft" style="margin:0">${ios && !standalone ? "On iPhone, add Crease to your Home Screen first (Share, then Add to Home Screen), open it from there, and turn reminders on here." : "This browser can't do notifications. Try Chrome, or Crease from your Home Screen."}</p>`; return; }
+  const reg = await navigator.serviceWorker.ready.catch(() => null);
+  const sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
+  if (Notification.permission === "denied") { el.innerHTML = head + `<p class="soft" style="margin:0">Notifications are blocked for Crease. Turn them on in your phone's Settings, then come back.</p>`; return; }
+  if (!sub) {
+    el.innerHTML = head + `<p class="soft" style="margin:0 0 12px">Get one notification a day with what's on today: your gym session, drills, and anything you planned to work on.</p><p class="err" id="nerr"></p><button class="btn" id="non">Turn on reminders</button>`;
+    $("non").onclick = async () => {
+      $("non").disabled = true;
+      try {
+        const perm = await Notification.requestPermission(); if (perm !== "granted") throw new Error("You'll need to tap Allow to get reminders.");
+        const key = await Store.pushKey();
+        const s2 = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
+        await Store.savePushSub(s2, { today: true, hour: 7 });
+        toast("Reminders on"); notifCard();
+      } catch (x) { $("nerr").textContent = /push_subs/.test(x.message || "") ? "Reminders are still being switched on. Try again soon." : x.message || "Couldn't turn reminders on."; $("non").disabled = false; }
+    };
+    return;
+  }
+  let prefs = { today: true, hour: 7 };
+  try { const r = await Store.getPushSub(sub.endpoint); if (r && r.prefs) prefs = { ...prefs, ...r.prefs }; else await Store.savePushSub(sub, prefs); } catch (x) {}
+  el.innerHTML = head + `<p class="soft" style="margin:0 0 8px">You'll get <b>today's training</b> each day at:</p>
+    <div style="display:flex;gap:8px">${REMIND_HOURS.map(([h, l]) => `<button class="btn ${Number(prefs.hour) === h ? "" : "ghost"}" data-nh="${h}" aria-pressed="${Number(prefs.hour) === h}" style="flex:1;min-height:44px">${l}</button>`).join("")}</div>
+    <p class="err" id="nerr"></p>
+    <div class="row2" style="margin-top:8px"><button class="btn ghost" id="ntest">Send a test</button><button class="btn ghost" id="noff" style="color:var(--mut)">Turn off</button></div>`;
+  el.querySelectorAll("[data-nh]").forEach((b) => (b.onclick = async () => { prefs.hour = Number(b.dataset.nh); try { await Store.pushPrefs(sub.endpoint, prefs); toast("Saved"); notifCard(); } catch (x) { toast("Could not save. Try again."); } }));
+  $("ntest").onclick = async () => { try { const r = await Store.testPush(); toast(r && r.sent ? "Sent. Check your notifications." : "Nothing sent. Try turning reminders off and on."); } catch (x) { $("nerr").textContent = "Couldn't send a test. Notifications might not be fully set up yet."; } };
+  $("noff").onclick = async () => { try { await Store.deletePushSub(sub.endpoint).catch(() => {}); await sub.unsubscribe(); toast("Reminders off"); notifCard(); } catch (x) { toast("Couldn't turn off. Try again."); } };
 }
 
 // ---------- weekly check-in: how have you improved? (Monday to Sunday) ----------

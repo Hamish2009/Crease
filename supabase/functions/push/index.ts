@@ -1,0 +1,91 @@
+// Crease push notifications.
+//   GET  (any signed-in user)          -> { publicKey }
+//   POST { mode: "test" } (signed in)  -> sends a test notification to that player's phones
+//   POST { mode: "cron" } (service)    -> run hourly: sends each player "today's training" at the hour they picked (Brisbane time)
+// Secrets (set by the project owner in Supabase > Edge Functions > Secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
+import webpush from "npm:web-push@3.6.7";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const URL_ = Deno.env.get("SUPABASE_URL")!;
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? (() => { try { const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"); return Object.values(k)[0] as string; } catch { return ""; } })();
+const PUB = Deno.env.get("VAPID_PUBLIC_KEY") ?? "", PRIV = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+
+const GYM: Record<string, { name: string; w: Record<string, string> }> = {"faster":{"name":"Bowl faster","w":{"A":"Power legs","B":"Upper body and pop","C":"Bowler armour"}},"sixes":{"name":"Hit sixes","w":{"A":"Rotate and drive","B":"Base and grip","C":"Explosive"}},"durable":{"name":"Injury-proof","w":{"A":"Lower body armour","B":"Shoulders and trunk","C":"Move well"}},"fitness":{"name":"Fitness","w":{"A":"Speed between wickets","B":"Repeat sprints","C":"Engine"}}};
+type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; prefs: Record<string, boolean> };
+const admin = () => createClient(URL_, SERVICE, { auth: { persistSession: false } });
+
+async function send(db: ReturnType<typeof admin>, subs: Sub[], msg: { title: string; body: string; url?: string; tag?: string }) {
+  let sent = 0;
+  for (const s of subs) {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(msg), { TTL: 6 * 3600 });
+      sent++;
+    } catch (e) {
+      const code = (e as { statusCode?: number }).statusCode;
+      if (code === 404 || code === 410) await db.from("push_subs").delete().eq("id", s.id); // phone unsubscribed
+    }
+  }
+  return sent;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (!PUB || !PRIV) return json({ error: "Notifications aren't set up yet (missing VAPID keys)." }, 503);
+  webpush.setVapidDetails("mailto:hello@creasecricket.app", PUB, PRIV);
+  if (req.method === "GET") return json({ publicKey: PUB });
+
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const body = await req.json().catch(() => ({}));
+  const db = admin();
+
+  if (body.mode === "test") {
+    const { data: u } = await db.auth.getUser(token);
+    if (!u?.user) return json({ error: "Sign in first." }, 401);
+    const { data: subs } = await db.from("push_subs").select("*").eq("user_id", u.user.id);
+    const sent = await send(db, (subs ?? []) as Sub[], { title: "Crease", body: "Notifications are on. Nice! 🏏", url: "/app/", tag: "test" });
+    return json({ sent });
+  }
+
+  if (body.mode === "cron") {
+    // only the scheduler (service role) may run this
+    let role = "";
+    try { role = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role; } catch { /* not a JWT */ }
+    if (token !== SERVICE && role !== "service_role") return json({ error: "Not allowed." }, 403);
+    const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Australia/Brisbane" }));
+    const hour = now.getHours();
+    const ds = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const day = ds(now), yest = ds(new Date(now.getTime() - 864e5));
+    const { data: all } = await db.from("push_subs").select("*");
+    const subs = ((all ?? []) as Sub[]).filter((s) => s.prefs?.today !== false && Number(s.prefs?.hour ?? 7) === hour);
+    if (!subs.length) return json({ hour, sent: 0 });
+    const users = [...new Set(subs.map((s) => s.user_id))];
+    const { data: profs } = await db.from("profiles").select("id,gym_plan,drills,focus").in("id", users);
+    let sent = 0;
+    for (const p of (profs ?? []) as { id: string; gym_plan: string | null; drills: { name: string; done: string | null }[]; focus: { text: string; day: string; done: boolean }[] }[]) {
+      const lines: string[] = [];
+      for (const f of (p.focus ?? []).filter((f) => f.day === day && !f.done).slice(0, 2)) lines.push(`Work on: ${f.text}`);
+      const keys = String(p.gym_plan ?? "").split(",").filter((k) => GYM[k]);
+      if (keys.length) {
+        const { data: wo } = await db.from("workouts").select("day,plan,workout").eq("user_id", p.id).order("day", { ascending: false }).limit(10);
+        const recent = (wo ?? []).some((w: { day: string }) => w.day === day || w.day === yest);
+        if (!recent) {
+          const rot: [string, string][] = []; for (const w of ["A", "B", "C"]) for (const k of keys) rot.push([k, w]);
+          const last = (wo ?? []).find((w: { plan: string }) => keys.includes(w.plan)) as { plan: string; workout: string } | undefined;
+          const i = last ? rot.findIndex(([k, w]) => k === last.plan && w === last.workout) : -1;
+          const [nk, nw] = rot[(i + 1) % rot.length];
+          lines.push(`Gym: ${GYM[nk].w[nw]} (${GYM[nk].name})`);
+        }
+      }
+      const todo = (p.drills ?? []).filter((d) => d.done !== day);
+      if (todo.length) lines.push(todo.length === 1 ? `Drill: ${todo[0].name}` : `Drills: ${todo[0].name} + ${todo.length - 1} more`);
+      const msg = lines.length
+        ? { title: "Today's training 🏏", body: lines.slice(0, 3).join("\n"), url: "/app/", tag: "today" }
+        : { title: "Today's training 🏏", body: "Nothing planned. Rest up, or log a session and add a drill.", url: "/app/", tag: "today" };
+      sent += await send(db, subs.filter((s) => s.user_id === p.id), msg);
+    }
+    return json({ hour, sent });
+  }
+  return json({ error: "Unknown request." }, 400);
+});
