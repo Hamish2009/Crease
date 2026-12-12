@@ -379,6 +379,32 @@ function entryHtml(s, del) {
 }
 
 // Diary summary: this month in numbers, match stats for the season, and a 4-week activity strip.
+function wrappedBtn() {
+  return `<button class="card" data-act="wrapped" style="display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#000;border:1px solid #2BFF8855;color:#fff">
+    <span style="width:54px;height:54px;border-radius:50%;border:6px solid #2BFF88;box-shadow:0 0 18px #2BFF8888;flex:none" aria-hidden="true"></span>
+    <span style="flex:1"><b style="font-size:18px">Your season Wrapped</b><br><span style="color:#8A8F98;font-size:14px">Strain, recovery, fastest ball, best game, streak. Made to share.</span></span><span aria-hidden="true" style="font-size:22px">→</span></button>`;
+}
+async function wrappedSheet() {
+  let speeds = []; try { speeds = await Store.speeds("2000-01-01"); } catch (x) {}
+  const d = Wrapped.data(S, { num, readinessOf, addDays, pref, speeds }), slides = Wrapped.build(d);
+  let i = 0; const imgs = slides.map((s, k) => Wrapped.render(s, k, slides.length));
+  const ov = document.createElement("div"); ov.className = "wrapov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Your season Wrapped");
+  ov.innerHTML = `<img id="wrimg" alt=""><div class="wrbar"><button id="wrclose" aria-label="Close">×</button><button id="wrshare">Share this</button><button id="wrall">Share all</button></div><button class="wrprev" aria-label="Previous"></button><button class="wrnext" aria-label="Next"></button>`;
+  document.body.appendChild(ov);
+  const show = () => { const im = ov.querySelector("#wrimg"); im.src = imgs[i].toDataURL("image/png"); im.alt = `Wrapped slide ${i + 1} of ${imgs.length}`; };
+  const blob = (c) => new Promise((r) => c.toBlob(r, "image/png"));
+  const share = async (list) => {
+    const files = await Promise.all(list.map(async (c, k) => new File([await blob(c)], `crease-wrapped-${k + 1}.png`, { type: "image/png" })));
+    try { if (navigator.canShare && navigator.canShare({ files })) return await navigator.share({ files, text: "My Crease season Wrapped 🏏 creasecricket.app" }); } catch (x) { if (x && x.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = list[0].toDataURL("image/png"); a.download = "crease-wrapped.png"; a.click();
+  };
+  ov.querySelector(".wrnext").onclick = () => { if (i < imgs.length - 1) { i++; show(); } };
+  ov.querySelector(".wrprev").onclick = () => { if (i > 0) { i--; show(); } };
+  ov.querySelector("#wrclose").onclick = () => ov.remove();
+  ov.querySelector("#wrshare").onclick = () => share([imgs[i]]);
+  ov.querySelector("#wrall").onclick = () => share(imgs);
+  show();
+}
 function diaryStats() {
   const t = today(), m0 = t.slice(0, 8) + "01";
   const month = S.sessions.filter((s) => s.day >= m0);
@@ -415,11 +441,12 @@ function goalsCard() {
 }
 
 function diary() {
-  if (!S.sessions.length) return `<div class="top"><h1 style="font-size:28px">Diary</h1></div>${diaryStats()}${goalsCard()}
+  if (!S.sessions.length) return `<div class="top"><h1 style="font-size:28px">Diary</h1></div>${wrappedBtn()}${diaryStats()}${goalsCard()}
   <div class="card"><h2>Your first entry</h2><p class="soft" style="margin:0 0 10px">Log nets, a match, gym or fielding. For matches you can add your runs, wickets and catches, and they build your season stats above.</p><button class="btn" data-act="log">Log a session</button></div>`;
   const by = {}; for (const s of S.sessions) (by[s.day] = by[s.day] || []).push(s);
   const seen = new Set(), workOn = S.sessions.filter((s) => { const k = (s.work_on || "").trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
   return `<div class="top"><h1 style="font-size:28px">Diary</h1><span class="hello">${S.sessions.length} entries</span></div>
+  ${wrappedBtn()}
   ${diaryStats()}
   ${goalsCard()}
   ${workOn.length ? `<div class="card"><h2>Things you said to work on</h2>${workOn.map((s) => `<p class="soft" style="margin:6px 0">• ${esc(s.work_on)} <span class="muted">(${esc(nice(s.day))})</span></p>`).join("")}</div>` : ""}
@@ -2307,6 +2334,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "delmsg") { try { await Store.deleteMessage(t.dataset.v); S.messages = (S.messages || []).filter((m) => m.id !== t.dataset.v); render(); toast("Message deleted"); } catch (x) { toast("Could not delete. Try again."); } }
   else if (a === "calendar") calendarSheet();
   else if (a === "meals") mealSheet();
+  else if (a === "wrapped") wrappedSheet();
   else if (a === "cond") condSheet(t.dataset.v);
   else if (a === "trainday") { const d = Number(t.dataset.v), cur = trainDays(); setPref("traindays", (cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d)).sort().join(",")); render(); }
   else if (a === "gympremium3") premiumSheet("Premium unlocks the whole Gym: cricket gym plans, season phases, your week planned around games and training, the elite game primer, the meal plan, and exactly what to beat every session.");
