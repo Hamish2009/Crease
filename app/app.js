@@ -817,7 +817,6 @@ async function hawkSheet() {
 
 // ---------- push reminders ----------
 const b64u = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
-const REMIND_HOURS = [[7, "7am"], [15, "3pm"], [18, "6pm"]];
 async function notifCard() {
   const el = $("notifcard"); if (!el) return;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -844,11 +843,10 @@ async function notifCard() {
   }
   let prefs = { today: true, hour: 7 };
   try { const r = await Store.getPushSub(sub.endpoint); if (r && r.prefs) prefs = { ...prefs, ...r.prefs }; else await Store.savePushSub(sub, prefs); } catch (x) {}
-  el.innerHTML = head + `<p class="soft" style="margin:0 0 8px">You'll get <b>today's training</b> each day at:</p>
-    <div style="display:flex;gap:8px">${REMIND_HOURS.map(([h, l]) => `<button class="btn ${Number(prefs.hour) === h ? "" : "ghost"}" data-nh="${h}" aria-pressed="${Number(prefs.hour) === h}" style="flex:1;min-height:44px">${l}</button>`).join("")}</div>
+  el.innerHTML = head + `<p class="soft" style="margin:0 0 4px">🏏 <b>Today's training</b>, every morning at 9am.</p>
+    <p class="soft" style="margin:0 0 8px">🔥 A 7pm heads-up if your streak is about to end.</p>
     <p class="err" id="nerr"></p>
     <div class="row2" style="margin-top:8px"><button class="btn ghost" id="ntest">Send a test</button><button class="btn ghost" id="noff" style="color:var(--mut)">Turn off</button></div>`;
-  el.querySelectorAll("[data-nh]").forEach((b) => (b.onclick = async () => { prefs.hour = Number(b.dataset.nh); try { await Store.pushPrefs(sub.endpoint, prefs); toast("Saved"); notifCard(); } catch (x) { toast("Could not save. Try again."); } }));
   $("ntest").onclick = async () => { try { const r = await Store.testPush(); toast(r && r.sent ? "Sent. Check your notifications." : "Nothing sent. Try turning reminders off and on."); } catch (x) { $("nerr").textContent = "Couldn't send a test. Notifications might not be fully set up yet."; } };
   $("noff").onclick = async () => { try { await Store.deletePushSub(sub.endpoint).catch(() => {}); await sub.unsubscribe(); toast("Reminders off"); notifCard(); } catch (x) { toast("Couldn't turn off. Try again."); } };
 }

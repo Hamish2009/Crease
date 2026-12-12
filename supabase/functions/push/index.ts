@@ -1,7 +1,7 @@
 // Crease push notifications.
 //   GET  (any signed-in user)          -> { publicKey }
 //   POST { mode: "test" } (signed in)  -> sends a test notification to that player's phones
-//   POST { mode: "cron" } (service)    -> run hourly: sends each player "today's training" at the hour they picked (Brisbane time)
+//   POST { mode: "cron", kind }       -> daily job: kind "today" at 9am (today's training), kind "streak" at 7pm (streak about to end)
 // Secrets (set by the project owner in Supabase > Edge Functions > Secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -52,12 +52,12 @@ Deno.serve(async (req) => {
   }
 
   if (body.mode === "cron") {
-    // only the scheduler (service role) may run this
-    let role = "";
-    try { role = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role; } catch { /* not a JWT */ }
-    if (token !== SERVICE && role !== "service_role") return json({ error: "Not allowed." }, 403);
+    // Run by a daily database job: kind "today" at 9am, kind "streak" at 7pm (Brisbane).
+    // No secret needed: each kind only runs in its time window, and each phone gets each message at most once a day.
     const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Australia/Brisbane" }));
     const hour = now.getHours();
+    const kind = body.kind === "streak" ? "streak" : "today";
+    if (kind === "today" ? hour < 8 || hour > 11 : hour < 18 || hour > 21) return json({ error: "Not the right time." }, 400);
     const ds = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const day = ds(now), yest = ds(new Date(now.getTime() - 864e5));
     const { data: all } = await db.from("push_subs").select("*");
@@ -73,17 +73,23 @@ Deno.serve(async (req) => {
       return { n, doneToday };
     }
     let sent = 0;
+    // once a day per phone per kind
+    const fresh = (s: Sub) => (s.prefs as Record<string, unknown>)?.["sent_" + kind] !== day;
+    const mark = async (list: Sub[]) => { for (const s of list) await db.from("push_subs").update({ prefs: { ...s.prefs, ["sent_" + kind]: day } }).eq("id", s.id); };
     // 7pm: Duolingo-style nudge if a streak of 2+ days ends at midnight.
-    if (hour === 19) {
-      const ss = ((all ?? []) as Sub[]).filter((s) => s.prefs?.streak !== false);
+    if (kind === "streak") {
+      const ss = ((all ?? []) as Sub[]).filter((s) => s.prefs?.streak !== false && fresh(s));
+      await mark(ss);
       for (const uid of [...new Set(ss.map((s) => s.user_id))]) {
         const { data: pr } = await db.from("profiles").select("drills").eq("id", uid).maybeSingle();
         const k = await streakOf(uid, (pr?.drills ?? []) as { done: string | null }[]);
         if (k.n >= 2 && !k.doneToday) sent += await send(db, ss.filter((s) => s.user_id === uid), { title: `🔥 Your ${k.n}-day streak ends at midnight`, body: "A 30-second check-in keeps it alive. Don't let it go!", url: "/app/", tag: "streak" });
       }
+      return json({ kind, sent });
     }
-    const subs = ((all ?? []) as Sub[]).filter((s) => s.prefs?.today !== false && Number(s.prefs?.hour ?? 7) === hour);
-    if (!subs.length) return json({ hour, sent });
+    const subs = ((all ?? []) as Sub[]).filter((s) => s.prefs?.today !== false && fresh(s));
+    if (!subs.length) return json({ kind, sent });
+    await mark(subs);
     const users = [...new Set(subs.map((s) => s.user_id))];
     const { data: profs } = await db.from("profiles").select("id,gym_plan,drills,focus").in("id", users);
     for (const p of (profs ?? []) as { id: string; gym_plan: string | null; drills: { name: string; done: string | null }[]; focus: { text: string; day: string; done: boolean }[] }[]) {
@@ -110,7 +116,7 @@ Deno.serve(async (req) => {
         : { title: "Today's training 🏏", body: "Nothing planned. Rest up, or log a session and add a drill.", url: "/app/", tag: "today" };
       sent += await send(db, subs.filter((s) => s.user_id === p.id), msg);
     }
-    return json({ hour, sent });
+    return json({ kind, sent });
   }
   return json({ error: "Unknown request." }, 400);
 });
