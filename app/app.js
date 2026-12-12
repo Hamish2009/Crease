@@ -71,6 +71,35 @@ function render() {
     ${tabBtn("me", "Me", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>')}
   </div></nav>`;
   if (S.tab === "me") notifCard().catch(() => {});
+  if (S.tab === "home") setTimeout(loadParty, 450);
+}
+// When the week's load reaches its target: a big celebration, once a week.
+function loadParty(force) {
+  try {
+    const L = load(), el = $("loadring");
+    if (!el || !L.target || L.acute < L.target) return;
+    const last = pref("loadparty", ""), t = today();
+    if (!force && last && last > addDays(t, -7)) return;
+    setPref("loadparty", t);
+    try { navigator.vibrate && navigator.vibrate([40, 60, 40, 60, 120]); } catch (x) {}
+    const rc = el.getBoundingClientRect(), cx = rc.left + rc.width / 2, cy = rc.top + rc.height * 0.42;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const fx = document.createElement("div"); fx.className = "party"; fx.setAttribute("aria-hidden", "true");
+    let h = "";
+    if (!still) {
+      h += `<i class="wave" style="left:${cx}px;top:${cy}px"></i><i class="wave w2" style="left:${cx}px;top:${cy}px"></i>`;
+      const cols = ["#C8F031", "#6EA8FF", "#46D17A", "#F5C451", "#fff"];
+      for (let i = 0; i < 34; i++) {
+        const ang = (i / 34) * Math.PI * 2 + Math.random() * 0.3, d = 90 + Math.random() * 170, ball = i % 5 === 0;
+        h += `<i class="${ball ? "cb" : "bit"}" style="left:${cx}px;top:${cy}px;--x:${(Math.cos(ang) * d).toFixed(0)}px;--y:${(Math.sin(ang) * d - 40).toFixed(0)}px;--r:${(Math.random() * 720 - 360).toFixed(0)}deg;--d:${(0.9 + Math.random() * 0.6).toFixed(2)}s;background:${ball ? "" : cols[i % cols.length]}"></i>`;
+      }
+    }
+    h += `<div class="pbanner"><b>🎯 Load target hit!</b><span>${fmt(L.acute)} overs this week. ${L.acute > L.target * 1.1 ? "That's past your target, so anything more this week is extra load. Rest up." : "That's your workload done for the week. Recover well and keep it smart."}</span></div>`;
+    fx.innerHTML = h; document.body.appendChild(fx);
+    el.classList.add("hit");
+    fx.onclick = () => fx.remove();
+    setTimeout(() => { el.classList.remove("hit"); fx.classList.add("out"); setTimeout(() => fx.remove(), 500); }, 4200);
+  } catch (x) {}
 }
 const tabBtn = (id, label, path) => `<button data-tab="${id}" ${S.tab === id ? 'aria-current="page"' : ""}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>${label}</button>`;
 const logo = `<span class="logo"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg>crease<b>.</b></span>`;
@@ -194,7 +223,7 @@ function home() {
   <div class="rings">
     <button class="ring" data-act="checkin" aria-label="Readiness ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
       <div class="l" style="color:${r === null ? "var(--mut)" : readyColor(r)}">READINESS</div><div class="s">${r === null ? "Check in to see it" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy"}</div></button>
-    <button class="ring" data-tab="load" aria-label="Load ${fmt(L.acute)} of ${L.target} overs">${ringSvg(L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", `<div class="v">${fmt(L.acute)}</div><div class="u">of ${L.target} overs</div>`)}
+    <button class="ring${L.acute >= L.target ? " full" : ""}" id="loadring" data-tab="load" aria-label="Load ${fmt(L.acute)} of ${L.target} overs">${ringSvg(L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", `<div class="v">${fmt(L.acute)}</div><div class="u">of ${L.target} overs</div>`)}
       <div class="l" style="color:var(--sky)">LOAD</div><div class="s">Last 7 days</div></button>
   </div>
   ${alert}

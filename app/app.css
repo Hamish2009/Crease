@@ -188,3 +188,23 @@ nav.tabs .plus{width:54px;height:54px;border-radius:50%;background:var(--lime);c
 
 .teamplan{margin:12px 0 4px;border:1px solid #2A3F66;border-radius:14px;padding:10px 12px;background:#0F1726}
 .teamplan summary{cursor:pointer;font-weight:800;color:#A9C8FF}
+
+/* load target celebration */
+.ring.full{box-shadow:0 0 0 2px #6EA8FF55,0 0 28px #6EA8FF33}
+.ring.hit{animation:ringpop .9s cubic-bezier(.2,1.6,.4,1)}
+.ring.hit{box-shadow:0 0 0 3px #6EA8FF,0 0 40px #6EA8FFaa,0 0 90px #C8F03155}
+@keyframes ringpop{0%{transform:scale(1)}30%{transform:scale(1.14) rotate(-3deg)}55%{transform:scale(.96) rotate(2deg)}100%{transform:scale(1)}}
+.party{position:fixed;inset:0;z-index:9999;pointer-events:auto}
+.party i{position:fixed;display:block;pointer-events:none}
+.party .bit{width:9px;height:14px;border-radius:3px;margin:-7px 0 0 -4px;animation:burst var(--d) cubic-bezier(.15,.7,.3,1) forwards}
+.party .cb{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff6b5a,#B3261E 60%,#6d120d);box-shadow:inset 0 0 0 1px #0004;animation:burst var(--d) cubic-bezier(.15,.7,.3,1) forwards}
+.party .cb::after{content:"";position:absolute;left:50%;top:1px;bottom:1px;border-left:2px dotted #fff;transform:translateX(-50%) rotate(25deg)}
+@keyframes burst{0%{transform:translate(0,0) scale(.3) rotate(0);opacity:1}70%{opacity:1}100%{transform:translate(var(--x),calc(var(--y) + 140px)) scale(1) rotate(var(--r));opacity:0}}
+.party .wave{width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:2px solid #6EA8FF;animation:wave 1s ease-out forwards}
+.party .wave.w2{border-color:#C8F031;animation-delay:.18s;opacity:0}
+@keyframes wave{0%{transform:scale(1);opacity:1}100%{transform:scale(16);opacity:0}}
+.pbanner{position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));max-width:440px;margin:0 auto;background:linear-gradient(135deg,#1d2f4d,#16301f);border:1px solid #6EA8FF66;border-radius:22px;padding:16px 18px;box-shadow:0 20px 50px #000a;animation:bannerup .55s cubic-bezier(.2,1.4,.4,1) .35s both}
+.pbanner b{display:block;font-size:22px;letter-spacing:-.02em;margin-bottom:4px;color:#fff}
+.pbanner span{font-size:14px;color:#C9D3CD}
+@keyframes bannerup{0%{transform:translateY(40px) scale(.9);opacity:0}100%{transform:none;opacity:1}}
+.party.out{transition:opacity .45s;opacity:0}
