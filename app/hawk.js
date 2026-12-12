@@ -69,33 +69,63 @@
     return { n, good, stumps, channel, both };
   }
 
-  // Top-down pitch map as SVG. Batter's stumps at the top.
+  // Pitch map as SVG, Hawk-Eye style: looking down the pitch from behind the bowler, batter's stumps at the far end.
   function mapSVG(balls, style, L, hand, opts = {}) {
-    // Not to scale: the pitch is stretched sideways so line is easy to see.
-    const len = Math.min(L, 14), W = opts.width || 320, mPx = W / 4.2, yPx = (W * 1.45) / len, H = Math.round(len * yPx + 40), cx = W / 2, top = 20;
-    const X = (x) => cx + x * mPx, Y = (y) => top + y * yPx;
-    const zs = zones(style, L);
-    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Pitch map of ${balls.length} balls" style="display:block;max-width:${W}px;margin:0 auto">`;
-    s += `<rect x="${X(-1.525)}" y="${top - 6}" width="${3.05 * mPx}" height="${H - top}" rx="8" fill="#B9A27A" opacity=".22"/>`;
-    for (const [name, a, b, c] of zs) {
-      const y1 = Y(a), y2 = Y(Math.min(b, Math.min(L, 14)));
-      if (y1 >= H) continue;
-      s += `<rect x="${X(-1.525)}" y="${y1}" width="${3.05 * mPx}" height="${Math.max(0, y2 - y1)}" fill="${c}" opacity=".13"/>`;
-      s += `<text x="${X(1.525) - 6}" y="${y1 + 16}" text-anchor="end" font-size="11" font-weight="700" fill="${c}">${name}</text>`;
-    }
-    s += `<rect x="${X(-0.15)}" y="${Y(0)}" width="${0.3 * mPx}" height="${H - top - 20}" fill="#F2F5F3" opacity=".06"/>`;
-    s += `<line x1="${X(-1.525)}" x2="${X(1.525)}" y1="${Y(1.22)}" y2="${Y(1.22)}" stroke="#F2F5F3" stroke-width="1.5" opacity=".7"/>`;
-    s += `<line x1="${X(-RET)}" x2="${X(-RET)}" y1="${Y(0) - 6}" y2="${Y(1.22) + 10}" stroke="#F2F5F3" stroke-width="1.5" opacity=".5"/><line x1="${X(RET)}" x2="${X(RET)}" y1="${Y(0) - 6}" y2="${Y(1.22) + 10}" stroke="#F2F5F3" stroke-width="1.5" opacity=".5"/>`;
-    for (const dx of [-0.114, 0, 0.114]) s += `<rect x="${X(dx) - 2}" y="${Y(0) - 8}" width="4" height="12" rx="2" fill="#F2F5F3"/>`;
+    const W = opts.width || 340, Ymax = Math.min(L, 13), d0 = 10;          // show up to 13 m from the stumps
+    const F = (0.66 * W * d0) / 3.6, h = (1.25 * W) / (F * (1 / d0 - 1 / (Ymax + d0)));
+    const yH = 46 - (F * h) / (Ymax + d0), cx = W / 2;
+    const dep = (y) => Ymax - y + d0;
+    const P = (x, y) => [cx + (F * x) / dep(y), yH + (F * h) / dep(y)];
+    const H = Math.ceil(P(0, 0 - 0)[1] > 0 ? yH + (F * h) / d0 + 30 : 400);
+    const f = (n) => n.toFixed(1);
+    const poly = (pts) => pts.map(([x, y]) => f(x) + "," + f(y)).join(" ");
+    const quad = (x1, x2, y1, y2) => poly([P(x1, y1), P(x2, y1), P(x2, y2), P(x1, y2)]);
+    const zs = zones(style, L), id = "pm" + Math.random().toString(36).slice(2, 7);
     const off = hand === "left" ? -1 : 1;
-    s += `<text x="${X(off * 1.1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#9AA59F">OFF</text><text x="${X(-off * 1.1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#9AA59F">LEG</text>`;
-    balls.forEach((b, i) => {
-      const y = Math.min(b.y, Math.min(L, 14) - 0.1), last = i === balls.length - 1 && opts.highlightLast;
-      s += `<circle cx="${X(Math.max(-1.9, Math.min(1.9, b.x)))}" cy="${Y(y)}" r="${last ? 9 : 7}" fill="${b.color}" stroke="#000" stroke-width="2"/>`;
-      if (opts.numbers) s += `<text x="${X(Math.max(-1.9, Math.min(1.9, b.x)))}" y="${Y(y) + 4}" text-anchor="middle" font-size="9" font-weight="800" fill="#000">${i + 1}</text>`;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Pitch map of ${balls.length} balls, viewed from behind the bowler" style="display:block;max-width:${W}px;margin:0 auto">
+      <defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A3A2C"/><stop offset="1" stop-color="#1A241C"/></linearGradient>
+      <linearGradient id="${id}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8C7B57"/><stop offset="1" stop-color="#A8936A"/></linearGradient>
+      <radialGradient id="${id}b"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+      <rect x="0" y="0" width="${W}" height="${H}" rx="14" fill="url(#${id}g)"/>`;
+    s += `<polygon points="${quad(-1.6, 1.6, -0.6, Ymax)}" fill="url(#${id}p)" opacity=".55"/>`;
+    for (const [name, a, b, c] of zs) {
+      if (a >= Ymax) continue;
+      const y1 = Math.max(0, a), y2 = Math.min(b, Ymax);
+      s += `<polygon points="${quad(-1.6, 1.6, y1, y2)}" fill="${c}" opacity=".22"/>`;
+      const n = balls.filter((bb) => bb.length === name).length, pct = balls.length ? Math.round((n / balls.length) * 100) : 0;
+      const [lx, ly] = P(-1.6, (y1 + y2) / 2), [rx] = P(1.6, (y1 + y2) / 2);
+      s += `<text x="${f(lx - 6)}" y="${f(ly + 4)}" text-anchor="end" font-size="10.5" font-weight="800" fill="${c}">${name === "Back of a length" ? "Back of length" : name}</text>`;
+      if (balls.length) s += `<text x="${f(rx + 6)}" y="${f(ly + 4)}" font-size="12" font-weight="800" fill="${c}">${pct}%</text>`;
+    }
+    // stump-to-stump corridor and creases
+    s += `<polygon points="${quad(-0.114, 0.114, -0.6, Ymax)}" fill="#fff" opacity=".07"/>`;
+    const ln = (x1, y1, x2, y2, w, o) => { const [a, b] = P(x1, y1), [c, d] = P(x2, y2); return `<line x1="${f(a)}" y1="${f(b)}" x2="${f(c)}" y2="${f(d)}" stroke="#fff" stroke-width="${w}" opacity="${o}"/>`; };
+    s += ln(-1.6, 1.22, 1.6, 1.22, 2, 0.85) + ln(-1.32, -0.6, -1.32, 1.6, 1.4, 0.6) + ln(1.32, -0.6, 1.32, 1.6, 1.4, 0.6) + ln(-1.6, 0, 1.6, 0, 1.2, 0.4);
+    // balls (far ones drawn first)
+    [...balls.map((b, i) => ({ b, i }))].sort((p, q) => q.b.y - p.b.y).reverse().forEach(({ b, i }) => {
+      const y = Math.max(0.05, Math.min(b.y, Ymax - 0.05)), x = Math.max(-1.9, Math.min(1.9, b.x)), [px, py] = P(x, y), k = F / dep(y);
+      const r = Math.max(6, 0.13 * k), last = i === balls.length - 1 && opts.highlightLast;
+      s += `<ellipse cx="${f(px)}" cy="${f(py)}" rx="${f(r * 2.2)}" ry="${f(r * 1.2)}" fill="url(#${id}b)" opacity=".7"/>`;
+      s += `<ellipse cx="${f(px)}" cy="${f(py)}" rx="${f(r * (last ? 1.3 : 1))}" ry="${f(r * 0.68 * (last ? 1.3 : 1))}" fill="${b.color}" stroke="#000" stroke-width="1.6"/>`;
+      if (opts.numbers) s += `<text x="${f(px)}" y="${f(py + 3.5)}" text-anchor="middle" font-size="${r > 9 ? 10 : 8.5}" font-weight="900" fill="#000">${i + 1}</text>`;
     });
+    // stumps at the batter's end
+    const [sx0, sy0] = P(0, 0), kf = F / dep(0), sh = 0.71 * kf * 1.15, sw = Math.max(2.2, 0.035 * kf);
+    for (const dx of [-0.114, 0, 0.114]) { const [x] = P(dx, 0); s += `<rect x="${f(x - sw / 2)}" y="${f(sy0 - sh)}" width="${f(sw)}" height="${f(sh)}" rx="1" fill="#F2F5F3"/>`; }
+    s += `<rect x="${f(P(-0.13, 0)[0])}" y="${f(sy0 - sh - 2)}" width="${f(P(0.13, 0)[0] - P(-0.13, 0)[0])}" height="2" fill="#F5C451"/>`;
+    const [ox, oy] = P(off * 1.25, Ymax - 0.2), [gx] = P(-off * 1.25, Ymax - 0.2);
+    s += `<text x="${f(ox)}" y="${f(oy + 22)}" text-anchor="middle" font-size="12" font-weight="800" fill="#9AA59F">OFF</text><text x="${f(gx)}" y="${f(oy + 22)}" text-anchor="middle" font-size="12" font-weight="800" fill="#9AA59F">LEG</text>`;
     return s + "</svg>";
   }
 
-  window.HAWK = { solveH, apply, calibrate, classify, summary, mapSVG, zones, lineOf, world };
+  // Line breakdown as a row of bars (leg to off).
+  function lineBars(balls, hand) {
+    const names = ["Wide down leg", "Down leg", "On the stumps", "Off-stump channel", "Wide outside off"], cols = ["#FF7A59", "#F5C451", "#C8F031", "#46D17A", "#6EA8FF"];
+    const n = balls.length || 1;
+    return `<div style="display:flex;gap:4px;align-items:flex-end;height:70px">${names.map((nm, i) => { const c = balls.filter((b) => b.line === nm).length, p = Math.round((c / n) * 100);
+      return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><b style="font-size:12px;color:${cols[i]}">${p}%</b><i style="display:block;width:100%;height:${Math.max(3, p * 0.45)}px;border-radius:5px 5px 2px 2px;background:${cols[i]}"></i></div>`; }).join("")}</div>
+      <div style="display:flex;gap:4px;margin-top:4px">${["Wide leg", "Leg", "Stumps", "Channel", "Wide off"].map((l) => `<span style="flex:1;text-align:center;font-size:10.5px;color:#9AA59F">${l}</span>`).join("")}</div>`;
+  }
+
+  window.HAWK = { solveH, apply, calibrate, classify, summary, mapSVG, lineBars, zones, lineOf, world };
 })();

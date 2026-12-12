@@ -890,9 +890,11 @@ async function hawkSheet() {
   const results = () => {
     const sm = HAWK.summary(balls);
     $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Your pitch map</h2><button class="close" data-close aria-label="Close">×</button></div>
-    ${sm ? `<div class="stats" style="margin-bottom:12px"><div class="stat"><b>${sm.n}</b><span>balls</span></div><div class="stat"><b style="color:#46D17A">${sm.good}%</b><span>good length</span></div><div class="stat"><b style="color:var(--lime)">${sm.channel}%</b><span>stumps or channel</span></div></div>
-    <div class="card" style="background:var(--s1);padding:12px">${HAWK.mapSVG(balls, style, pitch, hand, { numbers: true })}</div>
-    <div style="max-height:180px;overflow:auto;margin-bottom:12px">${balls.map((b, i) => `<div class="entry" style="padding:6px 0"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:${b.color};color:#000;font-weight:800;font-size:12px;display:grid;place-items:center">${i + 1}</span><div style="flex:1;font-size:15px">${esc(b.length)} · ${esc(b.line)}</div><button class="x" data-hdel="${i}" aria-label="Remove ball ${i + 1}">×</button></div>`).join("")}</div>` : `<p class="empty">No balls yet.</p>`}
+    ${sm ? `<div class="stats" style="margin-bottom:12px"><div class="stat"><b>${sm.n}</b><span>balls</span></div><div class="stat"><b style="color:#46D17A">${sm.good}%</b><span>good length</span></div><div class="stat"><b style="color:var(--lime)">${sm.channel}%</b><span>stumps or channel</span></div></div>` : `<p class="empty">No balls yet.</p>`}
+    <div class="card" style="background:var(--s1);padding:10px">${HAWK.mapSVG(balls, style, pitch, hand, { numbers: true })}</div>
+    ${sm ? `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:10px">Line</h2>${HAWK.lineBars(balls, hand)}</div>` : ""}
+    <details class="card" style="background:var(--s1)"><summary style="cursor:pointer;font-weight:800">Every ball (${balls.length})</summary>
+    <div style="margin-top:8px">${balls.map((b, i) => `<div class="entry" style="padding:6px 0"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:${b.color};color:#000;font-weight:800;font-size:12px;display:grid;place-items:center">${i + 1}</span><div style="flex:1;font-size:15px">${esc(b.length)} · ${esc(b.line)}</div><button class="x" data-hdel="${i}" aria-label="Remove ball ${i + 1}">×</button></div>`).join("")}</div></details>
     <p class="err" id="hkerr"></p>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2>What to work on</h2>${workOnFor(sm).map((w) => `<p class="soft" style="margin:0 0 6px">• ${esc(w)}</p>`).join("")}</div>
     <button class="btn" id="hksave">Add to today's diary</button>` : ""}
