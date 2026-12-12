@@ -422,6 +422,7 @@ function nextUp() {
   return rot[(i + 1) % rot.length];
 }
 const phase = () => (S.isAdmin !== false && GYM.PHASES[pref("phase", "")] ? pref("phase", "") : "prep");
+const trainDays = () => String(pref("traindays", "")).split(",").filter((x) => x !== "").map(Number).filter((n) => n >= 0 && n <= 6);
 const gameDay = () => { const v = Number(pref("gameday", "5")); return v >= 0 && v <= 6 ? v : 5; };
 // Game-week meal plan: food ideas for each part of the week. Real food, no calorie counting.
 function mealSheet() {
@@ -442,14 +443,14 @@ function mealSheet() {
 }
 function weekCard() {
   if (S.isAdmin === false) return `<button class="card" data-act="gympremium2" style="display:block;width:100%;text-align:left"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR WEEK <span style="color:var(--gold)">★ PREMIUM</span></div><p class="soft" style="margin:6px 0 0">Season phases, a week planned around your game, an elite primer the day before you play, and a game-week meal plan.</p></button>`;
-  const ph = phase(), days = GYM.weekPlan(weekTarget(), ph, gameDay()), names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const ph = phase(), days = GYM.weekPlan(weekTarget(), ph, gameDay(), trainDays()), names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const td = (new Date().getDay() + 6) % 7, rot = rotation(); let ri = Math.max(0, rot.findIndex(([k, w]) => { const [nk, nw] = nextUp(); return k === nk && w === nw; }));
-  const look = { game: ["🏏", "Game", "#FFFFFF"], primer: ["⚡", "Primer", "#FFD23F"], recover: ["🧊", "Recover", "#6EA8FF"], rest: ["·", "Rest", "var(--mut)"] };
+  const look = { train: ["🏏", "Training", "#C8F031"], game: ["🏆", "Game", "#FFFFFF"], primer: ["⚡", "Primer", "#FFD23F"], recover: ["🧊", "Recover", "#6EA8FF"], rest: ["·", "Rest", "var(--mut)"] };
   // Gym days from today onward get the sessions in the order they're up next.
   const order = [...Array(7).keys()].map((i) => (td + i) % 7), label = {};
-  for (const i of order) if (days[i].kind === "gym") { const [k, w] = rot[ri % rot.length] || []; label[i] = [k, w]; ri++; }
+  for (const i of order) if (days[i].kind === "gym" || days[i].kind === "double") { const [k, w] = rot[ri % rot.length] || []; label[i] = [k, w]; ri++; }
   const tiles = days.map((d, i) => {
-    const gym = d.kind === "gym", [em, txt, col] = gym ? ["🏋️", (label[i] || [])[1] || "Gym", P((label[i] || [])[0]).color] : look[d.kind];
+    const gym = d.kind === "gym" || d.kind === "double", [em, txt, col] = d.kind === "double" ? ["🏏🏋️", "Train + " + ((label[i] || [])[1] || "Gym"), "#FF7A59"] : gym ? ["🏋️", (label[i] || [])[1] || "Gym", P((label[i] || [])[0]).color] : look[d.kind];
     const act = d.kind === "primer" ? 'data-act="workout" data-v="primer:P"' : gym && label[i] ? `data-act="workout" data-v="${label[i][0]}:${label[i][1]}"` : "";
     return `<${act ? "button" : "div"} ${act} style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;border-radius:12px;background:${i === td ? "var(--s2)" : "transparent"};border:2px solid ${i === td ? "var(--lime)" : "transparent"};color:inherit;min-height:72px">
       <span style="font-size:11px;font-weight:800;color:var(--soft)">${names[i]}</span><span style="font-size:18px" aria-hidden="true">${em}</span><span style="font-size:11px;font-weight:800;color:${col}">${esc(txt)}</span></${act ? "button" : "div"}>`;
@@ -458,6 +459,9 @@ function weekCard() {
   return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR WEEK</div>
     ${games ? `<label style="font-size:13px;color:var(--soft)">Game day <select id="gday" style="background:var(--s2);color:var(--ink);border:0;border-radius:8px;padding:6px;font-weight:700">${names.map((n, i) => `<option value="${i}" ${i === gameDay() ? "selected" : ""}>${n}</option>`).join("")}</select></label>` : ""}</div>
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px">${tiles}</div>
+    <div class="note" style="margin:10px 0 4px;font-weight:700">Team training nights (tap to set):</div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${names.map((n, i) => { const on = trainDays().includes(i); return `<button data-act="trainday" data-v="${i}" aria-pressed="${on}" style="min-height:36px;border-radius:10px;font-size:12px;font-weight:800;border:2px solid ${on ? "var(--lime)" : "transparent"};background:${on ? "rgba(200,240,49,.15)" : "var(--s2)"};color:${on ? "var(--lime)" : "var(--soft)"}">${n}</button>`; }).join("")}</div>
+    ${days.some((d) => d.kind === "double") ? `<p class="note" style="margin:8px 0 0;color:#FF7A59">🏏🏋️ Double day: do team training first, then a <b>short</b> gym session after (or the next morning). Eat and drink well in between, and skip the jumps if your legs are cooked.</p>` : ""}
     <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="meals">🍝 Game-week meal plan</button>
     <p class="note" style="margin:8px 0 0">${games ? "⚡ Elite primer the day before your game: flexibility, then fast and sharp, so you play electric, not sore. Tap a day to start it." : "Gym days are spread out so you recover between them. Tap a day to start it."}</p></div>`;
 }
@@ -2140,6 +2144,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "delmsg") { try { await Store.deleteMessage(t.dataset.v); S.messages = (S.messages || []).filter((m) => m.id !== t.dataset.v); render(); toast("Message deleted"); } catch (x) { toast("Could not delete. Try again."); } }
   else if (a === "calendar") calendarSheet();
   else if (a === "meals") mealSheet();
+  else if (a === "trainday") { const d = Number(t.dataset.v), cur = trainDays(); setPref("traindays", (cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d)).sort().join(",")); render(); }
   else if (a === "gympremium2") premiumSheet("Premium plans your season: pick your phase (preparatory, pre-competition, competition or transition) and Crease lays out your week around game day, with an elite primer (flexibility, power and speed) the day before you play. It also unlocks the Explosive power plan.");
   else if (a === "phase") { if (S.isAdmin === false) return premiumSheet("Season phases are part of Premium. Crease changes your sets and sessions for each part of the season, and plans your week around game day."); const v = t.dataset.v; setPref("phase", v); render(); toast(GYM.PHASES[v].name + " phase"); }
   else if (a === "gympremium") premiumSheet("Free gets you one gym plan. Premium lets you combine plans (like Bowl faster + Anaerobic) and tells you exactly what to beat each session, based on last time.");

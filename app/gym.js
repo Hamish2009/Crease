@@ -177,18 +177,24 @@ window.GYM = (() => {
     }
   };
   // Plan the week: game day, the primer the day before, recovery after, and gym days spread out between.
-  function weekPlan(perWeek, phase, gameDay) { // days 0 = Monday .. 6 = Sunday
+  function weekPlan(perWeek, phase, gameDay, trainDays = []) { // days 0 = Monday .. 6 = Sunday
     const games = phase === "pre" || phase === "comp", days = Array.from({ length: 7 }, () => ({ kind: "rest" }));
     const g = ((gameDay % 7) + 7) % 7;
+    for (const d of trainDays) if (d >= 0 && d <= 6) days[d] = { kind: "train" };
     if (games) { days[g] = { kind: "game" }; days[(g + 6) % 7] = { kind: "primer" }; if (phase === "comp") days[(g + 1) % 7] = { kind: "recover" }; }
-    const free = days.map((d, i) => (d.kind === "rest" ? i : -1)).filter((i) => i >= 0), taken = games ? [g] : [], out = [];
     const dist = (a, b) => { const d = Math.abs(a - b); return Math.min(d, 7 - d); };
-    for (let k = 0; k < perWeek && free.length; k++) {
-      let best = free[0], bs = -1;
-      for (const i of free) { const s = taken.concat(out).length ? Math.min(...taken.concat(out).map((j) => dist(i, j))) : 7 - i; if (s > bs) { bs = s; best = i; } }
-      out.push(best); free.splice(free.indexOf(best), 1);
-    }
-    out.sort((a, b) => a - b).forEach((i) => (days[i] = { kind: "gym" }));
+    const taken = games ? [g] : [], out = [];
+    // Gym goes on rest days first, spread out. Only if there aren't enough does it double up with team training.
+    const pick = (pool) => {
+      while (out.length < perWeek && pool.length) {
+        let best = pool[0], bs = -1;
+        for (const i of pool) { const all = taken.concat(out), s = all.length ? Math.min(...all.map((j) => dist(i, j))) : 7 - i; if (s > bs) { bs = s; best = i; } }
+        out.push(best); pool.splice(pool.indexOf(best), 1);
+      }
+    };
+    pick(days.map((d, i) => (d.kind === "rest" ? i : -1)).filter((i) => i >= 0));
+    pick(days.map((d, i) => (d.kind === "train" ? i : -1)).filter((i) => i >= 0));
+    for (const i of out) days[i] = { kind: days[i].kind === "train" ? "double" : "gym" };
     return days;
   }
   // Season phases (periodisation). Each one changes how much you do, not what you do.
