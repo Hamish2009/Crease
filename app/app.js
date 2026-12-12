@@ -528,6 +528,20 @@ function phaseCard() {
   <p class="soft" style="margin:0">${esc(ph.blurb)} <b>${ph.perWeek === 3 ? weekTarget() : ph.perWeek} session${weekTarget() === 1 ? "" : "s"} a week.</b></p></div>`;
 }
 function gymView() {
+  if (S.isAdmin === undefined) { Store.unlimited().catch(() => false).then((u) => { S.isAdmin = u; if (S.tab === "gym") render(); }); return `<div class="top"><h1 style="font-size:28px">Gym</h1></div><p class="muted" style="text-align:center">Loading…</p>`; }
+  if (S.isAdmin === false) return `<div class="top"><h1 style="font-size:28px">Gym</h1></div>
+  <div class="card" style="text-align:center;border:2px solid var(--gold)"><div style="font-size:44px" aria-hidden="true">🏋️</div>
+    <div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--gold);margin-top:6px">★ PREMIUM</div>
+    <h2 style="margin:6px 0 8px">Train like a pro, off the pitch too</h2>
+    <p class="soft" style="margin:0 0 14px">Gym plans built for cricketers, and they change with your season.</p>
+    <div style="text-align:left;line-height:1.9;margin:0 auto 14px;max-width:320px">
+      ✅ Plans: bowl faster, hit sixes, fitness, explosive power and more<br>
+      ✅ Season phases: preparatory, pre-comp, in season, transition<br>
+      ✅ Your week planned around games and training nights<br>
+      ✅ Elite primer the day before you play<br>
+      ✅ Game-week meal plan<br>
+      ✅ Exactly what to beat every session</div>
+    <button class="btn" data-act="gympremium3">Unlock Premium</button></div>`;
   const ks = planKeys();
   if (!ks.length || S.pickPlan) {
     const draft = S.planDraft || ks.slice();
@@ -2252,6 +2266,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "calendar") calendarSheet();
   else if (a === "meals") mealSheet();
   else if (a === "trainday") { const d = Number(t.dataset.v), cur = trainDays(); setPref("traindays", (cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d)).sort().join(",")); render(); }
+  else if (a === "gympremium3") premiumSheet("Premium unlocks the whole Gym: cricket gym plans, season phases, your week planned around games and training, the elite game primer, the meal plan, and exactly what to beat every session.");
   else if (a === "gympremium2") premiumSheet("Premium plans your season: pick your phase (preparatory, pre-competition, competition or transition) and Crease lays out your week around game day, with an elite primer (flexibility, power and speed) the day before you play. It also unlocks the Explosive power plan.");
   else if (a === "phase") { if (S.isAdmin === false) return premiumSheet("Season phases are part of Premium. Crease changes your sets and sessions for each part of the season, and plans your week around game day."); const v = t.dataset.v; setPref("phase", v); render(); toast(GYM.PHASES[v].name + " phase"); }
   else if (a === "gympremium") premiumSheet("Free gets you one gym plan. Premium lets you combine plans (like Bowl faster + Anaerobic) and tells you exactly what to beat each session, based on last time.");
