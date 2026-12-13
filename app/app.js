@@ -1209,6 +1209,7 @@ async function hawkSheet() {
     ${nudgeHtml("lvnudge")}
     <p class="soft" id="lvst" style="text-align:center;margin:10px 0" aria-live="polite">Put the phone on a tripod where the umpire stands. <b style="color:var(--lime)">Drag the outline onto the pitch</b> (the corners, or the top and bottom lines), or move the phone until it fits: the top line on the batter's crease, the bottom line on the bowler's crease.</p>
     <button class="btn" id="lvgo">Lined up: start</button>
+    <button class="btn ghost" id="lvmark" style="margin-top:8px" hidden>✋ Missed one? Tap where it pitched</button>
     <button class="btn ghost" id="lvdone" style="margin-top:8px">Finish and see my map</button>
     <p class="note" style="margin-top:10px">Keep the phone still and the screen on. Nothing is recorded or uploaded: Crease only looks for the ball.</p>`;
     const v = $("lvv"), cv = $("lvc"); v.srcObject = stream; try { await v.play(); } catch (x) {}
@@ -1304,9 +1305,26 @@ async function hawkSheet() {
       const c = document.createElement("canvas"); c.width = w; c.height = h;
       roi = { c, g: c.getContext("2d", { willReadFrequently: true }), x0, y0, x1, y1, w, h, sc };
       running = true; buf = []; lastT = -9; drawGuide(); loop(); timer = setInterval(check, 700);
+      if ($("lvmark")) $("lvmark").hidden = false;
       cv.style.pointerEvents = "none"; if ($("lvnudge")) $("lvnudge").hidden = true; $("lvwrap").style.touchAction = ""; $("lvst").innerHTML = "Watching for balls… Bowl away. Each ball's length, line and speed will pop up here.";
       $("lvgo").textContent = "Watching…"; $("lvgo").disabled = true;
     };
+    // Manual backup: tap the spot on the pitch where the ball landed.
+    let marking = false;
+    $("lvmark").onclick = () => {
+      marking = !marking; cv.style.pointerEvents = marking ? "auto" : "none";
+      $("lvmark").textContent = marking ? "Tap the pitch where it bounced (or tap here to cancel)" : "✋ Missed one? Tap where it pitched";
+      if (marking) try { $("lvwrap").scrollIntoView({ block: "start" }); } catch (x) {}
+    };
+    cv.addEventListener("click", (ev) => {
+      if (!marking || !cal) return;
+      const b = box(), rc = cv.getBoundingClientRect(), x = (ev.clientX - rc.left - b.ox) / b.k, y = (ev.clientY - rc.top - b.oy) / b.k;
+      const r = HAWK.classify(cal, x, y, style, hand);
+      if (r.y < -0.5 || r.y > pitch + 1 || Math.abs(r.x) > 3) return toast("That's off the pitch. Tap where the ball bounced.");
+      balls.push({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), length: r.length, line: r.line, color: r.color }); keep();
+      const n = balls.length - startN; $("lvcount").textContent = `${n} ball${n === 1 ? "" : "s"}`; $("lvcount").style.display = "block";
+      toast(`Added: ${r.length}, ${r.line.toLowerCase()}`); $("lvmark").click();
+    });
     $("lvdone").onclick = () => { stop(); removeEventListener("resize", drawGuide); results(); };
     $("lvclose").onclick = () => { stop(); removeEventListener("resize", drawGuide); closeSheet(); };
   };

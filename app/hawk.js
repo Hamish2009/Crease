@@ -135,7 +135,7 @@
   // From behind the bowler a ball travels up the screen. Before it bounces it's dropping, which slows its climb up
   // the screen; after the bounce it rises, so it climbs faster. The bounce is where that climb suddenly speeds up.
   function findBalls(frames, w, h, map, H, style, hand, opts = {}) {
-    const thr = opts.thr || 22, maxA = Math.max(opts.strict ? 16 : 30, (w * h) / (opts.strict ? 2000 : 900)), minA = 1;
+    const thr = opts.thr || 22, maxA = Math.max(30, (w * h) / (opts.strict ? 1400 : 900)), minA = 1;
     const cand = frames.map(() => []);
     // In high frame-rate clips the far-away ball barely moves between frames, so compare with frames a little further apart.
     const fps = frames.length > 2 ? (frames.length - 1) / (frames[frames.length - 1].t - frames[0].t || 1) : 30, S = Math.max(1, Math.round(fps / 40));
@@ -144,7 +144,7 @@
     for (let i = S; i < frames.length - S; i++) {
       const a = frames[i - S].g, b = frames[i].g, c = frames[i + S].g, on = new Uint8Array(w * h); let cnt = 0;
       for (let k = 0; k < on.length; k++) { const d1 = b[k] - a[k], d2 = b[k] - c[k]; if ((d1 > thr && d2 > thr) || (d1 < -thr && d2 < -thr)) { on[k] = 1; cnt++; hot[k]++; } }
-      ons[i] = cnt > w * h * 0.015 ? null : on; // lots of the picture changing = the phone moved or the light changed
+      ons[i] = cnt > w * h * 0.07 ? null : on; // only a real camera shake or light change moves this much of the picture // lots of the picture changing = the phone moved or the light changed
     }
     const nOn = Math.max(1, frames.length - 2 * S), busy = Math.max(3, nOn * 0.12);
     for (let i = S; i < frames.length - S; i++) {
@@ -163,7 +163,7 @@
       }
     }
     // A frame full of moving spots is camera shake, a person or a light change, not a ball: ignore it.
-    for (let i = 0; i < cand.length; i++) if (cand[i].length > (opts.strict ? 12 : 30)) cand[i] = [];
+    for (let i = 0; i < cand.length; i++) if (cand[i].length > 40) cand[i] = [];
     // A moving ball often shows up as two halves (front and back edge): merge sightings that are very close.
     for (let i = 0; i < cand.length; i++) {
       const c = cand[i], m = [];
@@ -197,7 +197,7 @@
       const ext = Math.hypot(tr[tr.length - 1].x - tr[0].x, tr[tr.length - 1].y - tr[0].y);
       if (opts.why) opts.why({ n: tr.length, travel: +(travel / span).toFixed(2), ext: +(ext / span).toFixed(2), dur: +dur.toFixed(2) });
       // A real delivery covers a good chunk of the pitch in a fairly straight line; jitter and hands waving don't.
-      const strictBad = opts.strict && (tr.length < 6 || travel < span * 0.35);
+      const strictBad = opts.strict && (tr.length < 4 || travel < span * 0.25);
       if (strictBad || travel < span * 0.2 || dur > 1.4 || dur < 0.06) { for (const p of tr.slice(1)) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = false; } continue; }
       c0.used = true; tracks.push(tr);
     }
@@ -232,7 +232,7 @@
       // Speed: from release (first sighting, roughly over the front line) to the bounce, made up to release speed.
       const flight = tb - T[0], dist = D - 0.4 - (r.y - 1.22);
       let kmh = null; if (flight > 0.05 && dist > 2) { const v = (dist / flight) * 3.6; /* average speed to the bounce: the ball slows a little and the first sighting is a touch late, so these roughly cancel */ if (v > 40 && v < 170) kmh = Math.round(v); }
-      if (opts.strict && !kmh) continue;
+      if (opts.strict && !kmh && tr.length < 8) continue; // no believable speed and only a short path: probably not a ball
       out.push({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), length: r.length, line: r.line, color: r.color, kmh, t: +tb.toFixed(2) });
     }
     // Nobody bowls two balls within a few seconds: keep the first of any close together.
