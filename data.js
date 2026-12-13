@@ -6,9 +6,9 @@ window.Crease = (() => {
   const sb = live ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 
   const DEFAULT_CONTENT = {
-    launch_text: "Launching soon · Brisbane clubs first",
-    headline: "Your whole cricket game. One app.",
-    lede: "AI that spots what's wrong in your batting and bowling, tells you how to fix it, and keeps you off the injury list. For players, coaches and parents.",
+    launch_text: "Free for founding members",
+    headline: "Bowl faster. Stay on the park.",
+    lede: "Film one ball. The AI clocks your speed, checks your action and warns you before you overbowl.",
     founding_price: 59,
     founding_limit: 500,
     monthly_price: 14.99,

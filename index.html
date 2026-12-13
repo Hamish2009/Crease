@@ -113,15 +113,15 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <body>
 <nav><div class="wrap">
 <a class="logo" href="#top" aria-label="Crease home"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg><span>crease<b>.</b></span></a>
-<div class="links"><a href="#features">Features</a><a href="#who">Who it's for</a><a href="#pricing">Pricing</a><a class="btn" href="#join">Join waitlist</a></div>
+<div class="links"><a href="#features">Features</a><a href="#who">Who it's for</a><a href="#pricing">Pricing</a><a class="btn" href="#join">Get free access</a></div>
 </div></nav>
 
 <main id="top">
 <section class="wrap hero">
 <div>
-<span class="tag" id="c-launch">Launching soon · Brisbane clubs first</span>
-<h1 id="c-headline">Your whole cricket game. One app.</h1>
-<p class="lede" id="c-lede">AI that spots what's wrong in your batting and bowling, tells you how to fix it, and keeps you off the injury list. For players, coaches and parents.</p>
+<span class="tag" id="c-launch">Free for founding members</span>
+<h1 id="c-headline">Bowl faster. Stay on the park.</h1>
+<p class="lede" id="c-lede">Film one ball. The AI clocks your speed, checks your action and warns you before you overbowl.</p>
 <div id="join">
 <form id="wf" novalidate>
 <label for="em" style="position:absolute;left:-9999px">Email address</label>
@@ -129,8 +129,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <label for="role" style="position:absolute;left:-9999px">I am a</label>
 <select id="role"><option value="player">I'm a player</option><option value="parent">I'm a parent</option><option value="coach">I'm a coach</option><option value="club">I run a club</option></select>
 <label for="club" style="position:absolute;left:-9999px">Club (optional)</label>
-<input id="club" type="text" placeholder="Club (optional)" autocomplete="organization">
-<button class="btn" type="submit" id="wbtn">Join the waitlist</button>
+<input id="club" type="text" placeholder="Your club" autocomplete="organization" hidden>
+<button class="btn" type="submit" id="wbtn">Get free founding access</button>
 </form>
 <div class="code" id="codebox"><button type="button" class="link" id="havecode">Have a code from a Crease player?</button></div>
 <div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> We'll email you when Crease launches. You're a founding member, so it's free for you.</div>
@@ -182,7 +182,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="data.js?v=2"></script>
+<script src="data.js?v=3"></script>
 <script>
 {
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -219,12 +219,13 @@ if(window.Crease){setTimeout(()=>{try{Crease.trackView()}catch(e){}},0);Crease.g
 Crease.waitlistCount().then(n=>{const c=document.querySelector('.c-limit');const lim=Number(c&&c.textContent)||500;const left=Math.max(0,lim-n);document.getElementById('spots').textContent=n>=20?n+' players already on the list.':''}).catch(()=>{});}
 const wf=document.getElementById('wf'),em=document.getElementById('em'),ok=document.getElementById('ok'),er=document.getElementById('err');
 const wb=document.getElementById('wbtn');
+const rl=document.getElementById('role'),cl=document.getElementById('club');rl.addEventListener('change',()=>{cl.hidden=!(rl.value==='coach'||rl.value==='club');if(!cl.hidden)cl.focus();});
 wf.addEventListener('submit',async e=>{e.preventDefault();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())){er.textContent='Please enter a valid email address.';er.style.display='block';em.focus();return}
 er.style.display='none';wb.disabled=true;wb.textContent='Joining…';
 try{const r=await Crease.joinWaitlist({email:em.value,role:document.getElementById('role').value,club:document.getElementById('club').value.trim(),ref_code:applied?applied.code:null});
 document.getElementById('codebox').style.display='none';
 wf.style.display='none';ok.classList.add('show');if(r.already)ok.innerHTML='<strong style="color:var(--lime)">You\'re already on the list.</strong> We\'ll be in touch before launch.';}
-catch(x){er.textContent='Sorry, that didn\'t go through. Please try again in a minute.';er.style.display='block';wb.disabled=false;wb.textContent='Join the waitlist';}});
+catch(x){er.textContent='Sorry, that didn\'t go through. Please try again in a minute.';er.style.display='block';wb.disabled=false;wb.textContent='Get free founding access';}});
 // ---------- sponsored-player codes ----------
 let applied=null;const cb=document.getElementById('codebox');
 function showApplied(c){applied=c;cb.innerHTML=`<span class="applied">Code <b>${esc(c.code)}</b> applied · ${Number(c.discount_pct)}% off at launch</span>`;try{sessionStorage.setItem('crease-code',c.code)}catch(e){}}
