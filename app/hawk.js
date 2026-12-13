@@ -135,7 +135,15 @@
   // From behind the bowler a ball travels up the screen. Before it bounces it's dropping, which slows its climb up
   // the screen; after the bounce it rises, so it climbs faster. The bounce is where that climb suddenly speeds up.
   function findBalls(frames, w, h, map, H, style, hand, opts = {}) {
-    const thr = opts.thr || 22, maxA = Math.max(30, (w * h) / (opts.strict ? 1400 : 900)), minA = 1;
+    // Sensitivity follows the camera: estimate pixel noise between two frames, then look for changes well above it.
+    let thr = opts.thr;
+    if (!thr) {
+      const a = frames[0].g, b = frames[Math.min(frames.length - 1, 2)].g, ds = [];
+      for (let k = 0; k < a.length; k += Math.max(1, (a.length / 3000) | 0)) ds.push(Math.abs(a[k] - b[k]));
+      ds.sort((x, y) => x - y); const sig = 1.48 * (ds[(ds.length / 2) | 0] || 0);
+      thr = Math.max(13, Math.min(22, Math.round(2.5 * sig + 6)));
+    }
+    const maxA = Math.max(30, (w * h) / (opts.strict ? 1400 : 900)), minA = 1;
     const cand = frames.map(() => []);
     // In high frame-rate clips the far-away ball barely moves between frames, so compare with frames a little further apart.
     const fps = frames.length > 2 ? (frames.length - 1) / (frames[frames.length - 1].t - frames[0].t || 1) : 30, S = Math.max(1, Math.round(fps / 40));
@@ -170,6 +178,8 @@
       for (const q of c) { const near = m.find((r) => Math.hypot(r.x - q.x, r.y - q.y) < Math.max(5, h * 0.02)); if (near) { near.x = (near.x * near.n + q.x) / (near.n + 1); near.y = (near.y * near.n + q.y) / (near.n + 1); near.n++; } else m.push({ ...q, n: 1 }); }
       cand[i] = m;
     }
+    // Note how far left or right of the stumps each sighting is (judged per path below: most of a real ball's path is over the pitch).
+    if (opts.strict) for (const c of cand) for (const q of c) { const r = classify(H, map.ox + q.x * map.sx, map.oy + q.y * map.sy, style, hand); q.cx = isFinite(r.x) && Math.abs(r.x) < 40 ? r.x : null; }
     // Link sightings into tracks heading towards the batter's stumps (any direction on screen: it depends on camera height).
     const D0 = H.L - 2.44, far = apply(H.toImage, 0, 0), near = apply(H.toImage, 0, D0);
     const fx = (far[0] - map.ox) / map.sx, fy = (far[1] - map.oy) / map.sy, nx = (near[0] - map.ox) / map.sx, ny = (near[1] - map.oy) / map.sy;
@@ -197,6 +207,9 @@
       const ext = Math.hypot(tr[tr.length - 1].x - tr[0].x, tr[tr.length - 1].y - tr[0].y);
       if (opts.why) opts.why({ n: tr.length, travel: +(travel / span).toFixed(2), ext: +(ext / span).toFixed(2), dur: +dur.toFixed(2) });
       // A real delivery covers a good chunk of the pitch in a fairly straight line; jitter and hands waving don't.
+      const sane = opts.strict ? tr.map((p) => (p.cx != null ? Math.abs(p.cx) : null)).filter((v) => v != null).sort((a, b) => a - b) : [];
+      const outside = opts.strict && !opts.noCorr && sane.length >= 2 && sane[(sane.length / 2) | 0] > 1.8; // most of the path is out over the side nets
+      if (outside) { for (const p of tr) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = true; } c0.used = true; continue; } // nets: use these dots up so they can't form another fake path
       const strictBad = opts.strict && (tr.length < 4 || travel < span * 0.25);
       if (strictBad || travel < span * 0.2 || dur > 1.4 || dur < 0.06) { for (const p of tr.slice(1)) { const c = cand[p.i].find((q) => q.x === p.x && q.y === p.y); if (c) c.used = false; } continue; }
       c0.used = true; tracks.push(tr);
