@@ -36,6 +36,33 @@
     const side = Math.sign(((fr[wrist][0] - mid(fr, 23, 24)[0]) * px + (fr[wrist][2] - mid(fr, 23, 24)[2]) * pz) || 1);
     const at = (along, across, y = floor) => [front[0] + ux * along + px * across, y, front[2] + uz * along + pz * across];
     const sx = 0.38 * side; // stumps sit just to the bowling-arm side of the bowler
+    // Biomechanics at release, from the 3D body (y points down in the tracking, so "up" is -y).
+    const ang = (A, B, C) => { const u = [A[0] - B[0], A[1] - B[1], A[2] - B[2]], v = [C[0] - B[0], C[1] - B[1], C[2] - B[2]]; const c = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1); return Math.round((Math.acos(Math.max(-1, Math.min(1, c))) * 180) / Math.PI); };
+    const BIO = (() => {
+      const R0 = W3[relI], frontLeft = dot(R0[27]) > dot(R0[28]);
+      const kneeJ = frontLeft ? 25 : 26, knee = frontLeft ? ang(R0[23], R0[25], R0[27]) : ang(R0[24], R0[26], R0[28]);
+      const elbow = ang(R0[arm[0]], R0[arm[1]], R0[arm[2]]);
+      const hm = mid(R0, 23, 24), smid = mid(R0, 11, 12), tv = [smid[0] - hm[0], -(smid[1] - hm[1]), smid[2] - hm[2]];
+      const lean = Math.round((Math.acos(Math.max(-1, Math.min(1, tv[1] / (Math.hypot(...tv) || 1)))) * 180) / Math.PI);
+      let sep = 0; for (let k = Math.max(0, relI - 15); k <= relI; k++) { const F = W3[k]; const a1 = Math.atan2(F[12][2] - F[11][2], F[12][0] - F[11][0]), a2 = Math.atan2(F[24][2] - F[23][2], F[24][0] - F[23][0]); let dd = Math.abs(((a1 - a2) * 180) / Math.PI) % 360; if (dd > 180) dd = 360 - dd; if (dd > 90) dd = 180 - dd; sep = Math.max(sep, dd); }
+      let tall = 0; for (const F of W3) tall = Math.max(tall, floor - F[0][1]); tall = (tall || 1.6) + 0.1;
+      const relH = Math.round(((floor - R0[arm[2]][1]) / tall) * 100), stride = Math.round((Math.hypot(R0[27][0] - R0[28][0], R0[27][2] - R0[28][2]) / tall) * 100);
+      return { knee, kneeJ, elbow, lean, sep: Math.round(sep), relH, stride };
+    })();
+    const rate = (v, good, ok, hi) => (hi ? (v >= good ? "g" : v >= ok ? "o" : "b") : (v <= good ? "g" : v <= ok ? "o" : "b"));
+    const tiles = [
+      ["Front knee", BIO.knee + "°", rate(BIO.knee, 165, 150, true), BIO.knee >= 165 ? "Braced: great for pace" : BIO.knee >= 150 ? "A bit soft: brace harder" : "Collapsing: losing pace"],
+      ["Bowling elbow", BIO.elbow + "°", rate(BIO.elbow, 165, 155, true), BIO.elbow >= 165 ? "Nice and straight" : "Bent at release: worth a coach's eye"],
+      ["Side bend", BIO.lean + "°", rate(BIO.lean, 25, 40, false), BIO.lean <= 25 ? "Tall and stable" : BIO.lean <= 40 ? "Some lean: watch your back" : "Big lean: linked to back stress"],
+      ["Hip–shoulder separation", BIO.sep + "°", BIO.sep >= 20 && BIO.sep <= 45 ? "g" : "o", BIO.sep >= 20 && BIO.sep <= 45 ? "Good stretch through the trunk" : BIO.sep < 20 ? "Little separation: less whip" : "Very big twist: watch your back"],
+      ["Release height", BIO.relH + "%", rate(BIO.relH, 110, 100, true), "of your height (higher = more bounce)"],
+      ["Stride length", BIO.stride + "%", BIO.stride >= 70 && BIO.stride <= 95 ? "g" : "o", "of your height (about 75 to 90% is common)"],
+    ];
+    const dotc = { g: "#46D17A", o: "#F5C451", b: "#FF7A59" };
+    el.insertAdjacentHTML("beforeend", `<div style="margin-top:12px;border-radius:16px;background:var(--s1,#101413);padding:12px">
+      <div style="font-weight:800;font-size:12px;letter-spacing:.1em;color:#8A8F98;margin-bottom:8px">BIOMECHANICS AT RELEASE</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tiles.map(([l, v, r, tip]) => `<div style="background:rgba(255,255,255,.04);border-radius:12px;padding:10px"><div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#9aa59f;font-weight:700"><i style="width:8px;height:8px;border-radius:50%;background:${dotc[r]};display:inline-block"></i>${l}</div><div style="font-size:22px;font-weight:900;margin:2px 0">${v}</div><div style="font-size:12px;color:#c9d1cc;line-height:1.3">${tip}</div></div>`).join("")}</div>
+      <p style="font-size:12px;color:#8A8F98;margin:8px 0 0">Estimates from one phone camera, so treat them as a guide. Film side-on, full body in shot, for the best numbers.</p></div>`);
     const draw = () => {
       const f = W3[i], d = window.devicePixelRatio || 1, Wc = cv.width, Hc = cv.height;
       // sky
@@ -62,23 +89,51 @@
       for (const [u, v] of BONES) line([f[u][0], floor, f[u][2]], [f[v][0], floor, f[v][2]], 14, "rgba(20,40,20,.09)");
       // bowling hand path so far
       for (let k = Math.max(1, i - 40); k <= i; k++) { const p0 = proj(W3[k - 1][wrist]), p1 = proj(W3[k][wrist]); g.strokeStyle = `rgba(200,240,49,${0.2 + 0.75 * (1 - (i - k) / 40)})`; g.lineWidth = 5 * d; g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); }
-      // the bowler in whites: torso, then limbs back to front, then head
-      const sh = [proj(f[11]), proj(f[12]), proj(f[24]), proj(f[23])];
-      g.fillStyle = "#f4f1e8"; g.strokeStyle = "#a9a493"; g.lineWidth = 2 * d; g.beginPath(); sh.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill(); g.stroke();
-      const bones = BONES.filter(([u, v]) => !((u === 11 && v === 12) || (u === 23 && v === 24) || (u === 11 && v === 23) || (u === 12 && v === 24)))
-        .map(([u, v]) => ({ u, v, z: (proj(f[u])[2] + proj(f[v])[2]) / 2 })).sort((x, y) => x.z - y.z);
-      for (const { u, v } of bones) {
-        const p = proj(f[u]), q = proj(f[v]), hot = arm.includes(u) && arm.includes(v), w = (u >= 23 ? 0.11 : 0.085) * Math.min(p[2], q[2]);
-        g.strokeStyle = "#8d8878"; g.lineWidth = w + 3 * d; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
-        g.strokeStyle = hot ? "#e9f7b8" : "#f4f1e8"; g.lineWidth = w; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
+      // the bowler in whites: shaped limbs (thick thighs, slimmer shins and forearms), drawn back to front
+      const Pj = (j) => proj(f[j]);
+      const isRel = Math.abs(i - relI) <= 1;
+      const parts = [
+        { pts: [11, 12, 24, 23], torso: true },
+        { chain: [23, 25, 27], w: [0.17, 0.125], col: "#ece7d6" }, { chain: [24, 26, 28], w: [0.17, 0.125], col: "#ece7d6" },
+        { chain: [27, 29, 31], w: [0.095, 0.085], col: "#fafafa", shoe: true }, { chain: [28, 30, 32], w: [0.095, 0.085], col: "#fafafa", shoe: true },
+        { chain: [11, 13, 15], w: [0.105, 0.085], col: "#f7f5ee", arm: true }, { chain: [12, 14, 16], w: [0.105, 0.085], col: "#f7f5ee", arm: true },
+      ].map((p) => ({ ...p, z: (p.chain || p.pts).reduce((m, j) => m + Pj(j)[2], 0) / (p.chain || p.pts).length }))
+        .sort((x, y) => x.z - y.z);
+      const seg = (A, B, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke(); };
+      g.lineCap = "round"; g.lineJoin = "round";
+      for (const p of parts) {
+        if (p.torso) {
+          const q = p.pts.map(Pj), sc = (q[0][2] + q[1][2]) / 2;
+          g.fillStyle = "#f7f5ee"; g.strokeStyle = "#9c9686"; g.lineWidth = 0.05 * sc; g.beginPath(); q.forEach((v, k) => (k ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1]))); g.closePath(); g.stroke(); g.fill();
+          seg(q[0], q[1], 0.11 * sc, "#f7f5ee"); seg(q[3], q[2], 0.13 * sc, "#ece7d6"); // shoulders and hips rounded off
+          continue;
+        }
+        const q = p.chain.map(Pj), hot = p.arm && arm.includes(p.chain[0]);
+        const ws = p.w.map((w, k) => w * Math.min(q[k][2], q[k + 1][2]));
+        for (let k = 0; k < 2; k++) seg(q[k], q[k + 1], ws[k] + 0.03 * q[k][2], p.shoe ? "#4a4a4a" : "#9c9686");   // outline
+        for (let k = 0; k < 2; k++) seg(q[k], q[k + 1], ws[k], hot ? "#eef8c9" : p.col);                              // cloth
+        for (let k = 0; k < 2; k++) { const o = ws[k] * 0.22; seg([q[k][0] - o, q[k][1] - o], [q[k + 1][0] - o, q[k + 1][1] - o], ws[k] * 0.28, "rgba(255,255,255,.55)"); } // light from above-left
+        if (p.shoe) seg(q[0], q[2], 0.02 * q[2][2], "#2f2f2f"); // sole
+        if (p.arm) { const h = q[2]; g.fillStyle = "#d9b08b"; g.beginPath(); g.arc(h[0], h[1], 0.05 * h[2], 0, 7); g.fill(); }
       }
-      for (const j of [27, 28]) { const p = proj(f[j]); g.fillStyle = "#2b2b2b"; g.beginPath(); g.arc(p[0], p[1], 0.05 * p[2], 0, 7); g.fill(); }
-      const wp = proj(f[wrist]); g.fillStyle = "#d8b08c"; g.beginPath(); g.arc(wp[0], wp[1], 0.045 * wp[2], 0, 7); g.fill();
-      if (Math.abs(i - relI) <= 2) { g.fillStyle = "#c0262d"; g.beginPath(); g.arc(wp[0], wp[1] - 0.05 * wp[2], 0.036 * wp[2], 0, 7); g.fill(); }
-      const hd = proj(f[0]), nk = proj(mid(f, 11, 12));
-      g.strokeStyle = "#d8b08c"; g.lineWidth = 0.08 * hd[2]; g.beginPath(); g.moveTo(nk[0], nk[1]); g.lineTo(hd[0], hd[1]); g.stroke();
-      g.fillStyle = "#d8b08c"; g.beginPath(); g.arc(hd[0], hd[1], 0.11 * hd[2], 0, 7); g.fill();
-      g.fillStyle = "#14294d"; g.beginPath(); g.arc(hd[0], hd[1] - 0.02 * hd[2], 0.115 * hd[2], Math.PI * 1.05, Math.PI * 1.95); g.fill(); // cap
+      const wp = proj(f[wrist]);
+      if (isRel || Math.abs(i - relI) <= 2) { g.fillStyle = "#c0262d"; g.beginPath(); g.arc(wp[0], wp[1] - 0.05 * wp[2], 0.04 * wp[2], 0, 7); g.fill(); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 0.008 * wp[2]; g.beginPath(); g.arc(wp[0], wp[1] - 0.05 * wp[2], 0.04 * wp[2], -0.6, 0.9); g.stroke(); }
+      // neck and head with a cap (brim faces where the nose points)
+      const hd = proj(f[0]), nk = proj(mid(f, 11, 12)), ear = proj(mid(f, 7, 8));
+      seg(nk, [hd[0] * 0.5 + nk[0] * 0.5, hd[1] * 0.5 + nk[1] * 0.5], 0.075 * hd[2], "#d9b08b");
+      const R = 0.105 * hd[2], hx = ear[0] * 0.6 + hd[0] * 0.4, hy = ear[1] * 0.6 + hd[1] * 0.4;
+      const skin = g.createRadialGradient(hx - R * 0.35, hy - R * 0.35, R * 0.2, hx, hy, R); skin.addColorStop(0, "#f0cba6"); skin.addColorStop(1, "#c4936b");
+      g.fillStyle = skin; g.beginPath(); g.arc(hx, hy, R, 0, 7); g.fill();
+      g.fillStyle = "#14294d"; g.beginPath(); g.arc(hx, hy - R * 0.12, R * 1.02, Math.PI * 1.02, Math.PI * 1.98); g.fill();
+      const bx = hd[0] - ear[0], by = hd[1] - ear[1], bl = Math.hypot(bx, by) || 1;
+      g.strokeStyle = "#0e1f3b"; g.lineWidth = R * 0.28; g.beginPath(); g.moveTo(hx, hy - R * 0.15); g.lineTo(hx + (bx / bl) * R * 1.35, hy - R * 0.15 + (by / bl) * R * 0.5); g.stroke();
+      // at release: angle tags on the front knee and bowling elbow
+      if (isRel) {
+        const tag = (j, txt, good) => { const p = Pj(j); g.font = `800 ${Math.round(13 * d)}px system-ui`; const tw = g.measureText(txt).width + 12 * d;
+          g.fillStyle = good ? "rgba(70,209,122,.95)" : "rgba(255,122,89,.95)"; g.beginPath(); g.roundRect ? g.roundRect(p[0] + 10 * d, p[1] - 22 * d, tw, 20 * d, 8 * d) : g.rect(p[0] + 10 * d, p[1] - 22 * d, tw, 20 * d); g.fill();
+          g.fillStyle = "#06120a"; g.fillText(txt, p[0] + 16 * d, p[1] - 7 * d); };
+        tag(BIO.kneeJ, `Knee ${BIO.knee}°`, BIO.knee >= 160); tag(arm[1], `Elbow ${BIO.elbow}°`, BIO.elbow >= 160);
+      }
       el.querySelector(".r3rel").style.display = Math.abs(i - relI) <= 1 ? "block" : "none";
       scrub.value = i;
     };

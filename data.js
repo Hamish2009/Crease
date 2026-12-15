@@ -11,7 +11,7 @@ window.Crease = (() => {
     lede: "Film one ball. The AI clocks your speed, checks your action and warns you before you overbowl.",
     founding_price: 59,
     founding_limit: 500,
-    monthly_price: 14.99,
+    monthly_price: 19.99,
     yearly_price: 99,
     family_price: 149,
     club_price: 700,
