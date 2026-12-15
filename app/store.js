@@ -62,6 +62,12 @@ window.Store = (() => {
     if (!live) { const d = demo(); d.profile = { ...d.profile, ...row }; save(d); return; }
     const { error } = await sb.from("profiles").upsert(row); fail(error);
   }
+  // Terms and privacy consent (with a parent or guardian's OK for under-18s).
+  async function saveConsent(id, c) {
+    const row = { agreed_at: new Date().toISOString(), agreed_version: c.version, under18: !!c.under18, guardian_ok: c.under18 ? !!c.guardian : null };
+    if (!live) { const d = demo(); d.profile = { ...(d.profile || {}), ...row }; save(d); return row; }
+    const { error } = await sb.from("profiles").update(row).eq("id", id); fail(error); return row;
+  }
 
   // ---------- check-ins ----------
   async function checkins(since) {
@@ -306,8 +312,9 @@ window.Store = (() => {
   async function deleteAll(id) {
     if (!live) { save({ user: demo().user, profile: null, checkins: [], sessions: [] }); return; }
     for (const t of ["sessions", "checkins", "workouts", "speeds", "analyses", "push_subs"]) { const { error } = await sb.from(t).delete().eq("user_id", id); fail(error); }
+    { const { error } = await sb.from("parent_links").delete().eq("user_id", id); if (error && !/parent_links/.test(error.message || "")) fail(error); }
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
+  return { live, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
 })();

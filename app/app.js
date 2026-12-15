@@ -85,6 +85,7 @@ function render() {
   const root = $("root");
   if (!S.user) return authView(root);
   if (!S.profile) return setupView(root);
+  if (!S.profile.agreed_at && pref("agreed", "") !== TERMS_VERSION) return consentView(root);
   const body = { home, diary, load: loadView, gym: gymView, match: matchView, me }[S.tab]();
   root.innerHTML = `<div class="wrap">${Store.live ? "" : '<div class="demo"><b>Demo mode.</b> Data is saved in this browser only.</div>'}${body}</div>
   <nav class="tabs" aria-label="Main"><div class="in">
@@ -203,6 +204,39 @@ function resetView(root) {
   };
 }
 
+// ---------- Terms and privacy consent ----------
+const TERMS_VERSION = "2026-12-15";
+function consentHtml() {
+  return `<div class="card" style="background:var(--s1);margin:4px 0 14px" id="cblock">
+    <div class="f" style="display:block;margin-bottom:10px"><span style="font-size:14px;color:var(--mut);font-weight:600">How old are you?</span>
+    <div class="chips" id="cage" style="margin-top:8px"><button type="button" class="chip" data-v="adult" aria-pressed="false">18 or over</button><button type="button" class="chip" data-v="u18" aria-pressed="false">Under 18</button></div></div>
+    <label id="cgrow" hidden style="display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;font-size:15px;line-height:1.4"><input type="checkbox" id="cguard" style="width:22px;height:22px;flex:none;margin-top:1px;accent-color:#C8F031"><span>A parent or guardian has read the terms and privacy policy and says I can use Crease.</span></label>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin:0;font-size:15px;line-height:1.4"><input type="checkbox" id="cagree" style="width:22px;height:22px;flex:none;margin-top:1px;accent-color:#C8F031"><span>I agree to the <a href="../terms.html" target="_blank" rel="noopener" style="color:var(--lime)">Terms of use</a> and <a href="../privacy.html" target="_blank" rel="noopener" style="color:var(--lime)">Privacy policy</a>.</span></label>
+    <p class="note" style="margin:10px 0 0">Short version: your videos stay on your phone, coaches never see your diary or check-ins, and you can delete everything any time.</p></div>`;
+}
+function wireConsent() {
+  let age = null;
+  $("cage").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; age = b.dataset.v; $("cage").querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); $("cgrow").hidden = age !== "u18"; $("cgrow").style.display = age === "u18" ? "flex" : "none"; };
+  $("cgrow").style.display = "none";
+  return () => {
+    if (!age) return { err: "Choose whether you're 18 or over, or under 18." };
+    if (age === "u18" && !$("cguard").checked) return { err: "Under 18? A parent or guardian needs to say yes first. Show them the terms, then tick the box." };
+    if (!$("cagree").checked) return { err: "Tick the box to agree to the terms and privacy policy." };
+    return { ok: { version: TERMS_VERSION, under18: age === "u18", guardian: age === "u18" } };
+  };
+}
+async function recordConsent(c) {
+  try { const row = await Store.saveConsent(S.user.id, c); S.profile = { ...S.profile, ...row }; }
+  catch (x) { S.profile = { ...S.profile, agreed_at: new Date().toISOString() }; } // database not updated yet: don't lock them out
+  setPref("agreed", TERMS_VERSION);
+}
+function consentView(root) {
+  root.innerHTML = `<form class="auth" id="cf" novalidate>${logo}
+  <h1>Quick one.</h1><p class="lede">Crease now has a privacy policy and terms of use. Have a quick read, then agree to keep going.</p>
+  ${consentHtml()}<p class="err" id="cerr" role="alert"></p><button class="btn" type="submit">Agree and continue</button></form>`;
+  const check = wireConsent();
+  $("cf").onsubmit = async (e) => { e.preventDefault(); const r = check(); if (r.err) return ($("cerr").textContent = r.err); await recordConsent(r.ok); render(); };
+}
 function setupView(root, editing) {
   const p = S.profile || {};
   root.innerHTML = `<form class="${editing ? "" : "auth"}" id="pf" novalidate>${editing ? "" : logo}
@@ -219,6 +253,7 @@ function setupView(root, editing) {
   <div class="chips" id="psk" style="margin-top:8px">${SKILLS.map((s) => `<button type="button" class="chip" data-v="${s}" aria-pressed="${p.skill === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div></div>
   <label class="f">Weekly overs limit (ask your coach)<input id="pt" type="number" inputmode="numeric" min="0" max="200" value="${esc(p.weekly_overs_target ?? "")}" placeholder="Leave blank for a sensible default"></label>
   </div>
+  ${editing ? "" : consentHtml()}
   <p class="err" id="perr" role="alert"></p>
   <button class="btn" type="submit">${editing ? "Save" : "Let's go"}</button>
   ${editing ? '<button type="button" class="btn ghost" style="margin-top:8px" data-close>Cancel</button>' : ""}
@@ -226,12 +261,14 @@ function setupView(root, editing) {
   let skill = p.skill || "", role = p.role === "coach" ? "coach" : "player";
   root.querySelectorAll("#prole .chip").forEach((b) => (b.onclick = () => { role = b.dataset.v; root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("pplayer").hidden = role === "coach"; }));
   root.querySelectorAll("#psk .chip").forEach((b) => (b.onclick = () => { skill = b.dataset.v; root.querySelectorAll("#psk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  const checkConsent = editing ? null : wireConsent();
   $("pf").onsubmit = async (e) => {
     e.preventDefault();
     const name = $("pn").value.trim(); if (!name) return ($("perr").textContent = "Add your first name.");
+    const cons = checkConsent ? checkConsent() : null; if (cons && cons.err) return ($("perr").textContent = cons.err);
     const t = role === "coach" || $("pt").value === "" ? null : Math.max(0, Math.min(200, Math.round(Number($("pt").value))));
     if (role === "coach") skill = "";
-    try { await Store.saveProfile(S.user.id, { name, role, club: clubName($("pc").value), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
+    try { await Store.saveProfile(S.user.id, { name, role, club: clubName($("pc").value), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); if (cons) await recordConsent(cons.ok); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
     catch (x) { $("perr").textContent = x.message || "Could not save. Try again."; }
   };
 }
@@ -697,7 +734,8 @@ function me() {
   <div id="parentcard"></div>
   <div id="stravacard"></div>
   <div class="card"><h2>Your privacy</h2><p class="soft" style="margin:0 0 14px">Your check-ins, sleep and diary are private to you. Nobody else can see them.</p>
-  <button class="btn danger" data-act="wipe">Delete all my Crease data</button></div>
+  <button class="btn danger" data-act="wipe">Delete all my Crease data</button>
+  <p class="note" style="margin:12px 0 0;text-align:center"><a href="../privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="../terms.html" target="_blank" rel="noopener">Terms of use</a></p></div>
   <button class="btn ghost" data-act="out">Sign out</button>
   <p class="note" style="text-align:center;margin-top:16px">Crease v0.1 · early access</p>`;
 }
