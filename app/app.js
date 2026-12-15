@@ -752,9 +752,9 @@ function mealSheet() {
 }
 function weekCard() {
   if (S.isAdmin === false) return `<button class="card" data-act="gympremium2" style="display:block;width:100%;text-align:left"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR WEEK <span style="color:var(--gold)">★ PREMIUM</span></div><p class="soft" style="margin:6px 0 0">Season phases, a week planned around your game, an elite primer the day before you play, and a game-week meal plan.</p></button>`;
-  const ph = phase(), days = GYM.weekPlan(weekTarget(), ph, gameDay(), trainDays()), names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  const td = (new Date().getDay() + 6) % 7, rot = rotation(); let ri = Math.max(0, rot.findIndex(([k, w]) => { const [nk, nw] = nextUp(); return k === nk && w === nw; }));
-  const look = { run: ["🏃", "Run", "#FF9F43"], offfeet: ["🚴", "Bike", "#4FD1C5"], train: ["🏏", "Team", "#C8F031"], game: ["🏆", "Game", "#FFFFFF"], primer: ["⚡", "Primer", "#FFD23F"], recover: ["🧊", "Recover", "#6EA8FF"], rest: ["·", "Rest", "var(--mut)"] };
+  const ph = phase(), names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const td = (new Date().getDay() + 6) % 7, days = weekDays(), rot = rotation(); let ri = Math.max(0, rot.findIndex(([k, w]) => { const [nk, nw] = nextUp(); return k === nk && w === nw; }));
+  const look = { moved: ["↪", "Moved", "var(--mut)"], skipped: ["–", "Skipped", "var(--mut)"], run: ["🏃", "Run", "#FF9F43"], offfeet: ["🚴", "Bike", "#4FD1C5"], train: ["🏏", "Team", "#C8F031"], game: ["🏆", "Game", "#FFFFFF"], primer: ["⚡", "Primer", "#FFD23F"], recover: ["🧊", "Recover", "#6EA8FF"], rest: ["·", "Rest", "var(--mut)"] };
   // Gym days from today onward get the sessions in the order they're up next.
   const order = [...Array(7).keys()].map((i) => (td + i) % 7), label = {};
   for (const i of order) if (days[i].kind === "gym" || days[i].kind === "double") { const [k, w] = rot[ri % rot.length] || []; label[i] = [k, w]; ri++; }
@@ -770,9 +770,10 @@ function weekCard() {
     return false; };
   const tiles = days.map((d, i) => {
     const gym = d.kind === "gym" || d.kind === "double", [em, txt, col] = d.kind === "double" ? ["🏏🏋️", "Train + " + ((label[i] || [])[1] || "Gym"), "#FF7A59"] : gym ? ["🏋️", (label[i] || [])[1] || "Gym", P((label[i] || [])[0]).color] : look[d.kind];
-    const act = d.kind === "run" || d.kind === "offfeet" ? `data-act="cond" data-v="${d.kind}"` : d.kind === "primer" ? 'data-act="workout" data-v="primer:P"' : gym && label[i] ? `data-act="workout" data-v="${label[i][0]}:${label[i][1]}"` : "";
+    const missed = i < td && ["gym", "double", "run", "offfeet", "primer"].includes(d.kind) && !doneOn(i, d.kind);
+    const act = missed || d.kind === "moved" || d.kind === "skipped" ? `data-act="wkmove" data-v="${i}"` : d.kind === "run" || d.kind === "offfeet" ? `data-act="cond" data-v="${d.kind}"` : d.kind === "primer" ? 'data-act="workout" data-v="primer:P"' : gym && label[i] ? `data-act="workout" data-v="${label[i][0]}:${label[i][1]}"` : "";
     return `<${act ? "button" : "div"} ${act} style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;border-radius:12px;background:${i === td ? "var(--s2)" : "transparent"};border:2px solid ${i === td ? "var(--lime)" : "transparent"};color:inherit;min-height:72px">
-      <span style="font-size:11px;font-weight:800;color:var(--soft)">${names[i]}</span><span style="font-size:18px;position:relative" aria-hidden="true">${em}${doneOn(i, d.kind) ? '<b style="position:absolute;right:-12px;top:-6px;width:18px;height:18px;border-radius:50%;background:var(--lime);color:#000;font-size:12px;line-height:18px">✓</b>' : ""}</span><span style="font-size:11px;font-weight:800;color:${col}">${esc(txt)}</span></${act ? "button" : "div"}>`;
+      <span style="font-size:11px;font-weight:800;color:var(--soft)">${names[i]}</span><span style="font-size:18px;position:relative" aria-hidden="true">${em}${doneOn(i, d.kind) ? '<b style="position:absolute;right:-12px;top:-6px;width:18px;height:18px;border-radius:50%;background:var(--lime);color:#000;font-size:12px;line-height:18px">✓</b>' : missed ? '<b style="position:absolute;right:-12px;top:-6px;width:18px;height:18px;border-radius:50%;background:var(--coral);color:#000;font-size:12px;line-height:18px">!</b>' : ""}</span><span style="font-size:11px;font-weight:800;color:${col}">${esc(d.kind === "moved" ? "→ " + names[d.to] : txt)}</span></${act ? "button" : "div"}>`;
   }).join("");
   const games = ph === "pre" || ph === "comp";
   return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR WEEK</div>
@@ -781,9 +782,60 @@ function weekCard() {
     <div class="note" style="margin:10px 0 4px;font-weight:700">Team training nights (tap to set):</div>
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${names.map((n, i) => { const on = trainDays().includes(i); return `<button data-act="trainday" data-v="${i}" aria-pressed="${on}" style="min-height:36px;border-radius:10px;font-size:12px;font-weight:800;border:2px solid ${on ? "var(--lime)" : "transparent"};background:${on ? "rgba(200,240,49,.15)" : "var(--s2)"};color:${on ? "var(--lime)" : "var(--soft)"}">${n}</button>`; }).join("")}</div>
     ${days.some((d) => d.kind === "double") ? `<p class="note" style="margin:8px 0 0;color:#FF7A59">🏏🏋️ Double day: do team training first, then a <b>short</b> gym session after (or the next morning). Eat and drink well in between, and skip the jumps if your legs are cooked.</p>` : ""}
+    ${days.some((d, i) => i < td && ["gym", "double", "run", "offfeet", "primer"].includes(d.kind) && !doneOn(i, d.kind)) ? `<p class="note" style="margin:8px 0 0;color:var(--coral)"><b>Missed a session?</b> Tap the day with the <b>!</b> to move it to another day.</p>` : ""}
+    <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="wkmove">↪ Move a session to another day</button>
     <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="cardio">🏃 Log a run, bike or swim</button>
     <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="meals">🍝 Game-week meal plan</button>
     <p class="note" style="margin:8px 0 0">${games ? "⚡ Elite primer the day before your game: flexibility, then fast and sharp, so you play electric, not sore. Tap a day to start it." : "Gym, running and bike/swim days are spread out so you recover between them. Days tick off by themselves when you log them, or when Strava brings them in."}</p></div>`;
+}
+// The week plan with any sessions the player has moved or skipped this week (saved on this phone).
+const MOVABLE = ["gym", "double", "run", "offfeet", "primer"];
+const WK_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+function weekMoves() { const mon = addDays(today(), -((new Date().getDay() + 6) % 7)); let m = {}; try { m = JSON.parse(pref("wkmoves", "{}")); } catch (x) {} return { mon, list: Array.isArray(m[mon]) ? m[mon] : [] }; }
+function saveMoves(list) { const { mon } = weekMoves(); setPref("wkmoves", JSON.stringify({ [mon]: list })); }
+function weekDays() {
+  const days = GYM.weekPlan(weekTarget(), phase(), gameDay(), trainDays()).map((d) => ({ ...d }));
+  for (const [from, to] of weekMoves().list) {
+    const src = days[from]; if (!src || !MOVABLE.includes(src.kind)) continue;
+    if (to < 0) { days[from] = { kind: "skipped" }; continue; }
+    const tgt = days[to]; if (!tgt) continue;
+    days[to] = tgt.kind === "train" && (src.kind === "gym" || src.kind === "double") ? { kind: "double" } : { ...src };
+    days[from] = { kind: "moved", to };
+  }
+  return days;
+}
+const kindName = (k) => ({ gym: "gym session", double: "gym session", run: "run", offfeet: "bike or swim", primer: "primer", train: "team training", game: "game", recover: "recovery day", rest: "rest day", moved: "moved session", skipped: "skipped session" })[k] || k;
+function moveSheet(v) {
+  const td = (new Date().getDay() + 6) % 7, days = weekDays(), gd = gameDay(), list = weekMoves().list;
+  const names = WK_NAMES;
+  // Step 0: a moved or skipped day: offer undo.
+  if (v !== undefined && v !== "" && (days[+v].kind === "moved" || days[+v].kind === "skipped")) {
+    const from = +v;
+    openSheet(`<div class="sheet-head"><h2 id="sheet-title">${days[from].kind === "moved" ? `Moved to ${names[days[from].to]}` : "Skipped this week"}</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <p class="soft">Want to put this session back on ${names[from]}?</p><button class="btn" id="mvundo">Undo</button>`);
+    $("mvundo").onclick = () => { saveMoves(list.filter(([f]) => f !== from)); closeSheet(); render(); toast("Put back"); };
+    return;
+  }
+  // Step 1: pick the session to move.
+  if (v === undefined || v === "") {
+    const opts = days.map((d, i) => [d, i]).filter(([d, i]) => { if (!MOVABLE.includes(d.kind)) return false; if (i >= td) return true; const dd = addDays(today(), i - td); return !S.workouts.some((w) => w.day === dd) && !S.sessions.some((s) => s.day === dd && (s.kind === "gym" || (s.extra && s.extra.sport))); });
+    if (!opts.length) return toast("Nothing to move this week");
+    openSheet(`<div class="sheet-head"><h2 id="sheet-title">Move which session?</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <div style="display:grid;gap:8px">${opts.map(([d, i]) => `<button class="btn ghost" data-mvpick="${i}" style="justify-content:flex-start;text-align:left">${names[i]}: ${kindName(d.kind)}${i < td ? " (missed)" : i === td ? " (today)" : ""}</button>`).join("")}</div>`);
+    document.querySelectorAll("[data-mvpick]").forEach((b) => (b.onclick = () => moveSheet(b.dataset.mvpick)));
+    return;
+  }
+  // Step 2: pick the new day.
+  const from = +v, src = days[from], isGym = src.kind === "gym" || src.kind === "double";
+  const targets = days.map((d, i) => [d, i]).filter(([d, i]) => i >= td && i !== from && !["game", "primer", "moved", "skipped"].includes(d.kind) && !(isGym && (d.kind === "gym" || d.kind === "double")) && !(isGym && i === (gd + 6) % 7));
+  const note = (d) => d.kind === "train" ? (isGym ? "short gym after team training" : "on top of team training") : d.kind === "rest" ? "instead of a rest day" : d.kind === "recover" ? "instead of recovery" : `instead of the ${kindName(d.kind)}`;
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Move ${names[from]}'s ${kindName(src.kind)}</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin-top:0">${from < td ? "No stress, it happens. " : ""}Pick a day this week. Gym won't go on game day or the day before, so you're fresh for the game.</p>
+  ${targets.length ? `<div style="display:grid;gap:8px">${targets.map(([d, i]) => `<button class="btn ghost" data-mvto="${i}" style="flex-direction:column;align-items:flex-start;text-align:left;min-height:56px"><b style="display:block">${names[i]}${i === td ? " (today)" : ""}</b><span class="muted" style="display:block;font-size:13px;font-weight:600">${note(d)}</span></button>`).join("")}</div>`
+  : `<p class="note">No good day left this week. Skip it and start fresh next week. One missed session won't undo your work.</p>`}
+  <button class="link" id="mvskip" style="margin-top:12px;width:100%">Skip it this week</button>`);
+  document.querySelectorAll("[data-mvto]").forEach((b) => (b.onclick = () => { const to = +b.dataset.mvto; saveMoves([...list.filter(([f, t]) => f !== from && t !== from), [from, to]]); closeSheet(); render(); toast(`Moved to ${names[to]}`); }));
+  $("mvskip").onclick = () => { saveMoves([...list.filter(([f]) => f !== from), [from, -1]]); closeSheet(); render(); toast("Skipped. Fresh start next week."); };
 }
 function weekTarget() { const ph = GYM.PHASES[phase()]; return ph.perWeek === 3 ? Math.min(5, planKeys().length > 1 ? 4 : 3) : ph.perWeek; }
 function phaseCard() {
@@ -2627,6 +2679,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "wrapped") wrappedSheet();
   else if (a === "compare") compareSheet();
   else if (a === "cond") condSheet(t.dataset.v);
+  else if (a === "wkmove") moveSheet(t.dataset.v);
   else if (a === "trainday") { const d = Number(t.dataset.v), cur = trainDays(); setPref("traindays", (cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d)).sort().join(",")); render(); }
   else if (a === "gympremium3") premiumSheet("Premium unlocks the whole Gym: cricket gym plans, season phases, your week planned around games and training, the elite game primer, the meal plan, and exactly what to beat every session.");
   else if (a === "gympremium2") premiumSheet("Premium plans your season: pick your phase (preparatory, pre-competition, competition or transition) and Crease lays out your week around game day, with an elite primer (flexibility, power and speed) the day before you play. It also unlocks the Explosive power plan.");
