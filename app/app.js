@@ -1387,6 +1387,14 @@ async function addToToday(note, fallback, workOn) {
 
 // ---------- pitch map: "Hawk-Eye lite" from a phone behind the bowler ----------
 const FREE_MAPS = 1;
+// Pitch-map speeds are rough (the camera is behind the bowler). Hide any that can't be right rather than show a silly number.
+function saneKmh(k, others = []) {
+  k = num(k); if (!k) return undefined;
+  const pb = num(S.profile && S.profile.speed_pb), cap = pb ? pb + 10 : 125;
+  if (k < 55 || k > cap) return undefined;
+  const o = others.filter(Boolean); if (o.length >= 3) { const m = o.slice().sort((x, y) => x - y)[Math.floor(o.length / 2)]; if (k > m * 1.18) return undefined; }
+  return k;
+}
 async function hawkSheet() {
   if (!window.HAWK) return toast("Pitch map is still loading. Try again in a sec.");
   if (S.isAdmin === undefined) S.isAdmin = await Store.unlimited().catch(() => false);
@@ -1421,7 +1429,7 @@ async function hawkSheet() {
   };
   // ---------- live mode: phone on a tripod at the umpire's spot, stats pop up after every ball ----------
   // No tapping: line the phone up so the pitch outline on screen sits on the creases.
-  const GUIDE = [[0.43, 0.24], [0.57, 0.24], [0.9, 0.9], [0.1, 0.9]]; // far-left, far-right, near-right, near-left (share of the picture)
+  const GUIDE = [[0.455, 0.3], [0.545, 0.3], [0.75, 0.84], [0.25, 0.84]]; // far-left, far-right, near-right, near-left (share of the picture)
   const live = async () => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast("Live mode needs camera access, which this browser doesn't allow.");
     let stream;
@@ -1439,6 +1447,7 @@ async function hawkSheet() {
       <div id="lvcount" style="position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.7);border-radius:999px;padding:6px 12px;font-weight:800;font-size:14px;display:none"></div></div>
     ${nudgeHtml("lvnudge")}
     <p class="soft" id="lvst" style="text-align:center;margin:10px 0" aria-live="polite">Put the phone on a tripod where the umpire stands. <b style="color:var(--lime)">Drag the outline onto the pitch</b> (the corners, or the top and bottom lines), or move the phone until it fits: the top line on the batter's crease, the bottom line on the bowler's crease.</p>
+    <div class="row2" id="lvfit" style="margin-bottom:8px"><button class="btn ghost" id="lvtap" style="min-height:44px;font-size:15px">👆 Tap the 4 corners</button><button class="btn ghost" id="lvreset" style="min-height:44px;font-size:15px">↺ Reset outline</button></div>
     <button class="btn" id="lvgo">Lined up: start</button>
     <button class="btn ghost" id="lvmark" style="margin-top:8px" hidden>✋ Missed one? Tap where it pitched</button>
     <button class="btn ghost" id="lvdone" style="margin-top:8px">Finish and see my map</button>
@@ -1446,7 +1455,7 @@ async function hawkSheet() {
     const v = $("lvv"), cv = $("lvc"); v.srcObject = stream; try { await v.play(); } catch (x) {}
     const box = () => { const r = v.getBoundingClientRect(), vw = v.videoWidth || 1, vh = v.videoHeight || 1, k = Math.min(r.width / vw, r.height / vh); return { r, k, ox: (r.width - vw * k) / 2, oy: (r.height - vh * k) / 2, vw, vh }; };
     // The outline can be dragged to fit the pitch: grab a corner, or the top or bottom line. Remembered on this phone.
-    let gd = GUIDE.map((p) => p.slice()); try { const s = JSON.parse(pref("liveguide", "null")); if (Array.isArray(s) && s.length === 4 && s.every((p) => p.length === 2 && p.every((n) => n >= 0 && n <= 1))) gd = s; } catch (x) {}
+    let gd = GUIDE.map((p) => p.slice()); try { const s = JSON.parse(pref("liveguide2", "null")); if (Array.isArray(s) && s.length === 4 && s.every((p) => p.length === 2 && p.every((n) => n >= 0 && n <= 1))) gd = s; } catch (x) {}
     const guidePx = () => { const vw = v.videoWidth || 1, vh = v.videoHeight || 1; return gd.map(([x, y]) => [x * vw, y * vh]); };
     const drawGuide = () => {
       const b = box(), dpr = window.devicePixelRatio || 1; cv.width = b.r.width * dpr; cv.height = b.r.height * dpr;
@@ -1460,7 +1469,8 @@ async function hawkSheet() {
         for (const [i, j] of [[0, 1], [3, 2]]) { const mx = (q[i][0] + q[j][0]) / 2, my = (q[i][1] + q[j][1]) / 2; g.beginPath(); g.roundRect ? g.roundRect(mx - 22, my - 8, 44, 16, 8) : g.rect(mx - 22, my - 8, 44, 16); g.fill(); g.stroke(); g.fillStyle = "#000"; g.fillRect(mx - 10, my - 1, 20, 2); g.fillStyle = "#C8F031"; }
       }
       const c = HAWK.calibrate(guidePx(), pitch);
-      if (c) for (const [name, a0, , col] of HAWK.zones(style, pitch)) { const y = a0 - 1.22, D = pitch - 2.44; if (y <= 0 || y >= D) continue; const [x1, y1] = P(HAWK.apply(c.toImage, -1.32, y)), [x2, y2] = P(HAWK.apply(c.toImage, 1.32, y)); g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.globalAlpha = 1; g.fillStyle = col; g.font = "700 11px system-ui"; g.fillText(name, x2 + 4, y2 + 4); }
+      let lastLab = -99;
+      if (c) for (const [name, a0, , col] of HAWK.zones(style, pitch)) { const y = a0 - 1.22, D = pitch - 2.44; if (y <= 0 || y >= D) continue; const [x1, y1] = P(HAWK.apply(c.toImage, -1.32, y)), [x2, y2] = P(HAWK.apply(c.toImage, 1.32, y)); g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.globalAlpha = 1; if (Math.abs(y2 - lastLab) >= 13) { g.fillStyle = col; g.font = "700 11px system-ui"; g.fillText(name, x2 + 4, y2 + 4); lastLab = y2; } }
     };
     v.addEventListener("loadedmetadata", drawGuide); addEventListener("resize", drawGuide); setTimeout(drawGuide, 600);
     const toTop = () => { try { $("lvwrap").scrollIntoView({ block: "start" }); } catch (x) {} }; toTop(); setTimeout(toTop, 300);
@@ -1468,8 +1478,24 @@ async function hawkSheet() {
     cv.style.pointerEvents = "auto"; cv.style.touchAction = "none";
     let drag = null;
     const toPic = (ev) => { const b = box(), r = cv.getBoundingClientRect(); return [(ev.clientX - r.left - b.ox) / (b.vw * b.k), (ev.clientY - r.top - b.oy) / (b.vh * b.k)]; };
+    // Tap mode: tap the 4 corners where the return creases meet the popping creases, far end first.
+    let taps = null;
+    const TAPMSG = ["Tap the <b>far crease, left end</b> (batter's end)", "Tap the <b>far crease, right end</b>", "Tap the <b>near crease, right end</b> (your end)", "Tap the <b>near crease, left end</b>"];
+    const saveGd = () => setPref("liveguide2", JSON.stringify(gd.map((p) => p.map((n) => +n.toFixed(4)))));
+    $("lvtap").onclick = () => { taps = []; $("lvst").innerHTML = `👆 ${TAPMSG[0]}. Use the spot where the side line (return crease) crosses it.`; $("lvtap").textContent = "Tapping… (1 of 4)"; };
+    $("lvreset").onclick = () => { taps = null; gd = GUIDE.map((p) => p.slice()); saveGd(); drawGuide(); $("lvtap").textContent = "👆 Tap the 4 corners"; };
     cv.addEventListener("pointerdown", (ev) => {
       if (running) return;
+      if (taps) {
+        const [px, py] = toPic(ev); if (px < 0 || px > 1 || py < 0 || py > 1) return;
+        taps.push([px, py]); ev.preventDefault(); try { navigator.vibrate && navigator.vibrate(30); } catch (x) {}
+        if (taps.length < 4) { $("lvst").innerHTML = `👆 ${TAPMSG[taps.length]}.`; $("lvtap").textContent = `Tapping… (${taps.length + 1} of 4)`; const g = cv.getContext("2d"), b = box(), dpr = window.devicePixelRatio || 1; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#C8F031"; for (const [x, y] of taps) { g.beginPath(); g.arc(b.ox + x * b.vw * b.k, b.oy + y * b.vh * b.k, 8, 0, 7); g.fill(); } return; }
+        const t = taps; taps = null;
+        if (!(t[0][1] < t[3][1] && t[1][1] < t[2][1]) || Math.hypot(t[1][0] - t[0][0], t[1][1] - t[0][1]) >= Math.hypot(t[2][0] - t[3][0], t[2][1] - t[3][1])) { $("lvst").innerHTML = "That didn't look right: the far crease should be higher up and narrower. Tap <b>👆 Tap the 4 corners</b> to try again."; $("lvtap").textContent = "👆 Tap the 4 corners"; drawGuide(); return; }
+        gd = t; saveGd(); drawGuide(); $("lvtap").textContent = "👆 Tap the 4 corners";
+        $("lvst").innerHTML = "Outline set. Check it sits on the creases, then tap <b>Lined up: start</b>. You can still drag a corner to fine-tune it.";
+        return;
+      }
       const b = box(), [px, py] = toPic(ev), sx = b.vw * b.k, sy = b.vh * b.k;
       const d = (x, y) => Math.hypot((x - px) * sx, (y - py) * sy);
       let best = null, bd = 64;
@@ -1485,13 +1511,13 @@ async function hawkSheet() {
       if (gd[0][1] > gd[3][1] - 0.08) { gd[0][1] = gd[1][1] = Math.min(gd[0][1], gd[3][1] - 0.08); } // keep the far end above the near end
       drawGuide();
     });
-    wireNudge("lvnudge", () => gd, 0.006, 0.006, 1, 1, (p) => { gd = p; drawGuide(); setPref("liveguide", JSON.stringify(gd.map((q) => q.map((n) => +n.toFixed(4))))); });
+    wireNudge("lvnudge", () => gd, 0.006, 0.006, 1, 1, (p) => { gd = p; drawGuide(); setPref("liveguide2", JSON.stringify(gd.map((q) => q.map((n) => +n.toFixed(4))))); });
     $("lvwrap").style.touchAction = "none"; noScroll($("lvwrap"), () => !running);
-    const endDrag = () => { if (!drag) return; drag = null; setPref("liveguide", JSON.stringify(gd.map((p) => p.map((n) => +n.toFixed(4))))); };
+    const endDrag = () => { if (!drag) return; drag = null; setPref("liveguide2", JSON.stringify(gd.map((p) => p.map((n) => +n.toFixed(4))))); };
     cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
     const pop = (b) => {
       const el = $("lvpop"); if (!el) return;
-      el.style.borderColor = b.color; el.innerHTML = `<div style="font-size:26px;font-weight:850;color:${b.color};letter-spacing:-.02em">${esc(b.length)}</div><div style="font-size:16px;font-weight:700">${esc(b.line)}${b.kmh ? ` · <span style="color:var(--coral)">${b.kmh} km/h</span>` : ""}</div>
+      el.style.borderColor = b.color; el.innerHTML = `<div style="font-size:26px;font-weight:850;color:${b.color};letter-spacing:-.02em">${esc(b.length)}</div><div style="font-size:16px;font-weight:700">${esc(b.line)}${b.kmh ? ` · <span style="color:var(--coral)">about ${b.kmh} km/h</span>` : ""}</div>
         <button id="lvnot" style="margin-top:8px;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #fff5;background:rgba(0,0,0,.4);color:#fff;font-weight:700;pointer-events:auto">✕ Not a ball</button>`;
       el.style.pointerEvents = "auto";
       $("lvnot").onclick = (ev) => { ev.stopPropagation(); const k = balls.lastIndexOf(b); if (k >= 0) { balls.splice(k, 1); keep(); } el.style.display = "none"; const n = balls.length - startN; $("lvcount").textContent = `${n} ball${n === 1 ? "" : "s"}`; toast("Removed"); };
@@ -1519,7 +1545,7 @@ async function hawkSheet() {
       for (const b of found) {
         if (b.t <= lastT + 6 || b.t > now - 0.35) continue; // nobody bowls two balls within 6 seconds // already counted, or the ball may still be travelling
         lastT = b.t;
-        const ball = { x: b.x, y: b.y, length: b.length, line: b.line, color: b.color, kmh: b.kmh || undefined, auto: true };
+        const ball = { x: b.x, y: b.y, length: b.length, line: b.line, color: b.color, kmh: saneKmh(b.kmh, balls.map((q) => q.kmh)), auto: true };
         balls.push(ball); keep(); pop(ball);
         if (!S.isAdmin && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); }
       }
@@ -1537,7 +1563,7 @@ async function hawkSheet() {
       roi = { c, g: c.getContext("2d", { willReadFrequently: true }), x0, y0, x1, y1, w, h, sc };
       running = true; buf = []; lastT = -9; drawGuide(); loop(); timer = setInterval(check, 700);
       if ($("lvmark")) $("lvmark").hidden = false;
-      cv.style.pointerEvents = "none"; if ($("lvnudge")) $("lvnudge").hidden = true; $("lvwrap").style.touchAction = ""; $("lvst").innerHTML = "Watching for balls… Bowl away. Each ball's length, line and speed will pop up here.";
+      cv.style.pointerEvents = "none"; if ($("lvnudge")) $("lvnudge").hidden = true; if ($("lvfit")) $("lvfit").hidden = true; $("lvwrap").style.touchAction = ""; $("lvst").innerHTML = "Watching for balls… Bowl away. Each ball's length, line and speed will pop up here.";
       $("lvgo").textContent = "Watching…"; $("lvgo").disabled = true;
     };
     // Manual backup: tap the spot on the pitch where the ball landed.
@@ -1647,7 +1673,8 @@ async function hawkSheet() {
         if (frames.length % 20 === 0 && $("hkbar")) { const f = dur ? t / dur : 0; $("hkbar").style.width = Math.round(f * 100) + "%"; $("hkpc").textContent = Math.round(f * 100) + "%"; }
       }
       const found = HAWK.findBalls(frames, w, h, { sx: 1 / sc, sy: 1 / sc, ox: x0, oy: y0 }, cal, style, hand, { strict: true });
-      for (const b of found) balls.push({ x: b.x, y: b.y, length: b.length, line: b.line, color: b.color, kmh: b.kmh || undefined, auto: true });
+      const raw = found.map((b) => b.kmh);
+      for (const b of found) balls.push({ x: b.x, y: b.y, length: b.length, line: b.line, color: b.color, kmh: saneKmh(b.kmh, raw), auto: true });
       if (found.length) { keep(); if (!S.isAdmin && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); } }
       toast(found.length ? `Found ${found.length} ball${found.length === 1 ? "" : "s"}. Check them on the map.` : "Couldn't spot any balls. Tap them by hand instead.");
       stepBall(); draw();
@@ -1718,7 +1745,7 @@ async function hawkSheet() {
     const sm = HAWK.summary(balls);
     $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Your pitch map</h2><button class="close" data-close aria-label="Close">×</button></div>
     ${sm ? `<div class="stats" style="margin-bottom:12px"><div class="stat"><b>${sm.n}</b><span>balls</span></div><div class="stat"><b style="color:#46D17A">${sm.good}%</b><span>good length</span></div><div class="stat"><b style="color:var(--lime)">${sm.channel}%</b><span>stumps or channel</span></div></div>
-    ${(() => { const sp = balls.map((b) => b.kmh).filter(Boolean); return sp.length ? `<div class="stats" style="margin:-4px 0 12px"><div class="stat"><b style="color:var(--coral)">${Math.max(...sp)}</b><span>top km/h</span></div><div class="stat"><b>${Math.round(sp.reduce((x, y) => x + y, 0) / sp.length)}</b><span>average km/h</span></div><div class="stat"><b>${sp.length}</b><span>balls timed</span></div></div>` : ""; })()}` : `<p class="empty">No balls yet.</p>`}
+    ${(() => { const sp = balls.map((b) => b.kmh).filter(Boolean); return sp.length ? `<div class="stats" style="margin:-4px 0 12px"><div class="stat"><b style="color:var(--coral)">${Math.max(...sp)}</b><span>top km/h</span></div><div class="stat"><b>${Math.round(sp.reduce((x, y) => x + y, 0) / sp.length)}</b><span>average km/h</span></div><div class="stat"><b>${sp.length}</b><span>balls timed</span></div></div><p class="note" style="margin:-6px 0 12px">Pitch-map speeds are a rough guide, because the camera is behind you. For your real speed, use the Speed check and film side-on.</p>` : ""; })()}` : `<p class="empty">No balls yet.</p>`}
     <div class="card" style="background:var(--s1);padding:10px"><div id="hkmap" style="touch-action:none;cursor:ns-resize;user-select:none">${HAWK.mapSVG(balls, style, pitch, hand, { numbers: true, tilt: mapTilt() })}</div>
     <div style="display:flex;align-items:center;gap:10px;margin:10px 4px 0"><span class="note" style="margin:0;font-weight:800">Flat</span><input id="hktilt" type="range" min="0" max="100" value="${Math.round(mapTilt() * 100)}" aria-label="Tilt the pitch map from flat to 3D" style="flex:1;accent-color:var(--lime);height:32px"><span class="note" style="margin:0;font-weight:800">3D</span></div></div>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:10px">Line</h2>${HAWK.lineBars(balls, hand)}</div>` : ""}
