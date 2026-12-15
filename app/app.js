@@ -2319,8 +2319,8 @@ async function recordOverlayVideo(file, overlay, progress) {
   const v = document.createElement("video"); v.src = URL.createObjectURL(file); v.muted = true; v.playsInline = true;
   v.style.cssText = "position:fixed;left:-9999px;width:2px;height:2px"; document.body.appendChild(v);
   await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("Couldn't open that video.")); });
-  const W = 720, H = 1280, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
-  const rec = new MediaRecorder(c.captureStream(30), { mimeType: mime, videoBitsPerSecond: 6e6 }), chunks = [];
+  const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+  const rec = new MediaRecorder(c.captureStream(30), { mimeType: mime, videoBitsPerSecond: 12e6 }), chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   // Instagram Reels and TikTok want at least a few seconds, so short clips loop until 6 seconds.
   const len = Math.max(6, Math.min(15, v.duration || 6));

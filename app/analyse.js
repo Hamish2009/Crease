@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=87";
+import { trackBall } from "./ball.js?v=88";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -498,9 +498,9 @@ function runup(runF, frames, res, opts, mPerU, leg) {
 
 // A still with each detected person numbered, so the player can tap which one is the bowler.
 async function pickImage(v, poses, W, H) {
-  const c = document.createElement("canvas"), sc = Math.min(1, 720 / Math.max(W, H));
+  const c = document.createElement("canvas"), sc = Math.min(1, 1440 / Math.max(W, H));
   c.width = Math.round(W * sc); c.height = Math.round(H * sc);
-  const g = c.getContext("2d"); g.drawImage(v, 0, 0, c.width, c.height);
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(v, 0, 0, c.width, c.height);
   const cols = ["#C8F031", "#6EA8FF", "#FF7A59", "nets"];
   poses.forEach((p, i) => {
     const P = p.map((q) => ({ x: q.x * H / W * c.width, y: q.y * c.height }));
@@ -510,14 +510,14 @@ async function pickImage(v, poses, W, H) {
     g.fillStyle = cols[i % 3]; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     g.fillStyle = "#000"; g.font = `800 ${Math.round(r * 1.2)}px Inter, system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(i + 1), x, y + 1);
   });
-  return c.toDataURL("image/jpeg", 0.85);
+  return c.toDataURL("image/jpeg", 0.9);
 }
 
 async function snapshot(v, frame, res, W, H, opts) {
   await seek(v, frame.t);
-  const c = document.createElement("canvas"), sc = Math.min(1, 720 / Math.max(W, H));
+  const c = document.createElement("canvas"), sc = Math.min(1, 1440 / Math.max(W, H));
   c.width = Math.round(W * sc); c.height = Math.round(H * sc);
-  const g = c.getContext("2d"); g.drawImage(v, 0, 0, c.width, c.height);
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(v, 0, 0, c.width, c.height);
   const src = frame.raw || frame.p; // the unsmoothed points line up with this exact frame
   const P = src.map((q) => ({ x: q.x * H / W * c.width, y: q.y * c.height, vis: q.vis }));
   const bones = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
@@ -529,7 +529,7 @@ async function snapshot(v, frame, res, W, H, opts) {
     g.fillStyle = "#FF7A59"; g.strokeStyle = "#000"; g.lineWidth = 2;
     for (const b of res.ballPath) { const x = b.x * c.width, y = b.y * c.height; g.beginPath(); g.arc(x, y, Math.max(5, c.width / 90), 0, 7); g.fill(); g.stroke(); }
   }
-  return c.toDataURL("image/jpeg", 0.85);
+  return c.toDataURL("image/jpeg", 0.9);
 }
 
 export function preload() { getLandmarker("lite").then(() => getLandmarker("full")).catch(() => {}); }
