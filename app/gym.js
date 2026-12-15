@@ -159,6 +159,19 @@ window.GYM = (() => {
         ["Reaction sprint (partner points, you go)", 4, 3, 5, "reps", "React as fast as you can to a clap or point. 5 to 10 m."]]]
     }
   };
+  // Flexibility finisher on every session: bowlers get tight in the hips, hamstrings, upper back and shoulders.
+  const FLEX = {
+    A: [["Kneeling hip flexor stretch", 2, 30, 45, "secs/side", "Flexibility: squeeze your back glute and lean forward gently. Bowlers get tight here."],
+        ["Lying hamstring stretch (band or towel)", 2, 30, 45, "secs/side", "Flexibility: leg straight, pull gently. Breathe out and let it relax."]],
+    B: [["Open book (thoracic rotation)", 2, 8, 10, "reps/side", "Flexibility: lie on your side, knees bent, rotate your top arm open and follow it with your eyes."],
+        ["Cross-body shoulder stretch", 2, 30, 45, "secs/side", "Flexibility: pull the arm across your chest. Keeps the bowling shoulder healthy."]],
+    C: [["90/90 hip switches", 2, 6, 8, "reps/side", "Flexibility: sit tall, rotate both knees side to side. Hips open for a big front-leg brace."],
+        ["Wall calf and ankle stretch", 2, 30, 45, "secs/side", "Flexibility: knee towards the wall, heel down. Helps shins and landing."]],
+  };
+  for (const p of Object.values(PLANS)) for (const [k, w] of Object.entries(p.workouts || {})) {
+    const add = (FLEX[k] || FLEX.A).filter((f) => !w[1].some((ex) => ex[0] === f[0]));
+    w[1].push(...add);
+  }
   // The primer: a short, sharp session the day before a game. Wakes the body up without making you tired.
   PLANS.primer = {
     name: "Elite game primer", color: "#FFD23F", hidden: true,

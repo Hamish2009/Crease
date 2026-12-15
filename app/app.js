@@ -1063,7 +1063,7 @@ function workoutSheet(v) {
   const [title, rawExs] = p.workouts[key], ph = GYM.PHASES[phase()], exs = pk === "primer" ? rawExs : rawExs.map((ex) => GYM.adjust(ex, phase()));
   const rows = exs.map((ex, i) => {
     const [name, sets, lo, hi, unit, cue] = ex, last = lastFor(name), sg = GYM.suggest(ex, last);
-    const weighted = !GYM.isTime(unit) && !GYM.isDist(unit);
+    const weighted = !GYM.isTime(unit) && !GYM.isDist(unit) && !/^Flexibility/.test(cue);
     const unitLbl = unit.startsWith("mins") ? "mins" : GYM.isTime(unit) ? "secs" : GYM.isDist(unit) ? "metres" : "reps";
     return `<div class="card" style="background:var(--s1)"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h2 style="margin-bottom:4px">${esc(name)}</h2><button class="link" data-swap="${i}" style="font-size:14px;padding:0 4px;min-height:32px;white-space:nowrap">⇄ Swap</button></div>
     <label class="f" data-swapbox="${i}" hidden style="margin:0 0 8px">What did you do instead?<input data-swapname="${i}" maxlength="60" placeholder="e.g. Goblet squat"></label>
