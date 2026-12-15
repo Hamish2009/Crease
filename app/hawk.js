@@ -245,7 +245,7 @@
       // Speed: from release (first sighting, roughly over the front line) to the bounce, made up to release speed.
       const flight = tb - T[0], dist = D - 0.4 - (r.y - 1.22);
       let kmh = null; if (flight > 0.05 && dist > 2) { const v = (dist / flight) * 3.6; /* average speed to the bounce: the ball slows a little and the first sighting is a touch late, so these roughly cancel */ if (v > 40 && v < 170) kmh = Math.round(v); }
-      if (opts.strict && !kmh && tr.length < 8) continue; // no believable speed and only a short path: probably not a ball
+      if (opts.strict && (!kmh || kmh < 50 || kmh > 160)) continue; // no believable bowling speed: people walking, nets swaying, shadows. Not a ball.
       out.push({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), length: r.length, line: r.line, color: r.color, kmh, t: +tb.toFixed(2) });
     }
     // Nobody bowls two balls within a few seconds: keep the first of any close together.
