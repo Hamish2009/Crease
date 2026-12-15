@@ -95,7 +95,7 @@ function render() {
     ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}
     ${tabBtn("me", "Me", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>')}
   </div></nav>`;
-  if (S.tab === "me") { notifCard().catch(() => {}); stravaCard().catch(() => {}); }
+  if (S.tab === "me") { notifCard().catch(() => {}); stravaCard().catch(() => {}); parentCard().catch(() => {}); }
   if (S.tab === "home") setTimeout(loadParty, 450);
   if ($("gday")) $("gday").onchange = (ev) => { setPref("gameday", ev.target.value); render(); };
 }
@@ -207,27 +207,30 @@ function setupView(root, editing) {
   const p = S.profile || {};
   root.innerHTML = `<form class="${editing ? "" : "auth"}" id="pf" novalidate>${editing ? "" : logo}
   <h1 style="${editing ? "font-size:22px;margin-bottom:16px" : ""}">${editing ? "Edit profile" : "Quick set-up."}</h1>
-  ${editing ? "" : '<p class="lede">Three questions and you are in.</p>'}
+  ${editing ? "" : '<p class="lede">A few quick questions and you are in.</p>'}
   <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">I'm a</span>
   <div class="chips" id="prole" style="margin-top:8px"><button type="button" class="chip" data-v="player" aria-pressed="${p.role !== "coach"}">Player</button><button type="button" class="chip" data-v="coach" aria-pressed="${p.role === "coach"}">Coach</button></div></div>
   <label class="f">First name<input id="pn" maxlength="60" autocomplete="given-name" value="${esc(p.name || "")}" required></label>
   <label class="f">Club (optional)<input id="pc" maxlength="80" list="clublist" autocomplete="off" placeholder="Start typing, e.g. Holland Park" value="${esc(p.club || "")}"></label>
   <datalist id="clublist">${CLUBS.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
   <p class="note" style="margin:-6px 0 12px">Pick your club from the list so you line up with your clubmates on the club leaderboard.</p>
+  <div id="pplayer" ${p.role === "coach" ? "hidden" : ""}>
   <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">What do you mainly do?</span>
   <div class="chips" id="psk" style="margin-top:8px">${SKILLS.map((s) => `<button type="button" class="chip" data-v="${s}" aria-pressed="${p.skill === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div></div>
   <label class="f">Weekly overs limit (ask your coach)<input id="pt" type="number" inputmode="numeric" min="0" max="200" value="${esc(p.weekly_overs_target ?? "")}" placeholder="Leave blank for a sensible default"></label>
+  </div>
   <p class="err" id="perr" role="alert"></p>
   <button class="btn" type="submit">${editing ? "Save" : "Let's go"}</button>
   ${editing ? '<button type="button" class="btn ghost" style="margin-top:8px" data-close>Cancel</button>' : ""}
   </form>`;
   let skill = p.skill || "", role = p.role === "coach" ? "coach" : "player";
-  root.querySelectorAll("#prole .chip").forEach((b) => (b.onclick = () => { role = b.dataset.v; root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  root.querySelectorAll("#prole .chip").forEach((b) => (b.onclick = () => { role = b.dataset.v; root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("pplayer").hidden = role === "coach"; }));
   root.querySelectorAll("#psk .chip").forEach((b) => (b.onclick = () => { skill = b.dataset.v; root.querySelectorAll("#psk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   $("pf").onsubmit = async (e) => {
     e.preventDefault();
     const name = $("pn").value.trim(); if (!name) return ($("perr").textContent = "Add your first name.");
-    const t = $("pt").value === "" ? null : Math.max(0, Math.min(200, Math.round(Number($("pt").value))));
+    const t = role === "coach" || $("pt").value === "" ? null : Math.max(0, Math.min(200, Math.round(Number($("pt").value))));
+    if (role === "coach") skill = "";
     try { await Store.saveProfile(S.user.id, { name, role, club: clubName($("pc").value), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
     catch (x) { $("perr").textContent = x.message || "Could not save. Try again."; }
   };
@@ -691,6 +694,7 @@ function me() {
   <div class="card"><h2>Add Crease to your home screen</h2><p class="soft" style="margin:0">iPhone: tap Share, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
   ${S.isAdmin ? `<div class="card" style="border:2px solid var(--lime)"><h2 style="color:var(--lime)">⭐ Founding member</h2><p class="soft" style="margin:0">You joined early, so everything in Crease is free for you: AI analysis, speed checks, pitch maps and whatever comes next. Thanks for being one of the first.</p></div>` : ""}
   <div class="card" id="notifcard"><h2>Reminders</h2><p class="muted" style="margin:0">Loading…</p></div>
+  <div id="parentcard"></div>
   <div id="stravacard"></div>
   <div class="card"><h2>Your privacy</h2><p class="soft" style="margin:0 0 14px">Your check-ins, sleep and diary are private to you. Nobody else can see them.</p>
   <button class="btn danger" data-act="wipe">Delete all my Crease data</button></div>
@@ -2082,6 +2086,24 @@ async function notifCard() {
 }
 
 // ---------- Strava: runs, rides and swims flow into the diary ----------
+// Parent view: a private, read-only link for mum or dad (workload and injury risk only).
+async function parentCard() {
+  const el = $("parentcard"); if (!el || (S.profile && S.profile.role === "coach")) return;
+  let tok = null; try { tok = await Store.parentLink(); } catch (x) {}
+  const url = tok ? new URL("parent.html?k=" + tok, location.href).href : "";
+  el.innerHTML = `<div class="card"><h2>👪 Parent view</h2>
+    <p class="soft" style="margin:0 0 10px">Give mum or dad a private link showing your overs, weekly limit and injury risk. They <b>never</b> see your diary, check-ins, sleep or messages.</p>
+    ${tok ? `<div class="row2"><button class="btn" id="pvshare">Send link</button><a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Preview</a></div>
+      <button class="link" id="pvoff" style="margin-top:10px">Turn the link off</button>`
+    : `<button class="btn" id="pvmake">Make a parent link</button>`}</div>`;
+  if ($("pvmake")) $("pvmake").onclick = async () => { $("pvmake").disabled = true; try { await Store.makeParentLink(); toast("Parent link made"); } catch (x) { toast(/parent_links|function/i.test(x.message || "") ? "Parent view isn't switched on yet. Try again soon." : "Couldn't make it. Try again."); } parentCard(); };
+  if ($("pvshare")) $("pvshare").onclick = async () => {
+    const text = `Here's my Crease parent view: my overs and injury risk, updated when I log a session.`;
+    try { if (navigator.share) { await navigator.share({ title: "Crease parent view", text, url }); return; } } catch (x) { if (x && x.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(url); toast("Link copied. Paste it to mum or dad."); } catch (x) { prompt("Copy this link:", url); }
+  };
+  if ($("pvoff")) $("pvoff").onclick = async () => { if (!confirm("Turn off the parent link? Anyone with it won't be able to see it any more. You can make a new one later.")) return; try { await Store.deleteParentLink(); toast("Parent link turned off"); } catch (x) { toast("Couldn't turn it off. Try again."); } parentCard(); };
+}
 async function stravaCard() {
   const el = $("stravacard"); if (!el) return;
   let st = null; try { st = await Store.strava("status"); } catch (x) { st = { error: x.message }; }

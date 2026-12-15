@@ -278,6 +278,30 @@ window.Store = (() => {
     if (error) { let m = ""; try { m = (await error.context.json()).error; } catch (x) {} throw new Error(m || error.message || "strava"); }
     return data || {};
   }
+  // Parent view: one private link per player. The link shows workload only (see supabase/parent.sql).
+  const newToken = () => { const b = new Uint8Array(24); crypto.getRandomValues(b); return Array.from(b, (x) => "abcdefghijkmnpqrstuvwxyz23456789"[x % 32]).join(""); };
+  async function parentLink() {
+    if (!live) return demo().parentToken || null;
+    const { data, error } = await sb.from("parent_links").select("token").maybeSingle();
+    if (error && /parent_links/.test(error.message || "")) return null; fail(error); return data ? data.token : null;
+  }
+  async function makeParentLink() {
+    const token = newToken();
+    if (!live) { const d = demo(); d.parentToken = token; save(d); return token; }
+    const { error } = await sb.from("parent_links").upsert({ user_id: (await sb.auth.getUser()).data.user.id, token }); fail(error); return token;
+  }
+  async function deleteParentLink() {
+    if (!live) { const d = demo(); delete d.parentToken; save(d); return; }
+    const { error } = await sb.from("parent_links").delete().not("user_id", "is", null); fail(error);
+  }
+  async function parentView(token) {
+    if (!live) { const d = demo(); if (!d.parentToken || d.parentToken !== token) return null; const p = d.profile || {};
+      const since = new Date(Date.now() - 41 * 864e5).toLocaleDateString("en-CA");
+      return { name: String(p.name || "").split(" ")[0], club: p.club, skill: p.skill, target: p.weekly_overs_target, speed_pb: p.speed_pb,
+        sessions: (d.sessions || []).filter((s) => s.day >= since).map((s) => ({ day: s.day, kind: s.kind, overs: s.overs, minutes: s.minutes, effort: s.effort, sore: s.extra && s.extra.sore, feel: s.extra && (s.extra.feel || s.extra.mood), sport: s.extra && s.extra.sport, km: s.extra && s.extra.km })),
+        gym: (d.workouts || []).map((w) => ({ day: w.day })) }; }
+    const { data, error } = await sb.rpc("parent_view", { p_token: token }); fail(error); return data;
+  }
   async function testPush(kind) { const { data, error } = await sb.functions.invoke("push", { body: { mode: "test", kind } }); if (error) throw error; return data; }
   async function deleteAll(id) {
     if (!live) { save({ user: demo().user, profile: null, checkins: [], sessions: [] }); return; }
@@ -285,5 +309,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
+  return { live, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
 })();
