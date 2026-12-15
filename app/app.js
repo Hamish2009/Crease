@@ -1433,7 +1433,7 @@ async function hawkSheet() {
   const live = async () => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast("Live mode needs camera access, which this browser doesn't allow.");
     let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, frameRate: { ideal: 60 }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, frameRate: { ideal: 60 }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
     catch (x) { return toast("Couldn't open the camera. Allow camera access for Crease in Settings and try again."); }
     let lock = null; try { lock = await navigator.wakeLock.request("screen"); } catch (x) {}
     let running = false, cal = null, roi = null, buf = [], lastT = -9, timer = null, frameCb = null, startN = balls.length, counted = false;
@@ -1525,8 +1525,10 @@ async function hawkSheet() {
       const n = balls.length - startN; $("lvcount").style.display = "block"; $("lvcount").textContent = `${n} ball${n === 1 ? "" : "s"}`;
       try { navigator.vibrate && navigator.vibrate(60); } catch (x) {}
     };
+    let lastGrab = -1;
     const grab = (t) => {
       if (!running || !roi) return;
+      if (t - lastGrab < 1 / 32) return; lastGrab = t; // about 30 sharp frames a second keeps older phones keeping up
       const { c, g, x0, y0, x1, y1, w, h } = roi;
       g.drawImage(v, x0, y0, x1 - x0, y1 - y0, 0, 0, w, h);
       const d = g.getImageData(0, 0, w, h).data, gr = new Uint8Array(w * h);
@@ -1558,10 +1560,10 @@ async function hawkSheet() {
       let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
       const padX = (x1 - x0) * 0.15, padY = (y1 - y0) * 0.45;
       x0 = Math.max(0, x0 - padX); x1 = Math.min(VW, x1 + padX); y0 = Math.max(0, y0 - padY); y1 = Math.min(VH, y1 + (y1 - y0) * 0.05);
-      const sc = Math.min(1, 300 / Math.max(1, x1 - x0), 360 / Math.max(1, y1 - y0)), w = Math.max(8, Math.round((x1 - x0) * sc)), h = Math.max(8, Math.round((y1 - y0) * sc));
+      const sc = Math.min(1, 480 / Math.max(1, x1 - x0), 576 / Math.max(1, y1 - y0)), w = Math.max(8, Math.round((x1 - x0) * sc)), h = Math.max(8, Math.round((y1 - y0) * sc));
       const c = document.createElement("canvas"); c.width = w; c.height = h;
       roi = { c, g: c.getContext("2d", { willReadFrequently: true }), x0, y0, x1, y1, w, h, sc };
-      running = true; buf = []; lastT = -9; drawGuide(); loop(); timer = setInterval(check, 700);
+      running = true; buf = []; lastT = -9; drawGuide(); loop(); timer = setInterval(check, 900);
       if ($("lvmark")) $("lvmark").hidden = false;
       cv.style.pointerEvents = "none"; if ($("lvnudge")) $("lvnudge").hidden = true; if ($("lvfit")) $("lvfit").hidden = true; $("lvwrap").style.touchAction = ""; $("lvst").innerHTML = "Watching for balls… Bowl away. Each ball's length, line and speed will pop up here.";
       $("lvgo").textContent = "Watching…"; $("lvgo").disabled = true;
@@ -1658,7 +1660,9 @@ async function hawkSheet() {
       let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
       const padX = (x1 - x0) * 0.15, padY = (y1 - y0) * 0.45; // the ball is in the air above the pitch too
       x0 = Math.max(0, x0 - padX); x1 = Math.min(VW, x1 + padX); y0 = Math.max(0, y0 - padY); y1 = Math.min(VH, y1 + (y1 - y0) * 0.05);
-      const sc = Math.min(1, 360 / Math.max(1, x1 - x0), 420 / Math.max(1, y1 - y0)), w = Math.max(8, Math.round((x1 - x0) * sc)), h = Math.max(8, Math.round((y1 - y0) * sc));
+      // Sharper frames find more balls, but every kept frame costs memory: give short clips the most detail.
+      const budget = Math.max(360 * 420, Math.min(640 * 760, 2.2e8 / Math.max(1, (v.duration || 10) * 60))), ar = (x1 - x0) / Math.max(1, y1 - y0);
+      const sc = Math.min(1, Math.sqrt(budget * ar) / Math.max(1, x1 - x0), Math.sqrt(budget / ar) / Math.max(1, y1 - y0)), w = Math.max(8, Math.round((x1 - x0) * sc)), h = Math.max(8, Math.round((y1 - y0) * sc));
       const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true });
       const dur = v.duration || 0, step = dur <= 30 ? 1 / 120 : 1 / 60, frames = []; let prev = null;
       const seekTo = (t) => new Promise((res) => { const done = () => { v.removeEventListener("seeked", done); res(); }; v.addEventListener("seeked", done); v.currentTime = t; setTimeout(done, 400); });
