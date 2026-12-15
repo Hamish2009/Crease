@@ -1667,14 +1667,33 @@ async function hawkSheet() {
       const dur = v.duration || 0, step = dur <= 30 ? 1 / 120 : 1 / 60, frames = []; let prev = null;
       const seekTo = (t) => new Promise((res) => { const done = () => { v.removeEventListener("seeked", done); res(); }; v.addEventListener("seeked", done); v.currentTime = t; setTimeout(done, 400); });
       v.pause();
-      for (let t = 0; t <= dur && !stop && frames.length < 6000; t += step) {
-        await seekTo(t);
+      const take = (t) => {
         g.drawImage(v, x0, y0, x1 - x0, y1 - y0, 0, 0, w, h);
         const d = g.getImageData(0, 0, w, h).data, gr = new Uint8Array(w * h);
         for (let k = 0, j = 0; k < gr.length; k++, j += 4) gr[k] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
-        if (prev) { let diff = 0; for (let k = 0; k < gr.length; k += 97) diff += Math.abs(gr[k] - prev[k]); if (diff < gr.length / 97 * 0.3) continue; } // same frame as before (video slower than our step)
-        frames.push({ t: v.currentTime, g: gr }); prev = gr;
+        if (prev) { let diff = 0; for (let k = 0; k < gr.length; k += 97) diff += Math.abs(gr[k] - prev[k]); if (diff < gr.length / 97 * 0.3) return; } // same frame as before
+        frames.push({ t, g: gr }); prev = gr;
         if (frames.length % 20 === 0 && $("hkbar")) { const f = dur ? t / dur : 0; $("hkbar").style.width = Math.round(f * 100) + "%"; $("hkpc").textContent = Math.round(f * 100) + "%"; }
+      };
+      if ("requestVideoFrameCallback" in v) {
+        // Play the clip and take every real frame with its true time, the same way live mode reads the camera.
+        // (Jumping around a video with seeks often hands back the wrong frame on phones, which looks like movement.)
+        await seekTo(0); v.muted = true; v.playbackRate = dur > 20 ? 1 : 0.5;
+        await new Promise((res) => {
+          let lastMT = -1, fin = false; const end = () => { if (!fin) { fin = true; res(); } };
+          const cb = (now, m) => {
+            if (stop || frames.length >= 6000) return end();
+            const t = m.mediaTime; if (t > lastMT) { take(t); lastMT = t; }
+            if (v.ended || t >= dur - 0.03) return end();
+            v.requestVideoFrameCallback(cb);
+          };
+          v.requestVideoFrameCallback(cb); v.onended = () => setTimeout(end, 150);
+          v.play().catch(end);
+          setTimeout(end, (dur / v.playbackRate + 5) * 1000);
+        });
+        v.pause(); v.onended = null; v.playbackRate = 1;
+      } else {
+        for (let t = 0; t <= dur && !stop && frames.length < 6000; t += step) { await seekTo(t); take(v.currentTime); }
       }
       const found = HAWK.findBalls(frames, w, h, { sx: 1 / sc, sy: 1 / sc, ox: x0, oy: y0 }, cal, style, hand, { strict: true });
       const raw = found.map((b) => b.kmh);
