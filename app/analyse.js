@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=78";
+import { trackBall } from "./ball.js?v=79";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -126,7 +126,13 @@ async function analyseInner(file, opts, progress) {
     }
     const p = choose(poses);
     if (p) ref = hip(p);
-    return p ? { t, p, ref: { ...ref } } : { t, p: null };
+    // 3D: metres, centred on the hips (for the 3D replay). Falls back to a flat copy of the 2D points.
+    let w3 = null;
+    if (p) { const k = poses.indexOf(p), wl = r.worldLandmarks && r.worldLandmarks[k], raw = r.landmarks && r.landmarks[k];
+      if (wl && wl.length >= 33) w3 = wl.map((q) => [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3)]);
+      else if (raw && raw.length >= 33) { const hx = (raw[23].x + raw[24].x) / 2, hy = (raw[23].y + raw[24].y) / 2, sc = 1.7 / Math.max(0.2, Math.abs(((raw[27].y + raw[28].y) / 2) - ((raw[11].y + raw[12].y) / 2)) * 1.35);
+        w3 = raw.map((q) => [+(((q.x - hx) * W / H) * sc).toFixed(3), +((q.y - hy) * sc).toFixed(3), +((q.z || 0) * sc * 0.5).toFixed(3)]); } }
+    return p ? { t, p, ref: { ...ref }, w3 } : { t, p: null };
   };
   // Pass 1: quick scan of the whole clip at 12 frames a second to find the key moment
   // (bowling: release, when the bowling hand is highest; batting: top of the backlift, when the hands are highest).
@@ -176,7 +182,8 @@ async function analyseInner(file, opts, progress) {
   progress("Measuring…", 0.95);
   smooth(frames);
   const res = bat ? measureBat(frames, opts) : measure(frames, opts, W, H);
-  if (!res.error) { res.fps = Math.round(1 / step); res.model = det === lm ? "lite" : "full"; try { res.tRelease = frames[res.releaseIdx].t; } catch (e) {} }
+  if (!res.error) { res.fps = Math.round(1 / step); res.model = det === lm ? "lite" : "full"; try { res.tRelease = frames[res.releaseIdx].t; } catch (e) {}
+    try { const f3 = frames.filter((f) => f.w3); if (f3.length >= 8) res.pose3d = { t: f3.map((f) => +f.t.toFixed(3)), w: f3.map((f) => f.w3), tRel: res.tRelease, arm: opts.arm || "right" }; } catch (e) {} }
   if (!res.error && !bat) { progress("Tracking the ball…", 0.96); try { Object.assign(res, speeds(frames, res, opts, cap, gw, gh, 1 / step, runF)); } catch (e) { if (spd) res.error = "Couldn't track the ball in this clip."; } }
   if (spd && !res.error && !res.ballKmh && !res.retryBall) res.error = "Couldn't find the ball after it left the hand.";
   if (res.error) { cleanup(); throw new Error(res.error); }
