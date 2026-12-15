@@ -704,6 +704,30 @@ function condSheet(kind) {
   <button class="btn" id="condlog">Done it, log it</button>`);
   $("condlog").onclick = () => { closeSheet(); logSheet(null, { kind: "other" }); };
 }
+// Quick log for conditioning done outside the app (or instead of the plan). Ticks run / bike days in the week plan.
+function cardioSheet() {
+  const sports = [["Run", "🏃"], ["Ride", "🚴"], ["Swim", "🏊"], ["Walk", "🚶"], ["Other", "⚡"]];
+  let sport = "Run", effort = null;
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Log a run, bike or swim</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <div class="chips" id="cdsport" style="margin-bottom:12px">${sports.map(([s, e]) => `<button type="button" class="chip" aria-pressed="${s === sport}" data-v="${s}">${e} ${s}</button>`).join("")}</div>
+  <div class="row2"><label class="f">Distance in km<input id="cdkm" type="number" inputmode="decimal" min="0" max="300" step="0.1" placeholder="4"></label><label class="f">Minutes<input id="cdmin" type="number" inputmode="numeric" min="0" max="600" placeholder="25"></label></div>
+  <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("cdf", 10, null)}</div>
+  <label class="f">Notes (optional)<input id="cdnote" maxlength="200" placeholder="e.g. Easy 4k around the oval"></label>
+  <p class="err" id="cderr" role="alert"></p><button class="btn" id="cdsave">Save</button>`);
+  wireScale("cdf", (n) => (effort = n));
+  $("cdsport").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; sport = b.dataset.v; $("cdsport").querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); };
+  $("cdsave").onclick = async () => {
+    const km = $("cdkm").value === "" ? null : Math.round(Math.max(0, Math.min(300, Number($("cdkm").value))) * 10) / 10;
+    const mins = $("cdmin").value === "" ? null : Math.round(Math.max(0, Math.min(600, Number($("cdmin").value))));
+    if (!km && !mins) return ($("cderr").textContent = "Add the distance or the minutes.");
+    const note = $("cdnote").value.trim();
+    const b = $("cdsave"); b.disabled = true;
+    try {
+      await Store.addSession({ day: today(), kind: "other", minutes: mins, overs: null, effort, went_well: `${sport}${km ? ` ${km} km` : ""}${mins ? ` · ${mins} min` : ""}${note ? `. ${note}` : ""}`.slice(0, 300), work_on: null, extra: { src: "manual", sport, km } });
+      await refresh(); closeSheet(); render(); toast(`${sport} saved. Nice work!`);
+    } catch (x) { $("cderr").textContent = x.message || "Could not save. Try again."; b.disabled = false; }
+  };
+}
 // Game-week meal plan: food ideas for each part of the week. Real food, no calorie counting.
 function mealSheet() {
   const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], g = gameDay(), ph = phase(), games = ph === "pre" || ph === "comp";
@@ -752,6 +776,7 @@ function weekCard() {
     <div class="note" style="margin:10px 0 4px;font-weight:700">Team training nights (tap to set):</div>
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${names.map((n, i) => { const on = trainDays().includes(i); return `<button data-act="trainday" data-v="${i}" aria-pressed="${on}" style="min-height:36px;border-radius:10px;font-size:12px;font-weight:800;border:2px solid ${on ? "var(--lime)" : "transparent"};background:${on ? "rgba(200,240,49,.15)" : "var(--s2)"};color:${on ? "var(--lime)" : "var(--soft)"}">${n}</button>`; }).join("")}</div>
     ${days.some((d) => d.kind === "double") ? `<p class="note" style="margin:8px 0 0;color:#FF7A59">🏏🏋️ Double day: do team training first, then a <b>short</b> gym session after (or the next morning). Eat and drink well in between, and skip the jumps if your legs are cooked.</p>` : ""}
+    <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="cardio">🏃 Log a run, bike or swim</button>
     <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="meals">🍝 Game-week meal plan</button>
     <p class="note" style="margin:8px 0 0">${games ? "⚡ Elite primer the day before your game: flexibility, then fast and sharp, so you play electric, not sore. Tap a day to start it." : "Gym, running and bike/swim days are spread out so you recover between them. Days tick off by themselves when you log them, or when Strava brings them in."}</p></div>`;
 }
@@ -812,7 +837,7 @@ function gymView() {
     <button class="btn" style="width:auto;${up ? "" : "background:var(--s2);color:var(--ink)"}" data-act="workout" data-v="${k}:${w}">Start</button></div>
     <p class="muted" style="margin:10px 0 0;font-size:14px">${exs.map((e) => esc(e[0])).join(" · ")}</p></div>`; }).join("")}`; }).join("")}
   <div class="daytitle">Recent workouts</div>
-  <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const p = GYM.PLANS[w.plan], wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${ks.length > 1 ? esc(p.name) + " · " : ""}${esc(nice(w.day))} · ${(w.sets || []).length} exercises</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start what\'s up next.</p>'}</div>
+  <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const p = GYM.PLANS[w.plan], wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${ks.length > 1 ? esc(p.name) + " · " : ""}${esc(nice(w.day))} · ${(w.sets || []).length} exercises${(w.sets || []).some((e) => e.was || e.added) ? ` · <span style="color:var(--lime)">changed: ${esc((w.sets || []).filter((e) => e.was || e.added).map((e) => e.was ? `${e.was} → ${e.ex}` : `+ ${e.ex}`).join(", "))}</span>` : ""}</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start what\'s up next.</p>'}</div>
   <p class="note">Learn each exercise from a coach or trained adult first. Stop if anything hurts sharply, and tell an adult.</p>`;
 }
 // ---------- add training to Apple Calendar (or any calendar) ----------
@@ -880,7 +905,8 @@ function workoutSheet(v) {
     const [name, sets, lo, hi, unit, cue] = ex, last = lastFor(name), sg = GYM.suggest(ex, last);
     const weighted = !GYM.isTime(unit) && !GYM.isDist(unit);
     const unitLbl = unit.startsWith("mins") ? "mins" : GYM.isTime(unit) ? "secs" : GYM.isDist(unit) ? "metres" : "reps";
-    return `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:4px">${esc(name)}</h2>
+    return `<div class="card" style="background:var(--s1)"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h2 style="margin-bottom:4px">${esc(name)}</h2><button class="link" data-swap="${i}" style="font-size:14px;padding:0 4px;min-height:32px;white-space:nowrap">⇄ Swap</button></div>
+    <label class="f" data-swapbox="${i}" hidden style="margin:0 0 8px">What did you do instead?<input data-swapname="${i}" maxlength="60" placeholder="e.g. Goblet squat"></label>
     <p class="muted" style="margin:0 0 6px;font-size:14px">${sets} sets × ${lo}–${hi} ${esc(GYM.unitShort(unit))} · ${esc(cue)}</p>
     ${S.isAdmin === false ? `<button class="link" data-act="gympremium" style="margin:0 0 10px;font-size:14px;padding:0;min-height:32px;color:var(--gold)">🔒 What to beat this time (Premium)</button>` : `<p style="margin:0 0 10px;font-size:14px;color:${sg.up ? "var(--lime)" : "var(--soft)"}">${sg.up ? "▲ " : "→ "}${esc(sg.text)}</p>`}
     <div style="display:grid;grid-template-columns:${weighted ? "1fr 1fr 1fr" : "1fr 1fr 1fr"};gap:8px">
@@ -892,22 +918,42 @@ function workoutSheet(v) {
     <h2 style="margin:6px 0 4px">Prime like a pro.</h2><p class="soft" style="margin:0">Elite athletes don't rest the day before a game. They prime: loosen up, switch the fast muscles on, then stop while they feel electric. About 20 to 25 minutes. Pro-style mobility first, then fast and sharp. Low reps, full rest, never tired.</p></div>`
   : `<p class="muted" style="margin:0 0 8px">${esc(p.name)} · Session ${key}. Warm up for 5 minutes first. Type what you actually did.</p>
   <p class="note" style="margin:0 0 12px;color:${ph.color}"><b>${esc(ph.name)} phase:</b> ${esc(ph.tip)}</p>`}${rows}
+  <div id="wextra"></div>
+  <button class="btn ghost" id="wadd" style="margin-bottom:12px">+ Add an exercise you did</button>
+  <label class="f">Changed anything? (optional)<textarea id="wnote" maxlength="300" rows="2" placeholder="e.g. Skipped box jumps, sore ankle. Added 10 min bike."></textarea></label>
   <div class="row2"><label class="f">Minutes<input id="wm" type="number" inputmode="numeric" min="0" max="300" placeholder="45"></label><div></div></div>
   <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("wf", 10, null)}</div>
   <p class="err" id="werr" role="alert"></p><button class="btn" id="wsave">Finish workout</button>`);
   let effort = null; wireScale("wf", (n) => (effort = n));
+  document.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const box = document.querySelector(`[data-swapbox="${b.dataset.swap}"]`); box.hidden = !box.hidden; b.textContent = box.hidden ? "⇄ Swap" : "Undo swap"; if (box.hidden) box.querySelector("input").value = ""; else box.querySelector("input").focus(); }));
+  let nx = 0;
+  $("wadd").onclick = () => { const j = nx++, d = document.createElement("div"); d.className = "card"; d.style.background = "var(--s1)"; d.dataset.xrow = j;
+    d.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:var(--lime);font-size:13px;letter-spacing:.06em">ADDED</b><button class="x" data-xdel aria-label="Remove this exercise">×</button></div>
+    <label class="f" style="margin:4px 0 8px">Exercise<input data-xname maxlength="60" placeholder="e.g. Med ball slams"></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">${[0, 1, 2].map((k) => `<label class="f" style="margin:0">Set ${k + 1} reps<input inputmode="numeric" type="number" min="0" max="999" data-xset></label>`).join("")}</div>
+    <label class="f" style="margin:8px 0 0">Weight in kg (optional)<input inputmode="decimal" type="number" min="0" max="300" step="0.5" data-xkg placeholder="Bodyweight"></label>`;
+    d.querySelector("[data-xdel]").onclick = () => d.remove(); $("wextra").appendChild(d); d.querySelector("[data-xname]").focus(); };
   $("wsave").onclick = async () => {
+    const clamp = (v, hi) => Math.max(0, Math.min(hi, Number(v)));
     const sets = exs.map((ex, i) => {
-      const reps = [...document.querySelectorAll(`[data-ex="${i}"]`)].map((x) => (x.value === "" ? null : Math.max(0, Math.min(999, Math.round(Number(x.value)))))).filter((n) => n !== null);
-      const kgEl = document.querySelector(`[data-kg="${i}"]`), kg = kgEl && kgEl.value !== "" ? Math.max(0, Math.min(300, Number(kgEl.value))) : null;
-      return { ex: ex[0], reps, kg };
+      const reps = [...document.querySelectorAll(`[data-ex="${i}"]`)].map((x) => (x.value === "" ? null : Math.round(clamp(x.value, 999)))).filter((n) => n !== null);
+      const kgEl = document.querySelector(`[data-kg="${i}"]`), kg = kgEl && kgEl.value !== "" ? clamp(kgEl.value, 300) : null;
+      const sw = document.querySelector(`[data-swapname="${i}"]`), swName = sw && !sw.closest("[hidden]") ? sw.value.trim() : "";
+      return swName && swName.toLowerCase() !== ex[0].toLowerCase() ? { ex: swName, was: ex[0], reps, kg } : { ex: ex[0], reps, kg };
     }).filter((e) => e.reps.length);
+    for (const d of document.querySelectorAll("[data-xrow]")) {
+      const name = d.querySelector("[data-xname]").value.trim(), reps = [...d.querySelectorAll("[data-xset]")].filter((x) => x.value !== "").map((x) => Math.round(clamp(x.value, 999))), kgv = d.querySelector("[data-xkg]").value;
+      if (name && reps.length) sets.push({ ex: name, reps, kg: kgv === "" ? null : clamp(kgv, 300), added: true });
+      else if (name || reps.length) return ($("werr").textContent = "Give each added exercise a name and at least one set.");
+    }
     if (!sets.length) return ($("werr").textContent = "Fill in at least one set.");
+    const note = $("wnote").value.trim().slice(0, 300), swaps = sets.filter((e) => e.was), adds = sets.filter((e) => e.added);
+    const changes = [...swaps.map((e) => `${e.was} → ${e.ex}`), ...adds.map((e) => `+ ${e.ex}`)].join(", ");
     const mins = $("wm").value === "" ? null : Math.max(0, Math.min(300, Math.round(Number($("wm").value))));
     const b = $("wsave"); b.disabled = true;
     try {
       await Store.addWorkout({ day: today(), plan: pk, workout: key, sets });
-      await Store.addSession({ day: today(), kind: "gym", minutes: mins, overs: null, effort, went_well: `${p.name} · Session ${key}: ${title} (${sets.length} exercises)`, work_on: null });
+      await Store.addSession({ day: today(), kind: "gym", minutes: mins, overs: null, effort, went_well: `${p.name} · Session ${key}: ${title} (${sets.length} exercises)${changes ? `. Changed: ${changes}` : ""}${note ? `. ${note}` : ""}`.slice(0, 500), work_on: null });
       await refresh(); closeSheet(); render(); toast("Workout saved. Nice work!");
     } catch (x) { $("werr").textContent = /workouts/.test(x.message || "") ? "Gym plans are still being switched on. Try again soon." : (x.message || "Could not save. Try again."); b.disabled = false; }
   };
@@ -2572,6 +2618,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "delmsg") { try { await Store.deleteMessage(t.dataset.v); S.messages = (S.messages || []).filter((m) => m.id !== t.dataset.v); render(); toast("Message deleted"); } catch (x) { toast("Could not delete. Try again."); } }
   else if (a === "calendar") calendarSheet();
   else if (a === "meals") mealSheet();
+  else if (a === "cardio") cardioSheet();
   else if (a === "wrapped") wrappedSheet();
   else if (a === "compare") compareSheet();
   else if (a === "cond") condSheet(t.dataset.v);
