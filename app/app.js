@@ -30,6 +30,30 @@ function readinessOf(c) {
   const sore = (5 - (num(c.soreness) || 3)) / 4 * 20;
   return Math.round(sleep + energy + mood + sore);
 }
+// "How do you feel?" after a session: 1-5 feel + sore spots. Stored in sessions.extra.
+const FEELS = [["😫", "Wrecked"], ["😕", "Flat"], ["😐", "OK"], ["🙂", "Good"], ["🔥", "Electric"]];
+const SORE = ["Back", "Side", "Shins", "Hamstring", "Knee", "Ankle", "Shoulder", "Groin"];
+const BOWL_SORE = ["Back", "Side", "Shins"];
+function feelHtml(id) {
+  return `<div class="f" style="margin-top:4px"><span>How do you feel now?</span><div class="chips mood" id="${id}f">${FEELS.map(([e, l], i) => `<button type="button" class="chip" aria-pressed="false" data-v="${i + 1}" aria-label="${l}">${e}<span style="font-size:11px;font-weight:700">${l}</span></button>`).join("")}</div></div>
+  <div class="f"><span>Anything sore? (tap any)</span><div class="chips" id="${id}s">${SORE.map((s) => `<button type="button" class="chip" aria-pressed="false" data-v="${s}" style="min-height:38px;padding:0 13px;font-size:14px">${s}</button>`).join("")}</div></div>`;
+}
+function wireFeel(id) {
+  const st = { feel: null, sore: [] };
+  $(id + "f").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; st.feel = +b.dataset.v; $(id + "f").querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); };
+  $(id + "s").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on)); st.sore = on ? [...st.sore, b.dataset.v] : st.sore.filter((x) => x !== b.dataset.v); };
+  return () => ({ ...(st.feel ? { feel: st.feel } : {}), ...(st.sore.length ? { sore: st.sore } : {}) });
+}
+// The latest post-session feel from today or yesterday, and what it means for readiness.
+function recentFeel() {
+  const t = today(), y = addDays(t, -1);
+  const s = S.sessions.filter((x) => (x.day === t || x.day === y) && x.extra && (x.extra.feel || x.extra.mood || (x.extra.sore || []).length)).sort((a, b) => (a.day + (a.created_at || "") < b.day + (b.created_at || "") ? 1 : -1))[0];
+  if (!s) return null;
+  const f = num(s.extra.feel) || num(s.extra.mood), sore = s.extra.sore || [];
+  let adj = f === 1 ? -15 : f === 2 ? -8 : f === 5 ? 3 : 0;
+  adj -= Math.min(15, sore.filter((x) => BOWL_SORE.includes(x)).length * 8 + sore.filter((x) => !BOWL_SORE.includes(x)).length * 4);
+  return { feel: f, sore, adj, day: s.day };
+}
 const readyColor = (r) => (r >= 67 ? "#C8F031" : r >= 34 ? "#F5C451" : "#FF7A59");
 function load() {
   const t = today(), w1 = addDays(t, -6), w4 = addDays(t, -27);
@@ -332,7 +356,7 @@ function addTmToDiary(id) {
 function strainOf(day) {
   const dflt = { nets: 60, match: 180, gym: 45, fielding: 45, other: 40 };
   let load = 0;
-  for (const s of S.sessions.filter((x) => x.day === day)) load += (num(s.minutes) || dflt[s.kind] || 40) * (num(s.effort) || 5) + (num(s.overs) || 0) * 20;
+  for (const s of S.sessions.filter((x) => x.day === day)) { const f = s.extra ? num(s.extra.feel) : null; load += ((num(s.minutes) || dflt[s.kind] || 40) * (num(s.effort) || 5) + (num(s.overs) || 0) * 20) * (f === 1 ? 1.25 : f === 2 ? 1.12 : 1); }
   load += S.workouts.filter((w) => w.day === day && !S.sessions.some((s) => s.day === day && s.kind === "gym")).length * 45 * 6;
   return Math.round(21 * (1 - Math.exp(-load / 900)) * 10) / 10;
 }
@@ -392,7 +416,7 @@ function bestWhen() {
 function home() {
   if (S.profile.role === "coach") return coachHome();
   const t = today(), c = S.checkins.find((x) => x.day === t), L = load();
-  const r = c ? (num(c.readiness) ?? readinessOf(c)) : null;
+  const rf = recentFeel(), r = c ? Math.max(0, Math.min(100, (num(c.readiness) ?? readinessOf(c)) + (rf ? rf.adj : 0))) : null;
   const first = esc(S.profile.name.split(" ")[0]);
   const hr = new Date().getHours(), greet = hr < 12 ? "Morning" : hr < 18 ? "Arvo" : "Evening";
   let alert = "";
@@ -410,7 +434,7 @@ function home() {
   ${streakStrip()}
   <div class="rings">
     <button class="ring" data-act="checkin" aria-label="Readiness ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
-      <div class="l" style="color:${r === null ? "var(--mut)" : readyColor(r)}">READINESS</div><div class="s">${r === null ? "Check in to see it" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy"}</div></button>
+      <div class="l" style="color:${r === null ? "var(--mut)" : readyColor(r)}">READINESS</div><div class="s">${r === null ? "Check in to see it" : rf && rf.sore.length ? `Sore ${esc(rf.sore[0].toLowerCase())}` : rf && rf.feel <= 2 ? "Felt flat" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy"}</div></button>
     <button class="ring${L.acute >= L.target ? " full" : ""}" id="loadring" data-tab="load" aria-label="Load ${fmt(L.acute)} of ${L.target} overs">${ringSvg(L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", `<div class="v">${fmt(L.acute)}</div><div class="u">of ${L.target} overs</div>`)}
       <div class="l" style="color:var(--sky)">LOAD</div><div class="s">Last 7 days</div></button>
     ${(() => { const sv = strainOf(today()), y = strainOf(addDays(today(), -1)); return `<button class="ring" data-tab="load" aria-label="Strain today ${sv} out of 21">${ringSvg(sv / 21, strainColor(sv), `<div class="v">${sv}</div><div class="u">of 21</div>`)}
@@ -626,6 +650,10 @@ function injuryRisk() {
   if (L.ratio !== null && L.acute >= 10) { if (L.ratio > 1.5) { pts += 2; why.push(`a big jump: ${fmt(L.ratio)}× your usual week`); } else if (L.ratio > 1.3) { pts += 1; why.push(`more than usual: ${fmt(L.ratio)}× your usual week`); } }
   if (c && num(c.soreness) >= 4) { pts += 2; why.push("you're feeling very sore"); } else if (c && num(c.soreness) === 3) { pts += 1; why.push("some soreness"); }
   if (c && num(c.sleep_hours) < 7) { pts += 1; why.push(`only ${fmt(num(c.sleep_hours))} hours' sleep`); }
+  const recent = S.sessions.filter((s) => s.day >= addDays(today(), -2) && s.extra), sore = [...new Set(recent.flatMap((s) => s.extra.sore || []))];
+  const bs = sore.filter((x) => BOWL_SORE.includes(x));
+  if (bs.length) { pts += 2; why.push(`sore ${bs.map((x) => x.toLowerCase()).join(" and ")} after training (common bowling injury spots)`); } else if (sore.length) { pts += 1; why.push(`sore ${sore.map((x) => x.toLowerCase()).join(", ")} after training`); }
+  if (recent.filter((s) => (num(s.extra.feel) || num(s.extra.mood)) && (num(s.extra.feel) || num(s.extra.mood)) <= 2).length >= 2) { pts += 1; why.push("you've felt flat after your last few sessions"); }
   const lvl = pts >= 3 ? ["High", "var(--coral)", "Take a lighter day or two: fewer overs, no hard sprints or jumps. If anything hurts, tell your coach or a parent."] : pts >= 1 ? ["Moderate", "var(--gold)", "Keep an eye on it. Don't add extra overs this week, and get a big sleep."] : ["Low", "var(--lime)", "You're in a good spot. Keep building slowly."];
   return { level: lvl[0], color: lvl[1], advice: lvl[2], why, noData: !S.sessions.length && !c };
 }
@@ -701,21 +729,96 @@ function condSheet(kind) {
   <p class="soft" style="margin:0 0 12px">${run ? "Bowlers need running to stay match-fit: long spells, chasing the ball, running between the wickets." : "Off-feet conditioning (bike, swim, rower) builds your engine without the pounding that hurts backs and shins. Great for fast bowlers."}</p>
   <div class="card" style="background:var(--s1)"><ol style="margin:0;padding-left:20px;line-height:1.7">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></div>
   ${run && load().acute > load().target ? `<p class="soft" style="color:var(--coral)">You're over your overs limit this week, so swap this for the bike or pool today.</p>` : ""}
+  <button class="btn ghost" id="condtimer" style="margin-bottom:10px">⏱ Start the timer</button>
   <button class="btn" id="condlog">Done it, log it</button>`);
-  $("condlog").onclick = () => { closeSheet(); logSheet(null, { kind: "other" }); };
+  $("condtimer").onclick = () => timerSheet(run ? null : { sport: "Ride" });
+  $("condlog").onclick = () => cardioSheet(run ? null : { sport: "Ride" });
+}
+// Stopwatch and interval timer for runs, sprints and conditioning. Beeps and buzzes on each change, then logs the session.
+let beepCtx = null;
+function beep(hi, long) {
+  try { beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)(); const o = beepCtx.createOscillator(), g = beepCtx.createGain(); o.frequency.value = hi ? 1320 : 880; o.connect(g); g.connect(beepCtx.destination);
+    const t = beepCtx.currentTime, d = long ? 0.45 : 0.14; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.start(t); o.stop(t + d + 0.02); } catch (x) {}
+  try { navigator.vibrate && navigator.vibrate(long ? 400 : 120); } catch (x) {}
+}
+function timerSheet(pre) {
+  const mmss = (ms, tenth) => { const s = Math.max(0, ms) / 1000, m = Math.floor(s / 60), r = s - m * 60; return `${m}:${String(Math.floor(r)).padStart(2, "0")}${tenth ? "." + Math.floor((r % 1) * 10) : ""}`; };
+  const presets = [["Sprint 10 × 20s", 20, 40, 10], ["Tempo 6 × 90s", 90, 90, 6], ["Bike 8 × 30s", 30, 30, 8], ["Shuttles 6 × 45s", 45, 75, 6]];
+  let mode = "sw", tick = null, lock = null;
+  const sw = { start: 0, acc: 0, run: false, laps: [] };
+  const iv = { work: 30, rest: 30, rounds: 8, start: 0, acc: 0, run: false, last: "", done: false };
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">⏱ Timer</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <div class="chips" id="tmode" style="margin-bottom:14px"><button type="button" class="chip" data-v="sw" aria-pressed="true">Stopwatch</button><button type="button" class="chip" data-v="iv" aria-pressed="false">Intervals</button></div>
+  <div id="tbody"></div>`);
+  const wake = async () => { try { if (navigator.wakeLock && !lock) lock = await navigator.wakeLock.request("screen"); } catch (x) {} };
+  const unwake = () => { try { lock && lock.release(); } catch (x) {} lock = null; };
+  const ivPlan = () => { const out = []; for (let r = 1; r <= iv.rounds; r++) { out.push(["WORK", iv.work, r]); if (r < iv.rounds && iv.rest) out.push(["REST", iv.rest, r]); } return out; };
+  const ivTotal = () => ivPlan().reduce((a, p) => a + p[1], 0) * 1000;
+  const ivAt = (ms) => { let t = ms / 1000; for (const p of ivPlan()) { if (t < p[1]) return { ph: p[0], left: p[1] - t, round: p[2] }; t -= p[1]; } return null; };
+  const logIt = (secs, note) => { stop(); cardioSheet({ secs: Math.round(secs), note, sport: (pre && pre.sport) || "Run" }); };
+  function stop() { clearInterval(tick); tick = null; unwake(); }
+  function ivBeeps(at, started) {
+    if (!at && started && !iv.done) { iv.done = true; iv.run = false; iv.acc = ivTotal(); stop(); beep(true, true); }
+    if (at && iv.run) { const key = at.ph + at.round; if (key !== iv.last) { if (iv.last) beep(at.ph === "WORK", true); iv.last = key; } const sec = Math.ceil(at.left); if (sec <= 3 && sec >= 1 && iv.lastCount !== key + sec) { iv.lastCount = key + sec; beep(false); } }
+  }
+  // Fast tick: only touch the big number so buttons stay tappable; redraw when the phase changes.
+  function step() {
+    if (!$("tbody")) return stop();
+    if (mode === "sw") { if ($("tdisp")) $("tdisp").textContent = mmss(sw.acc + (sw.run ? Date.now() - sw.start : 0), true); return; }
+    const ms = iv.acc + (iv.run ? Date.now() - iv.start : 0), at = ivAt(ms);
+    if (!at || at.ph + at.round !== iv.shown || !$("tdisp")) return draw();
+    ivBeeps(at, true); $("tdisp").textContent = Math.ceil(at.left);
+  }
+  function draw() {
+    if (!$("tbody")) return stop();
+    if (mode === "sw") {
+      const ms = sw.acc + (sw.run ? Date.now() - sw.start : 0);
+      $("tbody").innerHTML = `<div id="tdisp" style="text-align:center;font-size:64px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:10px 0 16px">${mmss(ms, true)}</div>
+      <div class="row2"><button class="btn${sw.run ? " ghost" : ""}" id="tgo">${sw.run ? "Pause" : ms ? "Resume" : "Start"}</button><button class="btn ghost" id="tlap" ${ms ? "" : "disabled"}>${sw.run ? "Lap" : "Reset"}</button></div>
+      ${sw.laps.length ? `<div class="card" style="background:var(--s1);margin-top:12px">${sw.laps.map((l, i) => `<div style="display:flex;justify-content:space-between;padding:4px 0;font-variant-numeric:tabular-nums"><span class="muted">Lap ${i + 1}</span><b>${mmss(l - (sw.laps[i - 1] || 0), true)}</b></div>`).reverse().join("")}</div>` : ""}
+      ${ms && !sw.run ? `<button class="btn" id="tlog" style="margin-top:12px">Log this (${mmss(ms)})</button>` : ""}`;
+      $("tgo").onclick = () => { if (sw.run) { sw.acc += Date.now() - sw.start; sw.run = false; stop(); } else { sw.start = Date.now(); sw.run = true; wake(); tick = setInterval(step, 100); } draw(); };
+      $("tlap").onclick = () => { if (sw.run) { sw.laps.push(sw.acc + Date.now() - sw.start); beep(true); } else { sw.acc = 0; sw.laps = []; } draw(); };
+      if ($("tlog")) $("tlog").onclick = () => logIt(sw.acc / 1000, sw.laps.length ? `${sw.laps.length} laps` : "");
+      return;
+    }
+    const ms = iv.acc + (iv.run ? Date.now() - iv.start : 0), at = ivAt(ms), started = ms > 0;
+    ivBeeps(at, started); iv.shown = at ? at.ph + at.round : "done";
+    const col = !at ? "var(--lime)" : at.ph === "WORK" ? "#FF7A59" : "#6EA8FF";
+    $("tbody").innerHTML = !started ? `<div class="chips" id="tpre" style="margin-bottom:12px">${presets.map(([n, w, r, k], i) => `<button type="button" class="chip" data-i="${i}" style="min-height:38px;padding:0 13px;font-size:14px">${n}</button>`).join("")}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><label class="f" style="margin:0">Work (sec)<input id="tw" type="number" inputmode="numeric" min="5" max="900" value="${iv.work}"></label><label class="f" style="margin:0">Rest (sec)<input id="tr" type="number" inputmode="numeric" min="0" max="900" value="${iv.rest}"></label><label class="f" style="margin:0">Rounds<input id="tn" type="number" inputmode="numeric" min="1" max="50" value="${iv.rounds}"></label></div>
+      <p class="muted" style="margin:10px 0">Total <span id="ttot">${mmss(ivTotal())}</span>. It beeps 3, 2, 1 and buzzes when you switch.</p><button class="btn" id="tgo">Start intervals</button>`
+      : `<div style="text-align:center;border-radius:24px;padding:18px 10px;background:${col}22;border:2px solid ${col}">
+        <div style="font-weight:800;letter-spacing:.14em;color:${col}">${at ? at.ph : "DONE 🔥"}</div>
+        <div id="tdisp" style="font-size:76px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1">${at ? Math.ceil(at.left) : mmss(ivTotal())}</div>
+        <div class="muted" style="font-weight:700">${at ? `Round ${at.round} of ${iv.rounds}` : `${iv.rounds} rounds done`}</div></div>
+      <div class="row2" style="margin-top:12px">${at ? `<button class="btn${iv.run ? " ghost" : ""}" id="tgo">${iv.run ? "Pause" : "Resume"}</button>` : `<button class="btn" id="tlog">Log it</button>`}<button class="btn ghost" id="treset">${at ? "Stop" : "New set"}</button></div>`;
+    if ($("tpre")) $("tpre").onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; const p = presets[+b.dataset.i]; [iv.work, iv.rest, iv.rounds] = [p[1], p[2], p[3]]; draw(); };
+    ["tw", "tr", "tn"].forEach((id) => $(id) && ($(id).oninput = () => { iv.work = Math.max(5, Math.min(900, +$("tw").value || 30)); iv.rest = Math.max(0, Math.min(900, +$("tr").value || 0)); iv.rounds = Math.max(1, Math.min(50, +$("tn").value || 1)); $("ttot").textContent = mmss(ivTotal()); }));
+    if ($("tgo")) $("tgo").onclick = () => { if (iv.run) { iv.acc += Date.now() - iv.start; iv.run = false; stop(); } else { if (!started) { beep(true, true); iv.last = "WORK1"; } iv.start = Date.now(); iv.run = true; wake(); clearInterval(tick); tick = setInterval(step, 100); } draw(); };
+    if ($("treset")) $("treset").onclick = () => { const done = iv.acc; stop(); if (at && done > 0) return logIt(done / 1000, `Intervals (stopped early): ${iv.work}s on / ${iv.rest}s off`); Object.assign(iv, { acc: 0, run: false, last: "", done: false }); draw(); };
+    if ($("tlog")) $("tlog").onclick = () => logIt(ivTotal() / 1000, `Intervals: ${iv.rounds} × ${iv.work}s on / ${iv.rest}s off`);
+  }
+  $("tmode").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b || sw.run || iv.run) return; mode = b.dataset.v; $("tmode").querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); draw(); };
+  draw();
 }
 // Quick log for conditioning done outside the app (or instead of the plan). Ticks run / bike days in the week plan.
-function cardioSheet() {
+function cardioSheet(pre) {
   const sports = [["Run", "🏃"], ["Ride", "🚴"], ["Swim", "🏊"], ["Walk", "🚶"], ["Other", "⚡"]];
-  let sport = "Run", effort = null;
+  let sport = (pre && pre.sport) || "Run", effort = null;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Log a run, bike or swim</h2><button class="close" data-close aria-label="Close">×</button></div>
   <div class="chips" id="cdsport" style="margin-bottom:12px">${sports.map(([s, e]) => `<button type="button" class="chip" aria-pressed="${s === sport}" data-v="${s}">${e} ${s}</button>`).join("")}</div>
   <div class="row2"><label class="f">Distance in km<input id="cdkm" type="number" inputmode="decimal" min="0" max="300" step="0.1" placeholder="4"></label><div class="f"><span>Time</span><div style="display:flex;gap:6px;align-items:center"><input id="cdmin" type="number" inputmode="numeric" min="0" max="600" placeholder="min" aria-label="Minutes" style="min-width:0"><b>:</b><input id="cdsec" type="number" inputmode="numeric" min="0" max="59" placeholder="sec" aria-label="Seconds" style="min-width:0"></div></div></div>
+  <button type="button" class="link" id="cdtimer" style="margin:-6px 0 6px;padding:0;min-height:36px;font-size:14px">⏱ Use the stopwatch or interval timer</button>
   <p class="muted" id="cdpace" style="margin:-4px 0 10px;font-size:14px;min-height:18px"></p>
   <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("cdf", 10, null)}</div>
+  ${feelHtml("cdfe")}
   <label class="f">Notes (optional)<input id="cdnote" maxlength="200" placeholder="e.g. Easy 4k around the oval"></label>
   <p class="err" id="cderr" role="alert"></p><button class="btn" id="cdsave">Save</button>`);
-  wireScale("cdf", (n) => (effort = n));
+  wireScale("cdf", (n) => (effort = n)); const getFeel = wireFeel("cdfe");
+  if (pre && pre.secs) { $("cdmin").value = Math.floor(pre.secs / 60); $("cdsec").value = pre.secs % 60; }
+  if (pre && pre.note) $("cdnote").value = pre.note;
+  $("cdtimer").onclick = () => timerSheet();
   $("cdsport").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; sport = b.dataset.v; $("cdsport").querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); };
   const secsIn = () => { const m = $("cdmin").value, s = $("cdsec").value; if (m === "" && s === "") return null; return Math.round(Math.max(0, Math.min(600, Number(m) || 0)) * 60 + Math.max(0, Math.min(59, Number(s) || 0))); };
   const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
@@ -728,7 +831,7 @@ function cardioSheet() {
     const note = $("cdnote").value.trim();
     const b = $("cdsave"); b.disabled = true;
     try {
-      await Store.addSession({ day: today(), kind: "other", minutes: mins, overs: null, effort, went_well: `${sport}${km ? ` ${km} km` : ""}${secs ? ` in ${mmss(secs)}` : ""}${secs && km && sport !== "Ride" ? ` (${mmss(Math.round(secs / km))}/km)` : ""}${note ? `. ${note}` : ""}`.slice(0, 300), work_on: null, extra: { src: "manual", sport, km, secs } });
+      await Store.addSession({ day: today(), kind: "other", minutes: mins, overs: null, effort, went_well: `${sport}${km ? ` ${km} km` : ""}${secs ? ` in ${mmss(secs)}` : ""}${secs && km && sport !== "Ride" ? ` (${mmss(Math.round(secs / km))}/km)` : ""}${note ? `. ${note}` : ""}`.slice(0, 300), work_on: null, extra: { src: "manual", sport, km, secs, ...getFeel() } });
       await refresh(); closeSheet(); render(); toast(`${sport} saved. Nice work!`);
     } catch (x) { $("cderr").textContent = x.message || "Could not save. Try again."; b.disabled = false; }
   };
@@ -784,7 +887,7 @@ function weekCard() {
     ${days.some((d) => d.kind === "double") ? `<p class="note" style="margin:8px 0 0;color:#FF7A59">🏏🏋️ Double day: do team training first, then a <b>short</b> gym session after (or the next morning). Eat and drink well in between, and skip the jumps if your legs are cooked.</p>` : ""}
     ${days.some((d, i) => i < td && ["gym", "double", "run", "offfeet", "primer"].includes(d.kind) && !doneOn(i, d.kind)) ? `<p class="note" style="margin:8px 0 0;color:var(--coral)"><b>Missed a session?</b> Tap the day with the <b>!</b> to move it to another day.</p>` : ""}
     <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="wkmove">↪ Move a session to another day</button>
-    <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="cardio">🏃 Log a run, bike or swim</button>
+    <div class="row2" style="margin-top:10px"><button class="btn ghost" style="min-height:44px" data-act="cardio">🏃 Log a run</button><button class="btn ghost" style="min-height:44px" data-act="timer">⏱ Timer</button></div>
     <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="meals">🍝 Game-week meal plan</button>
     <p class="note" style="margin:8px 0 0">${games ? "⚡ Elite primer the day before your game: flexibility, then fast and sharp, so you play electric, not sore. Tap a day to start it." : "Gym, running and bike/swim days are spread out so you recover between them. Days tick off by themselves when you log them, or when Strava brings them in."}</p></div>`;
 }
@@ -978,10 +1081,11 @@ function workoutSheet(v) {
   <div id="wextra"></div>
   <button class="btn ghost" id="wadd" style="margin-bottom:12px">+ Add an exercise you did</button>
   <label class="f">Changed anything? (optional)<textarea id="wnote" maxlength="300" rows="2" placeholder="e.g. Skipped box jumps, sore ankle. Added 10 min bike."></textarea></label>
+  ${feelHtml("wfe")}
   <div class="row2"><label class="f">Minutes<input id="wm" type="number" inputmode="numeric" min="0" max="300" placeholder="45"></label><div></div></div>
   <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("wf", 10, null)}</div>
   <p class="err" id="werr" role="alert"></p><button class="btn" id="wsave">Finish workout</button>`);
-  let effort = null; wireScale("wf", (n) => (effort = n));
+  let effort = null; wireScale("wf", (n) => (effort = n)); const getFeel = wireFeel("wfe");
   document.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const box = document.querySelector(`[data-swapbox="${b.dataset.swap}"]`); box.hidden = !box.hidden; b.textContent = box.hidden ? "⇄ Swap" : "Undo swap"; if (box.hidden) box.querySelector("input").value = ""; else box.querySelector("input").focus(); }));
   let nx = 0;
   $("wadd").onclick = () => { const j = nx++, d = document.createElement("div"); d.className = "card"; d.style.background = "var(--s1)"; d.dataset.xrow = j;
@@ -1010,7 +1114,7 @@ function workoutSheet(v) {
     const b = $("wsave"); b.disabled = true;
     try {
       await Store.addWorkout({ day: today(), plan: pk, workout: key, sets });
-      await Store.addSession({ day: today(), kind: "gym", minutes: mins, overs: null, effort, went_well: `${p.name} · Session ${key}: ${title} (${sets.length} exercises)${changes ? `. Changed: ${changes}` : ""}${note ? `. ${note}` : ""}`.slice(0, 500), work_on: null });
+      await Store.addSession({ day: today(), kind: "gym", minutes: mins, overs: null, effort, went_well: `${p.name} · Session ${key}: ${title} (${sets.length} exercises)${changes ? `. Changed: ${changes}` : ""}${note ? `. ${note}` : ""}`.slice(0, 500), work_on: null, ...(Object.keys(getFeel()).length ? { extra: getFeel() } : {}) });
       await refresh(); closeSheet(); render(); toast("Workout saved. Nice work!");
     } catch (x) { $("werr").textContent = /workouts/.test(x.message || "") ? "Gym plans are still being switched on. Try again soon." : (x.message || "Could not save. Try again."); b.disabled = false; }
   };
@@ -2539,6 +2643,7 @@ function logSheet(edit, preset) {
   <label class="f" id="low">Overs bowled<input id="lo" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0" value="${esc(v.overs ?? "")}"></label>
   <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("lf", 10, v.effort)}</div>
   <div class="f"><span>How did you feel about it?</span><div class="chips mood" id="lmood">${MOODS.map(([e, l], i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${ex.mood === i + 1}" aria-label="${l}">${e}<small>${l}</small></button>`).join("")}</div></div>
+  <div class="f"><span>Anything sore? (tap any)</span><div class="chips" id="lsore">${SORE.map((s) => `<button type="button" class="chip" aria-pressed="${(ex.sore || []).includes(s)}" data-v="${s}" style="min-height:38px;padding:0 13px;font-size:14px">${s}</button>`).join("")}</div></div>
   <div id="lmatch" class="matchbox">
     <div class="mb-h">🏏 Batting</div>
     <div class="row3"><label class="f">Runs<input id="mr" type="number" inputmode="numeric" min="0" max="400" value="${esc(ex.runs ?? "")}"></label><label class="f">Balls<input id="mb" type="number" inputmode="numeric" min="0" max="500" value="${esc(ex.balls ?? "")}"></label><label class="f">Out?<select id="mo"><option value="">-</option><option value="0" ${ex.out === false ? "selected" : ""}>Not out</option><option value="1" ${ex.out === true ? "selected" : ""}>Out</option></select></label></div>
@@ -2562,6 +2667,7 @@ function logSheet(edit, preset) {
   document.querySelectorAll("#mll .chip").forEach((b) => (b.onclick = () => { const on = b.getAttribute("aria-pressed") === "true"; document.querySelectorAll("#mll .chip").forEach((x) => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", on ? "false" : "true"); }));
   document.querySelectorAll("#merr .chip").forEach((b) => (b.onclick = () => b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true")));
   const showOvers = () => { $("low").hidden = !["nets", "match"].includes(v.kind); $("lmatch").hidden = v.kind !== "match"; };
+  $("lsore").onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); };
   document.querySelectorAll("#lmood .chip").forEach((b) => (b.onclick = () => { const n = Number(b.dataset.v); ex.mood = ex.mood === n ? null : n; document.querySelectorAll("#lmood .chip").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.v) === ex.mood))); }));
   document.querySelectorAll("#lk .chip").forEach((b) => (b.onclick = () => { v.kind = b.dataset.v; document.querySelectorAll("#lk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); showOvers(); }));
   wireScale("lf", (n) => (v.effort = n)); showOvers();
@@ -2574,7 +2680,8 @@ function logSheet(edit, preset) {
     if (overs !== null && (overs < 0 || overs > 100)) return ($("lerr").textContent = "Overs should be between 0 and 100.");
     const row = { day, kind: v.kind, minutes: mins, overs, effort: v.effort, went_well: $("lw").value.trim() || null, work_on: $("lx").value.trim() || null };
     const n = (id, max) => { const x = $(id).value; if (x === "") return undefined; const k = Math.round(Number(x)); return k >= 0 && k <= max ? k : undefined; };
-    const extra = { mood: ex.mood || undefined, best: $("lbest").value.trim().slice(0, 200) || undefined };
+    const soreSel = [...document.querySelectorAll('#lsore [aria-pressed="true"]')].map((b) => b.dataset.v);
+    const extra = { ...ex, mood: ex.mood || undefined, sore: soreSel.length ? soreSel : undefined, best: $("lbest").value.trim().slice(0, 200) || undefined };
     if (v.kind === "match") Object.assign(extra, { runs: n("mr", 400), balls: n("mb", 500), out: $("mo").value === "" ? undefined : $("mo").value === "1", wkts: n("mw", 10), conceded: n("mc", 300), catches: n("mk", 10) });
     if (v.kind === "match") { const ll = document.querySelector('#mll [aria-pressed="true"]'), errs = [...document.querySelectorAll('#merr [aria-pressed="true"]')].map((b) => b.dataset.v), diff = ($("mdiff").value || "").trim().slice(0, 200); Object.assign(extra, { ll: ll ? ll.dataset.v : undefined, errs: errs.length ? errs : undefined, diff: diff || undefined }); }
     Object.keys(extra).forEach((k) => extra[k] === undefined && delete extra[k]);
@@ -2676,6 +2783,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "calendar") calendarSheet();
   else if (a === "meals") mealSheet();
   else if (a === "cardio") cardioSheet();
+  else if (a === "timer") timerSheet();
   else if (a === "wrapped") wrappedSheet();
   else if (a === "compare") compareSheet();
   else if (a === "cond") condSheet(t.dataset.v);
