@@ -710,20 +710,25 @@ function cardioSheet() {
   let sport = "Run", effort = null;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Log a run, bike or swim</h2><button class="close" data-close aria-label="Close">×</button></div>
   <div class="chips" id="cdsport" style="margin-bottom:12px">${sports.map(([s, e]) => `<button type="button" class="chip" aria-pressed="${s === sport}" data-v="${s}">${e} ${s}</button>`).join("")}</div>
-  <div class="row2"><label class="f">Distance in km<input id="cdkm" type="number" inputmode="decimal" min="0" max="300" step="0.1" placeholder="4"></label><label class="f">Minutes<input id="cdmin" type="number" inputmode="numeric" min="0" max="600" placeholder="25"></label></div>
+  <div class="row2"><label class="f">Distance in km<input id="cdkm" type="number" inputmode="decimal" min="0" max="300" step="0.1" placeholder="4"></label><div class="f"><span>Time</span><div style="display:flex;gap:6px;align-items:center"><input id="cdmin" type="number" inputmode="numeric" min="0" max="600" placeholder="min" aria-label="Minutes" style="min-width:0"><b>:</b><input id="cdsec" type="number" inputmode="numeric" min="0" max="59" placeholder="sec" aria-label="Seconds" style="min-width:0"></div></div></div>
+  <p class="muted" id="cdpace" style="margin:-4px 0 10px;font-size:14px;min-height:18px"></p>
   <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("cdf", 10, null)}</div>
   <label class="f">Notes (optional)<input id="cdnote" maxlength="200" placeholder="e.g. Easy 4k around the oval"></label>
   <p class="err" id="cderr" role="alert"></p><button class="btn" id="cdsave">Save</button>`);
   wireScale("cdf", (n) => (effort = n));
   $("cdsport").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; sport = b.dataset.v; $("cdsport").querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); };
+  const secsIn = () => { const m = $("cdmin").value, s = $("cdsec").value; if (m === "" && s === "") return null; return Math.round(Math.max(0, Math.min(600, Number(m) || 0)) * 60 + Math.max(0, Math.min(59, Number(s) || 0))); };
+  const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+  const kmIn = () => ($("cdkm").value === "" ? null : Math.round(Math.max(0, Math.min(300, Number($("cdkm").value))) * 100) / 100);
+  const showPace = () => { const t = secsIn(), km = kmIn(); $("cdpace").textContent = t && km ? (sport === "Ride" ? `${fmt(Math.round((km / (t / 3600)) * 10) / 10)} km/h average` : `${mmss(Math.round(t / km))} per km`) : ""; };
+  ["cdkm", "cdmin", "cdsec"].forEach((id) => $(id).addEventListener("input", showPace)); $("cdsport").addEventListener("click", showPace);
   $("cdsave").onclick = async () => {
-    const km = $("cdkm").value === "" ? null : Math.round(Math.max(0, Math.min(300, Number($("cdkm").value))) * 10) / 10;
-    const mins = $("cdmin").value === "" ? null : Math.round(Math.max(0, Math.min(600, Number($("cdmin").value))));
-    if (!km && !mins) return ($("cderr").textContent = "Add the distance or the minutes.");
+    const km = kmIn(), secs = secsIn(), mins = secs === null ? null : Math.max(1, Math.round(secs / 60));
+    if (!km && !secs) return ($("cderr").textContent = "Add the distance or the time.");
     const note = $("cdnote").value.trim();
     const b = $("cdsave"); b.disabled = true;
     try {
-      await Store.addSession({ day: today(), kind: "other", minutes: mins, overs: null, effort, went_well: `${sport}${km ? ` ${km} km` : ""}${mins ? ` · ${mins} min` : ""}${note ? `. ${note}` : ""}`.slice(0, 300), work_on: null, extra: { src: "manual", sport, km } });
+      await Store.addSession({ day: today(), kind: "other", minutes: mins, overs: null, effort, went_well: `${sport}${km ? ` ${km} km` : ""}${secs ? ` in ${mmss(secs)}` : ""}${secs && km && sport !== "Ride" ? ` (${mmss(Math.round(secs / km))}/km)` : ""}${note ? `. ${note}` : ""}`.slice(0, 300), work_on: null, extra: { src: "manual", sport, km, secs } });
       await refresh(); closeSheet(); render(); toast(`${sport} saved. Nice work!`);
     } catch (x) { $("cderr").textContent = x.message || "Could not save. Try again."; b.disabled = false; }
   };
