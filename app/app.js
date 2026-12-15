@@ -328,6 +328,15 @@ function addTmToDiary(id) {
   setPref("tmdone", (pref("tmdone", "") + "," + id).slice(-2000));
   logSheet(null, { kind: "match", day: m.day, overs: mine.overs, extra });
 }
+// Daily strain, 0 to 21: how hard today was, from minutes x effort, overs, gym and Strava workouts.
+function strainOf(day) {
+  const dflt = { nets: 60, match: 180, gym: 45, fielding: 45, other: 40 };
+  let load = 0;
+  for (const s of S.sessions.filter((x) => x.day === day)) load += (num(s.minutes) || dflt[s.kind] || 40) * (num(s.effort) || 5) + (num(s.overs) || 0) * 20;
+  load += S.workouts.filter((w) => w.day === day && !S.sessions.some((s) => s.day === day && s.kind === "gym")).length * 45 * 6;
+  return Math.round(21 * (1 - Math.exp(-load / 900)) * 10) / 10;
+}
+const strainColor = (v) => (v >= 14 ? "#FF7A59" : v >= 10 ? "#F5C451" : "#B48CFF");
 // After game day: ask how it went (until PlayHQ fills it in by itself).
 function gameCard() {
   const ph = pref("phase", ""), t = today(), dow = (new Date().getDay() + 6) % 7, g = gameDay(), hr = new Date().getHours();
@@ -404,6 +413,8 @@ function home() {
       <div class="l" style="color:${r === null ? "var(--mut)" : readyColor(r)}">READINESS</div><div class="s">${r === null ? "Check in to see it" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy"}</div></button>
     <button class="ring${L.acute >= L.target ? " full" : ""}" id="loadring" data-tab="load" aria-label="Load ${fmt(L.acute)} of ${L.target} overs">${ringSvg(L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", `<div class="v">${fmt(L.acute)}</div><div class="u">of ${L.target} overs</div>`)}
       <div class="l" style="color:var(--sky)">LOAD</div><div class="s">Last 7 days</div></button>
+    ${(() => { const sv = strainOf(today()), y = strainOf(addDays(today(), -1)); return `<button class="ring" data-tab="load" aria-label="Strain today ${sv} out of 21">${ringSvg(sv / 21, strainColor(sv), `<div class="v">${sv}</div><div class="u">of 21</div>`)}
+      <div class="l" style="color:${strainColor(sv)}">STRAIN</div><div class="s">${sv === 0 ? (y ? `Yesterday ${y}` : "Nothing yet today") : sv >= 14 ? "Big day" : sv >= 10 ? "Solid work" : "Light"}</div></button>`; })()}
   </div>
   ${alert}
   ${focusCard()}
@@ -714,15 +725,25 @@ function weekCard() {
   if (S.isAdmin === false) return `<button class="card" data-act="gympremium2" style="display:block;width:100%;text-align:left"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR WEEK <span style="color:var(--gold)">★ PREMIUM</span></div><p class="soft" style="margin:6px 0 0">Season phases, a week planned around your game, an elite primer the day before you play, and a game-week meal plan.</p></button>`;
   const ph = phase(), days = GYM.weekPlan(weekTarget(), ph, gameDay(), trainDays()), names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const td = (new Date().getDay() + 6) % 7, rot = rotation(); let ri = Math.max(0, rot.findIndex(([k, w]) => { const [nk, nw] = nextUp(); return k === nk && w === nw; }));
-  const look = { run: ["🏃", "Run", "#FF9F43"], offfeet: ["🚴", "Bike/swim", "#4FD1C5"], train: ["🏏", "Training", "#C8F031"], game: ["🏆", "Game", "#FFFFFF"], primer: ["⚡", "Primer", "#FFD23F"], recover: ["🧊", "Recover", "#6EA8FF"], rest: ["·", "Rest", "var(--mut)"] };
+  const look = { run: ["🏃", "Run", "#FF9F43"], offfeet: ["🚴", "Bike", "#4FD1C5"], train: ["🏏", "Team", "#C8F031"], game: ["🏆", "Game", "#FFFFFF"], primer: ["⚡", "Primer", "#FFD23F"], recover: ["🧊", "Recover", "#6EA8FF"], rest: ["·", "Rest", "var(--mut)"] };
   // Gym days from today onward get the sessions in the order they're up next.
   const order = [...Array(7).keys()].map((i) => (td + i) % 7), label = {};
   for (const i of order) if (days[i].kind === "gym" || days[i].kind === "double") { const [k, w] = rot[ri % rot.length] || []; label[i] = [k, w]; ri++; }
+  const monday = addDays(today(), -td);
+  const doneOn = (i, kind) => { const dd = addDays(monday, i); if (dd > today()) return false;
+    const ses = S.sessions.filter((s) => s.day === dd), sport = (s) => String((s.extra && s.extra.sport) || "");
+    if (kind === "gym" || kind === "double") return S.workouts.some((w) => w.day === dd) || ses.some((s) => s.kind === "gym");
+    if (kind === "run") return ses.some((s) => /run|walk|hike/i.test(sport(s)));
+    if (kind === "offfeet") return ses.some((s) => /ride|bike|swim|row/i.test(sport(s)));
+    if (kind === "primer") return S.workouts.some((w) => w.day === dd && w.plan === "primer");
+    if (kind === "game") return ses.some((s) => s.kind === "match");
+    if (kind === "train") return ses.some((s) => s.kind === "nets" || s.kind === "fielding");
+    return false; };
   const tiles = days.map((d, i) => {
     const gym = d.kind === "gym" || d.kind === "double", [em, txt, col] = d.kind === "double" ? ["🏏🏋️", "Train + " + ((label[i] || [])[1] || "Gym"), "#FF7A59"] : gym ? ["🏋️", (label[i] || [])[1] || "Gym", P((label[i] || [])[0]).color] : look[d.kind];
     const act = d.kind === "run" || d.kind === "offfeet" ? `data-act="cond" data-v="${d.kind}"` : d.kind === "primer" ? 'data-act="workout" data-v="primer:P"' : gym && label[i] ? `data-act="workout" data-v="${label[i][0]}:${label[i][1]}"` : "";
     return `<${act ? "button" : "div"} ${act} style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;border-radius:12px;background:${i === td ? "var(--s2)" : "transparent"};border:2px solid ${i === td ? "var(--lime)" : "transparent"};color:inherit;min-height:72px">
-      <span style="font-size:11px;font-weight:800;color:var(--soft)">${names[i]}</span><span style="font-size:18px" aria-hidden="true">${em}</span><span style="font-size:11px;font-weight:800;color:${col}">${esc(txt)}</span></${act ? "button" : "div"}>`;
+      <span style="font-size:11px;font-weight:800;color:var(--soft)">${names[i]}</span><span style="font-size:18px;position:relative" aria-hidden="true">${em}${doneOn(i, d.kind) ? '<b style="position:absolute;right:-12px;top:-6px;width:18px;height:18px;border-radius:50%;background:var(--lime);color:#000;font-size:12px;line-height:18px">✓</b>' : ""}</span><span style="font-size:11px;font-weight:800;color:${col}">${esc(txt)}</span></${act ? "button" : "div"}>`;
   }).join("");
   const games = ph === "pre" || ph === "comp";
   return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR WEEK</div>
@@ -732,7 +753,7 @@ function weekCard() {
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${names.map((n, i) => { const on = trainDays().includes(i); return `<button data-act="trainday" data-v="${i}" aria-pressed="${on}" style="min-height:36px;border-radius:10px;font-size:12px;font-weight:800;border:2px solid ${on ? "var(--lime)" : "transparent"};background:${on ? "rgba(200,240,49,.15)" : "var(--s2)"};color:${on ? "var(--lime)" : "var(--soft)"}">${n}</button>`; }).join("")}</div>
     ${days.some((d) => d.kind === "double") ? `<p class="note" style="margin:8px 0 0;color:#FF7A59">🏏🏋️ Double day: do team training first, then a <b>short</b> gym session after (or the next morning). Eat and drink well in between, and skip the jumps if your legs are cooked.</p>` : ""}
     <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="meals">🍝 Game-week meal plan</button>
-    <p class="note" style="margin:8px 0 0">${games ? "⚡ Elite primer the day before your game: flexibility, then fast and sharp, so you play electric, not sore. Tap a day to start it." : "Gym, running and bike/swim days are spread out so you recover between them. Tap a day to start it."}</p></div>`;
+    <p class="note" style="margin:8px 0 0">${games ? "⚡ Elite primer the day before your game: flexibility, then fast and sharp, so you play electric, not sore. Tap a day to start it." : "Gym, running and bike/swim days are spread out so you recover between them. Days tick off by themselves when you log them, or when Strava brings them in."}</p></div>`;
 }
 function weekTarget() { const ph = GYM.PHASES[phase()]; return ph.perWeek === 3 ? Math.min(5, planKeys().length > 1 ? 4 : 3) : ph.perWeek; }
 function phaseCard() {
