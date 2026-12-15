@@ -1387,6 +1387,95 @@ async function addToToday(note, fallback, workOn) {
 
 // ---------- pitch map: "Hawk-Eye lite" from a phone behind the bowler ----------
 const FREE_MAPS = 1;
+// ---------- Bowling plans: pick a match scenario, see the field and where to bowl, drag fielders to set your own ----------
+// Field spots for a right-hander, seen from behind the bowler: x < 0 is the off side (bowler's left), y > 0 is behind the batter.
+const SPOTS = {
+  "Keeper": [0, 0.47], "1st slip": [-0.12, 0.53], "2nd slip": [-0.23, 0.52], "3rd slip": [-0.34, 0.49], "Gully": [-0.46, 0.4],
+  "Leg slip": [0.14, 0.53], "Short leg": [0.14, 0.25], "Silly point": [-0.14, 0.25], "Point": [-0.55, 0.15], "Backward point": [-0.5, 0.27],
+  "Cover": [-0.52, -0.06], "Extra cover": [-0.4, -0.24], "Mid-off": [-0.3, -0.48], "Mid-on": [0.3, -0.48], "Midwicket": [0.48, -0.08],
+  "Square leg": [0.55, 0.16], "Fine leg": [0.45, 0.76], "Short fine leg": [0.22, 0.45], "Third man": [-0.5, 0.78], "Deep point": [-0.93, 0.12],
+  "Deep cover": [-0.8, -0.45], "Long off": [-0.33, -0.92], "Long on": [0.33, -0.92], "Deep midwicket": [0.8, -0.45], "Deep square leg": [0.93, 0.14],
+};
+const SCENARIOS = [
+  { id: "new", name: "New ball", sub: "First 6 overs", lengths: ["Good length"], lines: ["Off-stump channel", "On the stumps"],
+    field: ["1st slip", "2nd slip", "3rd slip", "Gully", "Point", "Cover", "Mid-off", "Mid-on", "Fine leg"],
+    plan: ["Hit a good length in the off-stump channel. Make them play at it.", "Pitch it up a touch if it's swinging. Let the slips do the work.", "Don't waste it short and wide: that's 4 runs and no pressure."] },
+  { id: "mid", name: "Middle overs", sub: "Build pressure", lengths: ["Good length", "Back of a length"], lines: ["Off-stump channel", "On the stumps"],
+    field: ["1st slip", "Point", "Cover", "Extra cover", "Mid-off", "Mid-on", "Midwicket", "Square leg", "Fine leg"],
+    plan: ["Dot balls are wickets. Same spot, over and over: top of off stump.", "Hit back of a length now and then to stop them leaning forward.", "Bowl to your field: the gaps are where they'll score."] },
+  { id: "death", name: "Death overs", sub: "Last 4 overs", lengths: ["Yorker", "Full"], lines: ["On the stumps", "Off-stump channel"],
+    field: ["Third man", "Deep point", "Deep cover", "Long off", "Long on", "Deep midwicket", "Deep square leg", "Fine leg", "Mid-off"],
+    plan: ["Yorker on the stumps is your stock ball. Miss full, never short.", "Change pace: a slower ball every few balls stops them lining you up.", "Wide yorker outside off if they're backing away."] },
+  { id: "attack", name: "Batter on the attack", sub: "They're hitting out", lengths: ["Back of a length", "Good length"], lines: ["On the stumps", "Off-stump channel"],
+    field: ["1st slip", "Third man", "Deep point", "Cover", "Mid-off", "Mid-on", "Deep midwicket", "Deep square leg", "Fine leg"],
+    plan: ["Take the pace off their swing: hard back of a length, into the body or top of off.", "Make them hit to the long side of the ground.", "Stay calm. They'll take risks: that's your wicket chance."] },
+  { id: "newbat", name: "New batter in", sub: "First 10 balls", lengths: ["Full", "Good length"], lines: ["On the stumps"],
+    field: ["1st slip", "2nd slip", "3rd slip", "Gully", "Short leg", "Point", "Mid-off", "Mid-on", "Fine leg"],
+    plan: ["Attack the stumps and pads before they settle. Bowled and LBW are in play.", "Full and straight, with a surprise bouncer to set up the next full one.", "Keep the slips in. Edges come early."] },
+  { id: "tail", name: "Tail-ender", sub: "Finish the innings", lengths: ["Yorker", "Full"], lines: ["On the stumps"],
+    field: ["1st slip", "2nd slip", "Gully", "Short leg", "Point", "Mid-off", "Mid-on", "Square leg", "Fine leg"],
+    plan: ["Full and straight. Tail-enders miss the yorker.", "One short ball to push them back, then go full again.", "Don't get bored: keep it on the stumps, every ball."] },
+];
+function plansSheet() {
+  let sc = pref("planSc", "new"), hand = pref("hawkHand", "right"), sel = null, edit = false;
+  const custom = () => { try { return JSON.parse(pref("fields", "{}")) || {}; } catch (x) { return {}; } };
+  const W = 340, H = 380, cx = W / 2, cy = H / 2, rx = W / 2 - 8, ry = H / 2 - 8;
+  const toPx = ([x, y]) => [cx + x * rx * (hand === "left" ? -1 : 1), cy - y * ry];
+  const fromPx = (px, py) => [Math.max(-1, Math.min(1, ((px - cx) / rx) * (hand === "left" ? -1 : 1))), Math.max(-1, Math.min(1, -(py - cy) / ry))];
+  const SHORT = { "1st slip": "1st", "2nd slip": "2nd", "3rd slip": "3rd", "Keeper": "WK" };
+  const labAt = (x, y) => { const dx = x - cx, dy = y - cy; if (Math.abs(dy) > Math.abs(dx) * 1.6) { const up = (dy < 0) !== (Math.abs(dy) / ry > 0.7); return [x, y + (up ? -15 : 22), "middle"]; } const out = (dx > 0) !== (Math.abs(dx) / rx > 0.6); return [x + (out ? 14 : -14), y + 4, out ? "start" : "end"]; }; // deep fielders: label points inwards so it isn't cut off
+  const field = () => { const S0 = SCENARIOS.find((s) => s.id === sc); const c = custom()[sc]; return c && c.length ? c : S0.field.map((n) => ({ n, p: SPOTS[n] })); };
+  const fieldSVG = (f) => {
+    const off = hand === "left" ? "right" : "left";
+    let s = `<svg id="plsvg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;touch-action:none;user-select:none" role="img" aria-label="Field setting">
+      <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#1f5a33" stroke="#fff6" stroke-width="2"/>
+      <ellipse cx="${cx}" cy="${cy}" rx="${rx * 0.52}" ry="${ry * 0.5}" fill="none" stroke="#fff4" stroke-dasharray="5 5"/>
+      <rect x="${cx - 9}" y="${cy - ry * 0.33}" width="18" height="${ry * 0.63}" rx="3" fill="#c9b27c"/>
+      <text x="${off === "left" ? 14 : W - 14}" y="22" text-anchor="${off === "left" ? "start" : "end"}" font-size="12" font-weight="800" fill="#fffc">OFF SIDE</text>
+      <text x="${off === "left" ? W - 14 : 14}" y="22" text-anchor="${off === "left" ? "end" : "start"}" font-size="12" font-weight="800" fill="#fffc">LEG SIDE</text>
+`;
+    const lab = labAt;
+    const dot = (p, label, col, i) => { const [x, y] = toPx(p), [tx, ty, an] = lab(x, y); return `<g ${i !== undefined ? `data-fi="${i}" style="cursor:grab"` : ""}><circle cx="${x}" cy="${y}" r="${i !== undefined ? 10 : 8}" fill="${col}" stroke="#000" stroke-width="1.5"/><text x="${tx}" y="${ty}" text-anchor="${an}" font-size="11" font-weight="700" fill="#fff" style="paint-order:stroke;stroke:#000a;stroke-width:3px">${esc(SHORT[label] || label)}</text></g>`; };
+    s += dot([0, 0.47], "Keeper", "#9fb0a6") + dot([0, -0.36], "You", "#9fb0a6");
+    f.forEach((q, i) => (s += dot(q.p, q.n, sel === i ? "#fff" : "#C8F031", i)));
+    return s + "</svg>";
+  };
+  const nearest = ([x, y]) => { let best = "Fielder", bd = 9; for (const [n, p] of Object.entries(SPOTS)) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = n; } } return bd < 0.3 ? best : "Fielder"; };
+  const draw = () => {
+    const S0 = SCENARIOS.find((s) => s.id === sc), f = field(), isCustom = !!(custom()[sc] || []).length;
+    const today0 = (() => { try { const s = JSON.parse(pref("hawkBalls", "null")); return s && s.day === today() ? s.balls : []; } catch (x) { return []; } })();
+    const hit = today0.filter((b) => S0.lengths.includes(b.length) && S0.lines.includes(b.line)).length;
+    $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">🎯 Bowling plans</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <p class="soft" style="margin-top:0">Pick the situation. See the field, where to bowl and how. Drag fielders to set your own.</p>
+    <div class="chips" id="plsc" style="margin-bottom:10px">${SCENARIOS.map((s) => `<button type="button" class="chip" aria-pressed="${s.id === sc}" data-v="${s.id}" style="min-height:40px;padding:0 12px;font-size:14px">${esc(s.name)}</button>`).join("")}</div>
+    <div class="row2" style="margin-bottom:10px"><button class="btn ${hand === "right" ? "" : "ghost"}" data-plh="right" style="min-height:40px;font-size:14px">Right-hander</button><button class="btn ${hand === "left" ? "" : "ghost"}" data-plh="left" style="min-height:40px;font-size:14px">Left-hander</button></div>
+    <div class="card" style="background:var(--s1);padding:10px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 6px"><b>${esc(S0.name)}</b><span class="muted" style="font-size:13px">${esc(S0.sub)}${isCustom ? " · your field" : ""}</span></div>
+      <div id="plbox">${fieldSVG(f)}</div>
+      <p class="note" id="plhint" style="margin:6px 4px 0">${sel !== null ? `Now tap where <b>${esc(f[sel].n)}</b> should go.` : "Tap a fielder, then tap where to put them. Or drag them."}</p>
+      ${isCustom ? `<button class="link" id="plreset" style="margin-top:6px">Reset to the suggested field</button>` : ""}</div>
+    <div class="card" style="background:var(--s1)"><h2 style="margin-bottom:6px">Where to bowl</h2>
+      <p style="margin:0 0 8px"><b style="color:var(--lime)">${esc(S0.lengths.join(" or "))}</b>, <b style="color:var(--lime)">${esc(S0.lines.join(" or ").toLowerCase())}</b></p>
+      ${S0.plan.map((t) => `<p class="soft" style="margin:0 0 6px">• ${esc(t)}</p>`).join("")}
+      ${today0.length ? `<p style="margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line)">Today's pitch map: <b style="color:var(--lime)">${hit} of ${today0.length}</b> balls (${Math.round((hit / today0.length) * 100)}%) were on this plan.</p>` : `<p class="note" style="margin:10px 0 0">Bowl some balls with the pitch map and it'll tell you how many hit this plan.</p>`}</div>`;
+    $("plsc").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; sc = b.dataset.v; sel = null; setPref("planSc", sc); draw(); };
+    $("sheet-body").querySelectorAll("[data-plh]").forEach((b) => (b.onclick = () => { hand = b.dataset.plh; setPref("hawkHand", hand); draw(); }));
+    if ($("plreset")) $("plreset").onclick = () => { const c = custom(); delete c[sc]; setPref("fields", JSON.stringify(c)); sel = null; draw(); };
+    const svg = $("plsvg"), pt = (ev) => { const r = svg.getBoundingClientRect(); return [((ev.clientX - r.left) / r.width) * W, ((ev.clientY - r.top) / r.height) * H]; };
+    const save = (f2) => { const c = custom(); c[sc] = f2; setPref("fields", JSON.stringify(c)); };
+    let drag = null, moved = false, dragP = null;
+    svg.addEventListener("pointerdown", (ev) => { // grab the nearest fielder to the finger (slips sit close together)
+      const [px, py] = pt(ev), r = svg.getBoundingClientRect(), k = W / r.width; let bi = -1, bd = 26 * k;
+      field().forEach((q, i) => { const [x, y] = toPx(q.p), d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; bi = i; } });
+      if (bi >= 0) { drag = bi; moved = false; dragP = null; try { svg.setPointerCapture(ev.pointerId); } catch (x) {} ev.preventDefault(); }
+    });
+    svg.addEventListener("pointermove", (ev) => { if (drag === null) return; const p0 = pt(ev); if (!moved && dragP === null) { dragP = 0; } moved = true; const p = fromPx(...pt(ev)); dragP = p; const [x, y] = toPx(p), g = svg.querySelector(`[data-fi="${drag}"]`); if (!g) return; g.querySelectorAll("circle").forEach((c) => { c.setAttribute("cx", x); c.setAttribute("cy", y); }); const t = g.querySelector("text"), [tx, ty, an] = labAt(x, y); t.setAttribute("x", tx); t.setAttribute("y", ty); t.setAttribute("text-anchor", an); });
+    svg.addEventListener("pointerup", (ev) => {
+      if (drag !== null) { const i = drag; drag = null; if (moved && dragP) { const f2 = field().map((q) => ({ ...q })); f2[i].p = dragP; f2[i].n = nearest(dragP); save(f2); sel = null; draw(); } else { sel = sel === i ? null : i; draw(); } return; }
+      if (sel !== null) { const f2 = field().map((q) => ({ ...q })); f2[sel].p = fromPx(...pt(ev)); f2[sel].n = nearest(f2[sel].p); save(f2); sel = null; draw(); }
+    });
+  };
+  openSheet(""); draw();
+}
 // DRS-style review of an LBW shout: ball tracking from where it pitched, then the three checks and the call.
 function drsReview(ball, style, pitch, hand) {
   const r = HAWK.drs(ball, style, pitch, hand);
@@ -1473,6 +1562,7 @@ async function hawkSheet() {
     <label class="f">Pitch length<select id="hkp">${PITCHES.map(([v, l]) => `<option value="${v}" ${v === pitch ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <div class="f"><span>Bowling</span><div style="display:flex;gap:8px">${chip("hs", "pace", style, "Pace")}${chip("hs", "spin", style, "Spin")}</div></div>
     <div class="f"><span>Batter</span><div style="display:flex;gap:8px">${chip("hh", "right", hand, "Right-handed")}${chip("hh", "left", hand, "Left-handed")}</div></div>
+    <button class="btn ghost" data-act="plans" style="margin-bottom:8px">🎯 Bowling plans and fields</button>
     <button class="btn" id="hklive" style="margin-bottom:8px">📡 Live mode: stats after every ball</button>
     <label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Use a video I've filmed<input id="hkf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
     ${balls.length ? `<div class="card" style="background:var(--s1);margin-top:10px"><p class="soft" style="margin:0 0 8px">Today's map already has <b>${balls.length} ball${balls.length === 1 ? "" : "s"}</b> from earlier. New balls get added to it.</p>
@@ -2839,6 +2929,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "breathe") breatheSheet();
   else if (a === "mindset") mindsetSheet();
   else if (a === "hawk") hawkSheet();
+  else if (a === "plans") plansSheet();
   else if (a === "leader") leaderSheet();
   else if (a === "week") weekSheet();
   else if (a === "newsquad") newSquadSheet();
