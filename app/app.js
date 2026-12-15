@@ -233,7 +233,8 @@ async function recordConsent(c) {
 function consentView(root) {
   root.innerHTML = `<form class="auth" id="cf" novalidate>${logo}
   <h1>Quick one.</h1><p class="lede">Crease now has a privacy policy and terms of use. Have a quick read, then agree to keep going.</p>
-  ${consentHtml()}<p class="err" id="cerr" role="alert"></p><button class="btn" type="submit">Agree and continue</button></form>`;
+  ${consentHtml()}<p class="err" id="cerr" role="alert"></p><button class="btn" type="submit">Agree and continue</button>
+  <p class="note" style="text-align:center;margin-top:16px"><button type="button" class="link" data-act="out" style="display:inline;padding:0;min-height:0">Sign out</button></p></form>`;
   const check = wireConsent();
   $("cf").onsubmit = async (e) => { e.preventDefault(); const r = check(); if (r.err) return ($("cerr").textContent = r.err); await recordConsent(r.ok); render(); };
 }
@@ -256,7 +257,7 @@ function setupView(root, editing) {
   ${editing ? "" : consentHtml()}
   <p class="err" id="perr" role="alert"></p>
   <button class="btn" type="submit">${editing ? "Save" : "Let's go"}</button>
-  ${editing ? '<button type="button" class="btn ghost" style="margin-top:8px" data-close>Cancel</button>' : ""}
+  ${editing ? '<button type="button" class="btn ghost" style="margin-top:8px" data-close>Cancel</button>' : `<p class="note" style="text-align:center;margin-top:16px">Signed in as <b>${esc((S.user && S.user.email) || "")}</b>. Already set up on a different email? <button type="button" class="link" data-act="out" style="display:inline;padding:0;min-height:0">Sign out</button></p>`}
   </form>`;
   let skill = p.skill || "", role = p.role === "coach" ? "coach" : "player";
   root.querySelectorAll("#prole .chip").forEach((b) => (b.onclick = () => { role = b.dataset.v; root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("pplayer").hidden = role === "coach"; }));
