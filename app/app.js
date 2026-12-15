@@ -1387,6 +1387,65 @@ async function addToToday(note, fallback, workOn) {
 
 // ---------- pitch map: "Hawk-Eye lite" from a phone behind the bowler ----------
 const FREE_MAPS = 1;
+// DRS-style review of an LBW shout: ball tracking from where it pitched, then the three checks and the call.
+function drsReview(ball, style, pitch, hand) {
+  const r = HAWK.drs(ball, style, pitch, hand);
+  const ov = document.createElement("div");
+  ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "DRS review");
+  ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#05080a;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:max(14px,env(safe-area-inset-top)) 14px 14px;overflow:auto";
+  ov.innerHTML = `<div style="width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center"><b style="letter-spacing:.2em;font-size:13px;color:#9fb0a6">DECISION REVIEW</b><button class="close" id="drsx" aria-label="Close">×</button></div>
+    <canvas id="drsc" style="width:100%;max-width:520px;aspect-ratio:4/3;border-radius:16px;margin-top:8px"></canvas>
+    <div id="drsrows" style="width:100%;max-width:520px;display:grid;gap:8px;margin-top:12px"></div>
+    <div id="drsv" aria-live="assertive" style="margin-top:14px;font-size:44px;font-weight:900;letter-spacing:.04em;opacity:0;transition:opacity .4s,transform .4s;transform:scale(.8)"></div>
+    <p class="note" style="max-width:520px;text-align:center;margin-top:10px">An estimate from where the ball pitched. It assumes the ball went straight on and hit the pad in line with that, so it can't see swing, seam or spin after the bounce.</p>`;
+  document.body.appendChild(ov);
+  let raf = 0; const close = () => { cancelAnimationFrame(raf); ov.remove(); };
+  $("drsx").onclick = close;
+  const cv = $("drsc"), dpr = window.devicePixelRatio || 1, Wd = cv.clientWidth, Hd = cv.clientHeight; cv.width = Wd * dpr; cv.height = Hd * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const L = pitch, camY = Math.min(L - 4, 10.5), camH = 2.4, F = Wd * 1.25, hor = Hd * 0.08; // broadcast-style: high, behind the bowler, looking at the batter's end
+  const P = (X, Y, Z) => { const d = Math.max(0.6, camY - Y); return [Wd / 2 + (F * X) / d, hor + (F * (camH - Z)) / d]; };
+  const vis = (p) => camY - p[1] > 1.4;
+  const relX = (hand === "left" ? -1 : 1) * 0.3, rel = [relX, L - 1.4, 2.05], bnc = [ball.x, r.y, 0], stp = [ball.x, 0, r.h];
+  const at = (u) => { // ball position along the path, u 0..1 (bounce at 0.62)
+    if (u <= 0.62) { const k = u / 0.62; return [rel[0] + (bnc[0] - rel[0]) * k, rel[1] + (bnc[1] - rel[1]) * k, rel[2] * (1 - k) * (1 - 0.15 * k)]; }
+    const k = (u - 0.62) / 0.38; return [bnc[0] + (stp[0] - bnc[0]) * k, bnc[1] + (stp[1] - bnc[1]) * k, stp[2] * Math.sin((k * Math.PI) / 2)];
+  };
+  const col = { "In line": "#46D17A", "Hitting": "#46D17A", "Umpire's call": "#F5C451" };
+  const scene = (u) => {
+    const sky = g.createLinearGradient(0, 0, 0, Hd); sky.addColorStop(0, "#0b1a12"); sky.addColorStop(1, "#13301f"); g.fillStyle = sky; g.fillRect(0, 0, Wd, Hd);
+    const poly = (pts, f) => { g.beginPath(); pts.forEach((p, i) => { const [x, y] = P(...p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); g.fillStyle = f; g.fill(); };
+    poly([[-1.55, -1.5, 0], [1.55, -1.5, 0], [1.55, camY - 1.4, 0], [-1.55, camY - 1.4, 0]], "#b39c6e");
+    // the stumps-wide corridor, like the broadcast
+    poly([[-0.114, 0, 0], [0.114, 0, 0], [0.114, camY - 1.4, 0], [-0.114, camY - 1.4, 0]], "rgba(70,140,255,.28)");
+    g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 2;
+    for (const yy of [1.22]) { const [a1, b1] = P(-1.83, yy, 0), [a2, b2] = P(1.83, yy, 0); g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke(); }
+    for (const sx of [-0.114, 0, 0.114]) { const [x1, y1] = P(sx, 0, 0), [, y2] = P(sx, 0, 0.711); g.strokeStyle = "#f4efe2"; g.lineWidth = Math.max(2, Wd / 140); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1, y2); g.stroke(); }
+    // path so far
+    const N = 60; g.lineCap = "round";
+    for (let i = 1; i <= N * u; i++) { const p0 = at((i - 1) / N), p1 = at(i / N); if (!vis(p0) || !vis(p1)) continue; const [x1, y1] = P(...p0), [x2, y2] = P(...p1); g.strokeStyle = i / N > 0.62 ? "rgba(70,140,255,.95)" : "rgba(255,80,60,.95)"; g.lineWidth = Math.max(2.5, Math.min(9, (F * 0.06) / (camY - p1[1]))); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+    if (u > 0.62) { const [bx, by] = P(...bnc); g.fillStyle = "rgba(255,255,255,.9)"; g.beginPath(); g.ellipse(bx, by, 9, 4, 0, 0, 7); g.fill(); }
+    if (vis(at(u))) { const [x, y] = P(...at(u)), rad = Math.max(3.5, Math.min(10, (F * 0.036) / (camY - at(u)[1]))); g.fillStyle = "#ff3b2f"; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill(); }
+    if (u >= 1) { // the stumps close-up
+      const bw = Wd * 0.3, bh = bw * 1.05, ox = Wd - bw - 10, oy = Hd - bh - 10, s = bh / 1.0; g.fillStyle = "rgba(0,0,0,.7)"; g.fillRect(ox, oy, bw, bh);
+      const cx = ox + bw / 2, base = oy + bh - 10; g.fillStyle = "#f4efe2"; for (const sx of [-0.114, 0, 0.114]) g.fillRect(cx + sx * s - 3, base - 0.711 * s, 6, 0.711 * s);
+      g.fillStyle = "#f4efe2"; g.fillRect(cx - 0.13 * s, base - 0.711 * s - 4, 0.26 * s, 4);
+      const bxw = (hand === "left" ? -1 : 1) * 0 + ball.x; g.fillStyle = r.wickets === "Missing" ? "rgba(255,80,60,.85)" : r.wickets === "Hitting" ? "rgba(70,209,122,.85)" : "rgba(245,196,81,.9)";
+      g.beginPath(); g.arc(cx + bxw * s, base - r.h * s, 0.036 * s * 1.6, 0, 7); g.fill();
+    }
+  };
+  const t0 = performance.now(), dur = 1700;
+  const rows = [["PITCHING", r.pitching], ["IMPACT", r.impact], ["WICKETS", r.wickets]];
+  const frame = (now) => {
+    if (!ov.isConnected) return;
+    const u = Math.min(1, (now - t0) / dur); scene(u);
+    const box = $("drsrows");
+    rows.forEach(([k, v], i) => { if (now - t0 > dur + i * 600 && !box.children[i]) { const c = col[v] || "#FF5A4A"; box.insertAdjacentHTML("beforeend", `<div style="display:flex;justify-content:space-between;align-items:center;border-radius:12px;padding:12px 14px;background:${c}22;border:2px solid ${c}"><b style="letter-spacing:.14em;font-size:14px">${k}</b><b style="color:${c};font-size:18px">${esc(v.toUpperCase())}</b></div>`); try { navigator.vibrate && navigator.vibrate(40); } catch (x) {} } });
+    if (now - t0 > dur + rows.length * 600 + 300) { const el = $("drsv"); if (el && el.style.opacity !== "1") { el.textContent = r.verdict; el.style.fontSize = r.verdict.length > 8 ? "32px" : "44px"; el.style.color = r.verdict === "OUT" ? "#FF5A4A" : r.verdict === "NOT OUT" ? "#46D17A" : "#F5C451"; el.style.opacity = "1"; el.style.transform = "scale(1)"; try { navigator.vibrate && navigator.vibrate(r.verdict === "OUT" ? [80, 60, 200] : 120); } catch (x) {} } return; }
+    raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+}
 // Pitch-map speeds are rough (the camera is behind the bowler). Hide any that can't be right rather than show a silly number.
 function saneKmh(k, others = []) {
   k = num(k); if (!k) return undefined;
@@ -1518,8 +1577,9 @@ async function hawkSheet() {
     const pop = (b) => {
       const el = $("lvpop"); if (!el) return;
       el.style.borderColor = b.color; el.innerHTML = `<div style="font-size:26px;font-weight:850;color:${b.color};letter-spacing:-.02em">${esc(b.length)}</div><div style="font-size:16px;font-weight:700">${esc(b.line)}${b.kmh ? ` · <span style="color:var(--coral)">about ${b.kmh} km/h</span>` : ""}</div>
-        <button id="lvnot" style="margin-top:8px;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #fff5;background:rgba(0,0,0,.4);color:#fff;font-weight:700;pointer-events:auto">✕ Not a ball</button>`;
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:8px"><button id="lvdrs" style="min-height:40px;padding:0 14px;border-radius:20px;border:0;background:#C8F031;color:#000;font-weight:800;pointer-events:auto">🔍 LBW? Review</button><button id="lvnot" style="min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #fff5;background:rgba(0,0,0,.4);color:#fff;font-weight:700;pointer-events:auto">✕ Not a ball</button></div>`;
       el.style.pointerEvents = "auto";
+      $("lvdrs").onclick = (ev) => { ev.stopPropagation(); clearTimeout(pop.t); el.style.display = "none"; drsReview(b, style, pitch, hand); };
       $("lvnot").onclick = (ev) => { ev.stopPropagation(); const k = balls.lastIndexOf(b); if (k >= 0) { balls.splice(k, 1); keep(); } el.style.display = "none"; const n = balls.length - startN; $("lvcount").textContent = `${n} ball${n === 1 ? "" : "s"}`; toast("Removed"); };
       el.style.display = "block"; clearTimeout(pop.t); pop.t = setTimeout(() => { if ($("lvpop")) $("lvpop").style.display = "none"; }, 6000);
       const n = balls.length - startN; $("lvcount").style.display = "block"; $("lvcount").textContent = `${n} ball${n === 1 ? "" : "s"}`;
@@ -1773,8 +1833,9 @@ async function hawkSheet() {
     <div style="display:flex;align-items:center;gap:10px;margin:10px 4px 0"><span class="note" style="margin:0;font-weight:800">Flat</span><input id="hktilt" type="range" min="0" max="100" value="${Math.round(mapTilt() * 100)}" aria-label="Tilt the pitch map from flat to 3D" style="flex:1;accent-color:var(--lime);height:32px"><span class="note" style="margin:0;font-weight:800">3D</span></div></div>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:10px">Line</h2>${HAWK.lineBars(balls, hand)}</div>` : ""}
     ${sm ? planCheckHtml(sm) : ""}
-    <details class="card" style="background:var(--s1)"><summary style="cursor:pointer;font-weight:800">Every ball (${balls.length})</summary>
-    <div style="margin-top:8px">${balls.map((b, i) => `<div class="entry" style="padding:6px 0"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:${b.color};color:#000;font-weight:800;font-size:12px;display:grid;place-items:center">${i + 1}</span><div style="flex:1;font-size:15px">${esc(b.length)} · ${esc(b.line)}${b.kmh ? ` · <b>${b.kmh} km/h</b>` : ""}${b.auto ? ' <span class="muted" style="font-size:12px">(auto)</span>' : ""}</div><button class="x" data-hdel="${i}" aria-label="Remove ball ${i + 1}">×</button></div>`).join("")}</div></details>
+    <button class="btn ghost" data-hdrs="${balls.length - 1}" style="margin-bottom:10px">🔍 LBW shout? Review the last ball</button>
+    <details class="card" style="background:var(--s1)"><summary style="cursor:pointer;font-weight:800">Every ball (${balls.length}): tap 🔍 LBW to review one</summary>
+    <div style="margin-top:8px">${balls.map((b, i) => `<div class="entry" style="padding:6px 0"><span style="flex:none;width:22px;height:22px;border-radius:50%;background:${b.color};color:#000;font-weight:800;font-size:12px;display:grid;place-items:center">${i + 1}</span><div style="flex:1;font-size:15px">${esc(b.length)} · ${esc(b.line)}${b.kmh ? ` · <b>${b.kmh} km/h</b>` : ""}${b.auto ? ' <span class="muted" style="font-size:12px">(auto)</span>' : ""}</div><button class="link" data-hdrs="${i}" style="font-size:13px;min-height:34px;padding:0 6px" aria-label="LBW review for ball ${i + 1}">🔍 LBW</button><button class="x" data-hdel="${i}" aria-label="Remove ball ${i + 1}">×</button></div>`).join("")}</div></details>
     ${balls.filter((b) => b.auto).length > 1 ? `<button class="btn ghost" id="hkclrauto" style="margin-bottom:10px">Remove all ${balls.filter((b) => b.auto).length} auto-found balls</button>` : ""}
     <p class="err" id="hkerr"></p>
     ${sm ? `<div class="card" style="background:var(--s1)"><h2>What to work on</h2>${workOnFor(sm).map((w) => `<p class="soft" style="margin:0 0 6px">• ${esc(w)}</p>`).join("")}</div>
@@ -1787,6 +1848,7 @@ async function hawkSheet() {
     tiltDrag($("hkmap"), (t) => { if ($("hktilt")) $("hktilt").value = Math.round(t * 100); return drawMap(t); });
     $("hktilt").oninput = (ev) => { const t = ev.target.value / 100; $("hkmap").innerHTML = drawMap(t); setPref("maptilt", t.toFixed(2)); };
     $("sheet-body").querySelectorAll("[data-hdel]").forEach((b) => (b.onclick = () => { balls.splice(Number(b.dataset.hdel), 1); keep(); results(); }));
+    $("sheet-body").querySelectorAll("[data-hdrs]").forEach((b) => (b.onclick = () => drsReview(balls[Number(b.dataset.hdrs)], style, pitch, hand)));
     if ($("hkclrauto")) $("hkclrauto").onclick = () => { for (let k = balls.length - 1; k >= 0; k--) if (balls[k].auto) balls.splice(k, 1); keep(); results(); };
     $("hkf2").onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) marker(f); };
     if ($("hkclear")) $("hkclear").onclick = () => { if ($("hkclear").dataset.armed !== "1") { $("hkclear").dataset.armed = "1"; $("hkclear").textContent = "Tap again to clear this map"; return; } balls = []; keep(); intro(); };

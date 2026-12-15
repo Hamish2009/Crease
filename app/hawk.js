@@ -49,7 +49,7 @@
   function zones(style, L) { const k = L / 20.12; return ZONES[style].map(([n, a, b, c]) => [n, a * k, b * k, c]); }
   // x is from the camera's view (behind the bowler). For a right-hander, off side is to the right.
   function lineOf(x, hand) {
-    const o = hand === "left" ? -x : x; // positive = off side
+    const o = hand === "left" ? x : -x; // positive = off side. Camera behind the bowler: a right-hander's off side is on the camera's left (negative x)
     if (o < -0.6) return "Wide down leg";
     if (o < -0.15) return "Down leg";
     if (o <= 0.15) return "On the stumps";
@@ -83,7 +83,7 @@
     const poly = (pts) => pts.map(([x, y]) => f(x) + "," + f(y)).join(" ");
     const quad = (x1, x2, y1, y2) => poly([P(x1, y1), P(x2, y1), P(x2, y2), P(x1, y2)]);
     const zs = zones(style, L), id = "pm" + Math.random().toString(36).slice(2, 7);
-    const off = hand === "left" ? -1 : 1;
+    const off = hand === "left" ? 1 : -1; // which way off side is drawn (right-hander: left of the map, as the bowler sees it)
     let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" font-family="Inter, system-ui, -apple-system, Helvetica, Arial, sans-serif" role="img" aria-label="Pitch map of ${balls.length} balls, viewed ${t < 0.5 ? "from above" : "from behind the bowler"}" style="display:block;max-width:${W}px;margin:0 auto">
       <defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A3A2C"/><stop offset="1" stop-color="#1A241C"/></linearGradient>
       <linearGradient id="${id}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8C7B57"/><stop offset="1" stop-color="#A8936A"/></linearGradient>
@@ -254,5 +254,20 @@
     return kept;
   }
 
-  window.HAWK = { solveH, apply, calibrate, classify, summary, mapSVG, lineBars, findBalls, zones, lineOf, world };
+  // DRS-style LBW estimate from where the ball pitched. The pitch map only sees the bounce, so it assumes the ball
+  // carried straight on and hit the pad in line with that, and guesses the height at the stumps from the length.
+  function drs(b, style, L, hand) {
+    const o = hand === "left" ? b.x : -b.x, y = Math.max(0, b.y); // o > 0 = off side
+    const zone = 0.114 + 0.036; // half the stumps plus the ball's radius
+    const pitching = o < -zone ? "Outside leg" : o > zone ? "Outside off" : "In line";
+    const impact = Math.abs(o) <= zone ? "In line" : o > 0 ? "Outside off" : "Outside leg";
+    const k = (style === "spin" ? 0.075 : 0.105) * (20.12 / L), h = Math.min(1.4, 0.06 + k * y); // ball height at the stumps (m)
+    const side = Math.abs(o) <= 0.09 ? "hit" : Math.abs(o) <= zone ? "clip" : "miss";
+    const top = h <= 0.64 ? "hit" : h <= 0.75 ? "clip" : "miss";
+    const wickets = side === "miss" || top === "miss" ? "Missing" : side === "clip" || top === "clip" ? "Umpire's call" : "Hitting";
+    const verdict = pitching === "Outside leg" || impact !== "In line" || wickets === "Missing" ? "NOT OUT" : wickets === "Umpire's call" ? "UMPIRE'S CALL" : "OUT";
+    return { pitching, impact, wickets, verdict, h, x: b.x, y, o };
+  }
+
+  window.HAWK = { drs, solveH, apply, calibrate, classify, summary, mapSVG, lineBars, findBalls, zones, lineOf, world };
 })();
