@@ -271,6 +271,13 @@ window.Store = (() => {
   async function pushPrefs(endpoint, prefs) { const { error } = await sb.from("push_subs").update({ prefs }).eq("endpoint", endpoint); fail(error); }
   async function getPushSub(endpoint) { const { data, error } = await sb.from("push_subs").select("prefs").eq("endpoint", endpoint).maybeSingle(); fail(error); return data; }
   async function deletePushSub(endpoint) { const { error } = await sb.from("push_subs").delete().eq("endpoint", endpoint); fail(error); }
+  // Strava: everything goes through the server function, which holds the tokens.
+  async function strava(action, extra = {}) {
+    if (!live) return { error: "demo" };
+    const { data, error } = await sb.functions.invoke("strava", { body: { action, ...extra } });
+    if (error) { let m = ""; try { m = (await error.context.json()).error; } catch (x) {} throw new Error(m || error.message || "strava"); }
+    return data || {};
+  }
   async function testPush(kind) { const { data, error } = await sb.functions.invoke("push", { body: { mode: "test", kind } }); if (error) throw error; return data; }
   async function deleteAll(id) {
     if (!live) { save({ user: demo().user, profile: null, checkins: [], sessions: [] }); return; }
@@ -278,5 +285,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
+  return { live, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
 })();

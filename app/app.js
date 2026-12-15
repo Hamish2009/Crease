@@ -70,7 +70,7 @@ function render() {
     ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}
     ${tabBtn("me", "Me", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>')}
   </div></nav>`;
-  if (S.tab === "me") notifCard().catch(() => {});
+  if (S.tab === "me") { notifCard().catch(() => {}); stravaCard().catch(() => {}); }
   if (S.tab === "home") setTimeout(loadParty, 450);
   if ($("gday")) $("gday").onchange = (ev) => { setPref("gameday", ev.target.value); render(); };
 }
@@ -651,6 +651,7 @@ function me() {
   <div class="card"><h2>Add Crease to your home screen</h2><p class="soft" style="margin:0">iPhone: tap Share, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
   ${S.isAdmin ? `<div class="card" style="border:2px solid var(--lime)"><h2 style="color:var(--lime)">⭐ Founding member</h2><p class="soft" style="margin:0">You joined early, so everything in Crease is free for you: AI analysis, speed checks, pitch maps and whatever comes next. Thanks for being one of the first.</p></div>` : ""}
   <div class="card" id="notifcard"><h2>Reminders</h2><p class="muted" style="margin:0">Loading…</p></div>
+  <div id="stravacard"></div>
   <div class="card"><h2>Your privacy</h2><p class="soft" style="margin:0 0 14px">Your check-ins, sleep and diary are private to you. Nobody else can see them.</p>
   <button class="btn danger" data-act="wipe">Delete all my Crease data</button></div>
   <button class="btn ghost" data-act="out">Sign out</button>
@@ -1607,6 +1608,35 @@ async function notifCard() {
   $("noff").onclick = async () => { try { await Store.deletePushSub(sub.endpoint).catch(() => {}); await sub.unsubscribe(); toast("Reminders off"); notifCard(); } catch (x) { toast("Couldn't turn off. Try again."); } };
 }
 
+// ---------- Strava: runs, rides and swims flow into the diary ----------
+async function stravaCard() {
+  const el = $("stravacard"); if (!el) return;
+  let st = null; try { st = await Store.strava("status"); } catch (x) { st = { error: x.message }; }
+  if (!st || st.error === "demo") { el.innerHTML = ""; return; }
+  const head = `<div style="display:flex;align-items:center;gap:10px"><span style="width:36px;height:36px;border-radius:10px;background:#FC4C02;display:grid;place-items:center;font-weight:900;color:#fff" aria-hidden="true">S</span><div style="flex:1"><b>Strava</b><div class="muted" style="font-size:13px">`;
+  if (st.error === "not_configured") { el.innerHTML = `<div class="card">${head}Coming soon: runs, rides and swims straight into your diary.</div></div></div></div>`; return; }
+  if (st.error) { el.innerHTML = `<div class="card">${head}Couldn't reach Strava right now.</div></div></div></div>`; return; }
+  if (!st.connected) {
+    el.innerHTML = `<div class="card">${head}Bring in your runs, rides and swims automatically. They count toward your training, not your overs.</div></div></div><button class="btn" id="stravago" style="margin-top:10px;background:#FC4C02;color:#fff">Connect with Strava</button></div>`;
+    $("stravago").onclick = async () => { $("stravago").disabled = true; try { const r = await Store.strava("start"); location.href = r.url; } catch (x) { toast("Couldn't start Strava"); $("stravago").disabled = false; } };
+    return;
+  }
+  el.innerHTML = `<div class="card">${head}Connected${st.name ? " as " + esc(st.name) : ""}${st.last_sync ? " · synced " + esc(new Date(st.last_sync).toLocaleDateString("en-AU", { day: "numeric", month: "short" })) : ""}</div></div></div>
+    <div class="row2" style="margin-top:10px"><button class="btn ghost" id="stravasync" style="min-height:44px">Sync now</button><button class="btn ghost" id="stravaoff" style="min-height:44px">Disconnect</button></div></div>`;
+  $("stravasync").onclick = async () => { $("stravasync").disabled = true; try { const r = await Store.strava("sync"); toast(r.added ? `Added ${r.added} from Strava` : "Already up to date"); await reloadSessions(); } catch (x) { toast("Strava sync failed"); } stravaCard(); };
+  $("stravaoff").onclick = async () => { try { await Store.strava("disconnect"); toast("Strava disconnected"); } catch (x) { toast("Couldn't disconnect"); } stravaCard(); };
+}
+async function reloadSessions() { try { S.sessions = await Store.sessions(addDays(today(), -120)); render(); } catch (x) {} }
+// Back from Strava's approval page: finish connecting, then tidy the address bar.
+async function stravaReturn() {
+  const q = new URLSearchParams(location.search); if (!q.get("strava")) return;
+  history.replaceState(null, "", location.pathname);
+  if (q.get("error")) return toast("Strava wasn't connected");
+  try { const r = await Store.strava("connect", { code: q.get("code"), state: q.get("state"), scope: q.get("scope") }); toast(`Strava connected${r.added ? `: ${r.added} activities added` : ""}`); await reloadSessions(); S.tab = "me"; render(); }
+  catch (x) { toast(/need_permission/.test(x.message) ? "Please allow Crease to read your activities" : "Couldn't connect Strava"); }
+}
+// Once a day, pull new activities quietly.
+async function stravaDaily() { if (pref("stravaDay", "") === today()) return; setPref("stravaDay", today()); try { const st = await Store.strava("status"); if (st.connected) { const r = await Store.strava("sync"); if (r.added) { await reloadSessions(); toast(`Added ${r.added} from Strava`); } } } catch (x) {} }
 // Brisbane clubs for the club picker. Typed names are matched to these, so "holland park cc" becomes "Holland Park".
 const CLUBS = ["Albany Creek", "Ashgrove", "Bulimba", "Burpengary", "Carina", "Everton", "Ferny District", "Gold Crest", "Holland Park", "Ipswich", "Logan", "Mansfield", "Northern Suburbs", "Pine Rivers", "Redcliffe City", "Redlands", "Sandgate-Redcliffe", "South Brisbane", "St Patrick's College", "St Paul's School", "The Lakes", "Toombul", "University of Queensland", "Valley", "Western Suburbs", "Wilston North", "Wynnum Manly"];
 const CLUB_ALIAS = { uq: "University of Queensland", uqcc: "University of Queensland", wests: "Western Suburbs", souths: "South Brisbane", norths: "Northern Suburbs", valleys: "Valley", "sandgate redcliffe": "Sandgate-Redcliffe", "st patricks": "St Patrick's College", "st pauls": "St Paul's School" };
@@ -2579,6 +2609,7 @@ async function boot() {
     hideSplash(); return;
   }
   render(); hideSplash();
+  if (S.user && S.profile) { if (new URLSearchParams(location.search).get("strava")) stravaReturn(); else setTimeout(stravaDaily, 4000); }
 }
 Store.onAuth((ev) => { if (ev === "PASSWORD_RECOVERY") { S.recovering = true; location.hash = "reset"; S.user = null; render(); } });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
