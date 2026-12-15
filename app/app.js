@@ -85,12 +85,13 @@ function render() {
   const root = $("root");
   if (!S.user) return authView(root);
   if (!S.profile) return setupView(root);
-  const body = { home, diary, load: loadView, gym: gymView, me }[S.tab]();
+  const body = { home, diary, load: loadView, gym: gymView, match: matchView, me }[S.tab]();
   root.innerHTML = `<div class="wrap">${Store.live ? "" : '<div class="demo"><b>Demo mode.</b> Data is saved in this browser only.</div>'}${body}</div>
   <nav class="tabs" aria-label="Main"><div class="in">
     ${tabBtn("home", "Home", '<path d="M3 11l9-8 9 8v10H3z"/>')}
     ${tabBtn("diary", "Diary", '<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6"/>')}
     <button class="plus" data-act="log" aria-label="Log a session">+</button>
+    ${tabBtn("match", "Match", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>')}
     ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}
     ${tabBtn("me", "Me", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>')}
   </div></nav>`;
@@ -1387,6 +1388,21 @@ async function addToToday(note, fallback, workOn) {
 
 // ---------- pitch map: "Hawk-Eye lite" from a phone behind the bowler ----------
 const FREE_MAPS = 1;
+// ---------- Match tab: pitch map, DRS reviews and bowling plans in one place ----------
+function matchView() {
+  let tb = []; try { const s = JSON.parse(pref("hawkBalls", "null")); if (s && s.day === today()) tb = s.balls || []; } catch (x) {}
+  const style = pref("hawkStyle", "pace"), hand = pref("hawkHand", "right"), pitch = Number(pref("pitch", "20.12"));
+  setTimeout(() => { const h = $("mplans"); if (h) plansSheet(h); document.querySelectorAll("[data-mdrs]").forEach((b) => (b.onclick = () => drsReview(tb[Number(b.dataset.mdrs)], style, pitch, hand))); }, 0);
+  return `<div class="top"><h1 style="font-size:28px">Match</h1></div>
+  <div class="card"><h2>📡 Pitch map</h2><p class="soft" style="margin:0 0 10px">Where every ball pitched, live from a phone on a tripod.</p>
+    ${tb.length ? `<div style="margin-bottom:10px">${HAWK.mapSVG(tb, style, pitch, hand, { width: 300, tilt: 0 })}</div>` : ""}
+    <button class="btn" data-act="hawk">${tb.length ? `Keep going (${tb.length} ball${tb.length === 1 ? "" : "s"} today)` : "Start the pitch map"}</button></div>
+  <div class="card"><h2>🔍 DRS: LBW review</h2>
+    ${tb.length ? `<p class="soft" style="margin:0 0 10px">Had a shout? Review any ball from today.</p><button class="btn ghost" data-mdrs="${tb.length - 1}" style="margin-bottom:8px">Review the last ball</button>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${tb.map((b, i) => `<button class="chip" data-mdrs="${i}" style="min-height:38px;padding:0 12px;font-size:14px"><span style="width:10px;height:10px;border-radius:50%;background:${b.color};display:inline-block;margin-right:6px"></span>Ball ${i + 1}</button>`).join("")}</div>`
+    : `<p class="soft" style="margin:0">Bowl with the pitch map and every ball can be reviewed here, TV style: pitching, impact, wickets and the call.</p>`}</div>
+  <div class="card"><h2>🎯 Bowling plans and fields</h2><div id="mplans"></div></div>`;
+}
 // ---------- Bowling plans: pick a match scenario, see the field and where to bowl, drag fielders to set your own ----------
 // Field spots for a right-hander, seen from behind the bowler: x < 0 is the off side (bowler's left), y > 0 is behind the batter.
 const SPOTS = {
@@ -1416,7 +1432,8 @@ const SCENARIOS = [
     field: ["1st slip", "2nd slip", "Gully", "Short leg", "Point", "Mid-off", "Mid-on", "Square leg", "Fine leg"],
     plan: ["Full and straight. Tail-enders miss the yorker.", "One short ball to push them back, then go full again.", "Don't get bored: keep it on the stumps, every ball."] },
 ];
-function plansSheet() {
+function plansSheet(host) {
+  const inline = !!host;
   let sc = pref("planSc", "new"), hand = pref("hawkHand", "right"), sel = null, edit = false;
   const custom = () => { try { return JSON.parse(pref("fields", "{}")) || {}; } catch (x) { return {}; } };
   const W = 340, H = 380, cx = W / 2, cy = H / 2, rx = W / 2 - 8, ry = H / 2 - 8;
@@ -1445,7 +1462,7 @@ function plansSheet() {
     const S0 = SCENARIOS.find((s) => s.id === sc), f = field(), isCustom = !!(custom()[sc] || []).length;
     const today0 = (() => { try { const s = JSON.parse(pref("hawkBalls", "null")); return s && s.day === today() ? s.balls : []; } catch (x) { return []; } })();
     const hit = today0.filter((b) => S0.lengths.includes(b.length) && S0.lines.includes(b.line)).length;
-    $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">🎯 Bowling plans</h2><button class="close" data-close aria-label="Close">×</button></div>
+    host.innerHTML = `${inline ? "" : `<div class="sheet-head"><h2 id="sheet-title">🎯 Bowling plans</h2><button class="close" data-close aria-label="Close">×</button></div>`}
     <p class="soft" style="margin-top:0">Pick the situation. See the field, where to bowl and how. Drag fielders to set your own.</p>
     <div class="chips" id="plsc" style="margin-bottom:10px">${SCENARIOS.map((s) => `<button type="button" class="chip" aria-pressed="${s.id === sc}" data-v="${s.id}" style="min-height:40px;padding:0 12px;font-size:14px">${esc(s.name)}</button>`).join("")}</div>
     <div class="row2" style="margin-bottom:10px"><button class="btn ${hand === "right" ? "" : "ghost"}" data-plh="right" style="min-height:40px;font-size:14px">Right-hander</button><button class="btn ${hand === "left" ? "" : "ghost"}" data-plh="left" style="min-height:40px;font-size:14px">Left-hander</button></div>
@@ -1458,7 +1475,7 @@ function plansSheet() {
       ${S0.plan.map((t) => `<p class="soft" style="margin:0 0 6px">• ${esc(t)}</p>`).join("")}
       ${today0.length ? `<p style="margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line)">Today's pitch map: <b style="color:var(--lime)">${hit} of ${today0.length}</b> balls (${Math.round((hit / today0.length) * 100)}%) were on this plan.</p>` : `<p class="note" style="margin:10px 0 0">Bowl some balls with the pitch map and it'll tell you how many hit this plan.</p>`}</div>`;
     $("plsc").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; sc = b.dataset.v; sel = null; setPref("planSc", sc); draw(); };
-    $("sheet-body").querySelectorAll("[data-plh]").forEach((b) => (b.onclick = () => { hand = b.dataset.plh; setPref("hawkHand", hand); draw(); }));
+    host.querySelectorAll("[data-plh]").forEach((b) => (b.onclick = () => { hand = b.dataset.plh; setPref("hawkHand", hand); draw(); }));
     if ($("plreset")) $("plreset").onclick = () => { const c = custom(); delete c[sc]; setPref("fields", JSON.stringify(c)); sel = null; draw(); };
     const svg = $("plsvg"), pt = (ev) => { const r = svg.getBoundingClientRect(); return [((ev.clientX - r.left) / r.width) * W, ((ev.clientY - r.top) / r.height) * H]; };
     const save = (f2) => { const c = custom(); c[sc] = f2; setPref("fields", JSON.stringify(c)); };
@@ -1474,7 +1491,7 @@ function plansSheet() {
       if (sel !== null) { const f2 = field().map((q) => ({ ...q })); f2[sel].p = fromPx(...pt(ev)); f2[sel].n = nearest(f2[sel].p); save(f2); sel = null; draw(); }
     });
   };
-  openSheet(""); draw();
+  if (!inline) { openSheet(""); host = $("sheet-body"); } draw();
 }
 // DRS-style review of an LBW shout: ball tracking from where it pitched, then the three checks and the call.
 function drsReview(ball, style, pitch, hand) {
@@ -1845,13 +1862,39 @@ async function hawkSheet() {
       } else {
         for (let t = 0; t <= dur && !stop && frames.length < 6000; t += step) { await seekTo(t); take(v.currentTime); }
       }
-      const found = HAWK.findBalls(frames, w, h, { sx: 1 / sc, sy: 1 / sc, ox: x0, oy: y0 }, cal, style, hand, { strict: true });
+      let found = HAWK.findBalls(frames, w, h, { sx: 1 / sc, sy: 1 / sc, ox: x0, oy: y0 }, cal, style, hand, { strict: true });
+      frames.length = 0;
+      if (found.length) found = await checkFound(found);
       const raw = found.map((b) => b.kmh);
       for (const b of found) balls.push({ x: b.x, y: b.y, length: b.length, line: b.line, color: b.color, kmh: saneKmh(b.kmh, raw), auto: true });
       if (found.length) { keep(); if (!S.isAdmin && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); } }
       toast(found.length ? `Found ${found.length} ball${found.length === 1 ? "" : "s"}. Check them on the map.` : "Couldn't spot any balls. Tap them by hand instead.");
       stepBall(); draw();
       if (found.length) { URL.revokeObjectURL(url); removeEventListener("resize", draw); results(); }
+    };
+    // Show a still of every ball it found, so fakes (people, shadows, the net) can be unticked before they go on the map.
+    const checkFound = async (found) => {
+      const shots = [], seekTo = (t) => new Promise((res) => { const fin = () => { v.removeEventListener("seeked", fin); res(); }; v.addEventListener("seeked", fin); v.currentTime = t; setTimeout(fin, 600); });
+      for (const b of found) {
+        await seekTo(Math.max(0, b.t));
+        const [px, py] = HAWK.apply(cal.toImage, b.x, b.y - 1.22), S2 = Math.max(160, Math.min(v.videoWidth, v.videoHeight) * 0.35);
+        const c = document.createElement("canvas"); c.width = c.height = 220; const g2 = c.getContext("2d");
+        g2.drawImage(v, px - S2 / 2, py - S2 / 2, S2, S2, 0, 0, 220, 220);
+        g2.strokeStyle = "#C8F031"; g2.lineWidth = 3; g2.beginPath(); g2.arc(110, 110, 22, 0, 7); g2.stroke();
+        shots.push(c.toDataURL("image/jpeg", 0.8));
+      }
+      const keepIt = found.map(() => true);
+      return new Promise((done) => {
+        const paint = () => {
+          $("hkst").innerHTML = `Found <b>${found.length}</b>. Each picture is the moment it thinks the ball bounced (in the circle). <b>Untick any that aren't a real ball.</b>`;
+          $("hkbtns").innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">${found.map((b, i) => `<button type="button" data-ck="${i}" aria-pressed="${keepIt[i]}" style="position:relative;border:3px solid ${keepIt[i] ? "var(--lime)" : "#444"};border-radius:14px;padding:0;overflow:hidden;background:#000;opacity:${keepIt[i] ? 1 : 0.45}"><img src="${shots[i]}" alt="Ball ${i + 1}" style="display:block;width:100%"><span style="position:absolute;left:6px;top:6px;background:${keepIt[i] ? "var(--lime)" : "#444"};color:#000;border-radius:999px;padding:2px 8px;font-weight:800;font-size:13px">${keepIt[i] ? "✓" : "✕"} ${i + 1}</span><span style="display:block;padding:4px 6px;font-size:12px;color:#fff;text-align:left">${esc(b.length)} · ${esc(b.line)}</span></button>`).join("")}</div>
+          <div class="row2"><button class="btn ghost" id="ckno">Untick all</button><button class="btn" id="ckok">Add ${keepIt.filter(Boolean).length} ball${keepIt.filter(Boolean).length === 1 ? "" : "s"}</button></div>`;
+          $("hkbtns").querySelectorAll("[data-ck]").forEach((el) => (el.onclick = () => { const i = Number(el.dataset.ck); keepIt[i] = !keepIt[i]; paint(); }));
+          $("ckno").onclick = () => { keepIt.fill(false); paint(); };
+          $("ckok").onclick = () => done(found.filter((_, i) => keepIt[i]));
+        };
+        paint();
+      });
     };
     const stepBall = () => {
       $("hkst").innerHTML = `Step to the frame where the ball <b>hits the pitch</b>, then tap the ball.${balls.length ? ` ${balls.length} ball${balls.length === 1 ? "" : "s"} so far.` : ""}`;

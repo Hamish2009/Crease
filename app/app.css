@@ -67,7 +67,7 @@ textarea{padding:12px 14px;resize:vertical;min-height:80px}
 .bars i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:var(--sky);min-height:3px}
 .bars span{font-size:11px;color:var(--mut)}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(0,0,0,.92);backdrop-filter:blur(12px);border-top:1px solid #151a18;padding:8px 10px calc(8px + var(--safe-b));display:flex;justify-content:center;z-index:5}
-nav.tabs .in{display:grid;grid-template-columns:repeat(5,1fr);max-width:520px;width:100%;align-items:center}
+nav.tabs .in{display:grid;grid-template-columns:repeat(6,1fr);max-width:520px;width:100%;align-items:center}
 nav.tabs button{background:none;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700;min-height:50px}
 nav.tabs button[aria-current=page]{color:var(--lime)}
 nav.tabs .plus{width:54px;height:54px;border-radius:50%;background:var(--lime);color:#000;justify-self:center;font-size:30px;font-weight:600;display:grid;place-items:center;gap:0}
