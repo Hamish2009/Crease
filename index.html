@@ -134,9 +134,9 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <button class="btn" type="submit" id="wbtn">Join the waitlist</button>
 </form>
 <div class="code" id="codebox"><button type="button" class="link" id="havecode">Have a code from a Crease player?</button></div>
-<div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> We'll email you when Crease launches. You're a founding member, so it's free for you.</div>
+<div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> We'll email you when Crease launches. As a founding member you'll get 20% off Pro or Premium for your first year.</div>
 <p class="note" id="err" role="alert" style="display:none;color:var(--coral)">Please enter a valid email address.</p>
-<p class="note">Everyone who joins before launch is a <strong>founding member and gets Crease free</strong>. No payment, no card. <span id="spots"></span></p>
+<p class="note">Everyone who joins before launch is a <strong>founding member and gets 20% off Pro or Premium for their first year</strong>. Joining is free: no payment, no card. <span id="spots"></span></p>
 </div>
 </div>
 
@@ -169,7 +169,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <h2 class="h2">Simple pricing.</h2>
 <p class="sub">Start free. Go Pro for the training plans, or Premium for the full AI coach.</p>
 <div class="grid" id="pg"></div>
-<div class="offer"><h3>Join before launch and Crease is free for you as a founding member.</h3><a class="btn" href="#join">Join the waitlist</a></div>
+<div class="offer"><h3>Join before launch and get 20% off Pro or Premium for your first year as a founding member.</h3><a class="btn" href="#join">Join the waitlist</a></div>
 <p class="note" style="margin-top:18px">Club plans for your whole club, per season: <b>A$400</b> for up to 10 teams, <b>A$<span class="c-cprice">700</span></b> for 11 to 30 teams, <b>A$1,200</b> for 31+ teams. Founding clubs get their first month free and 20% off. Family: Premium for up to 4 players in one family, <b>A$<span class="c-famprice">249</span> a year</b>. Prices in Australian dollars.</p>
 </div></section>
 
@@ -183,7 +183,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="data.js?v=5"></script>
+<script src="data.js?v=6"></script>
 <script>
 {
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -210,12 +210,12 @@ const P=[
 ['Premium','A$'+money(c.monthly_price),'per month',yr(c.monthly_price,c.yearly_price),['Everything in Pro','Unlimited AI analysis and speed checks','Biomechanics at release','3D replay of your action','DRS-style LBW reviews','Then vs now and Season Wrapped'],1,'Most popular'],
 ['Club','A$400+','per season','A$400 to A$1,200 by club size',['Premium for every player','Squads, team sheets and scorecards','Weekly game plans','Squad load at a glance','Messages to players and parents','Founding clubs: first month free + 20% off'],0,'For coaches']];
 document.getElementById('pg').innerHTML=P.map(([n,p,per,y,f,hi,tag])=>`<div class="plan${hi?' hi':''}">${tag?`<span class="tagp">${esc(tag)}</span>`:''}<span class="n">${esc(n)}</span><span class="p">${esc(p)}</span><span class="per">${esc(per)}</span>${y?`<span class="yr">${esc(y)}</span>`:''}<ul>${f.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
-const Qd=[['When does Crease launch?','We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in.'],['Do I pay now?','No. Joining the waitlist is free, and everyone who joins before launch gets Crease free as a founding member.'],['Is it safe for juniors?','Parents approve every coach, see every coach message and control video and recognition settings. Sleep and health data stay private to the player.'],['Does it work for whole clubs?','Yes. Coaches bring a whole team in with one code, and club plans start from A$400 a season.'],['Which phones does it run on?','Crease is being built for iPhone and Android, and syncs with Apple Health, Google Health Connect and Garmin.']];
-const FIX=[[/pay now/i,'No. Joining the waitlist is free, and everyone who joins before launch gets Crease free as a founding member.'],[/phones/i,'Any iPhone or Android. Crease runs in your phone\'s browser: add it to your Home Screen and it works like an app, with notifications. App Store versions are coming.'],[/safe for juniors/i,'Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded.']];
+const Qd=[['When does Crease launch?','We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in.'],['Do I pay now?','No. Joining the waitlist is free, and everyone who joins before launch gets 20% off Pro or Premium for their first year as a founding member. The Free plan stays free forever.'],['Is it safe for juniors?','Parents approve every coach, see every coach message and control video and recognition settings. Sleep and health data stay private to the player.'],['Does it work for whole clubs?','Yes. Coaches bring a whole team in with one code, and club plans start from A$400 a season.'],['Which phones does it run on?','Crease is being built for iPhone and Android, and syncs with Apple Health, Google Health Connect and Garmin.']];
+const FIX=[[/pay now/i,'No. Joining the waitlist is free, and everyone who joins before launch gets 20% off Pro or Premium for their first year as a founding member. The Free plan stays free forever.'],[/phones/i,'Any iPhone or Android. Crease runs in your phone\'s browser: add it to your Home Screen and it works like an app, with notifications. App Store versions are coming.'],[/safe for juniors/i,'Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded.']];
 const Q=(Array.isArray(c.faq)&&c.faq.length?c.faq:Qd).map(([q,a])=>{const f=FIX.find(([re])=>re.test(q));return f?[q,f[1]]:[q,a]});
 document.getElementById('fq').innerHTML=Q.map(([q,a],i)=>`<details${i===0?' open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
 const set=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.textContent=v);
-document.getElementById('c-launch').textContent=c.launch_text;document.getElementById('c-headline').textContent=c.headline;document.getElementById('c-lede').textContent=c.lede;
+document.getElementById('c-launch').textContent=/free for founding/i.test(c.launch_text||'')?'20% off for founding members':c.launch_text;document.getElementById('c-headline').textContent=c.headline;document.getElementById('c-lede').textContent=c.lede;
 set('.c-limit',c.founding_limit);set('.c-fprice',money(c.founding_price));set('.c-yprice',money(c.yearly_price));set('.c-cprice',money(c.club_price));set('.c-famprice',money(c.family_price));
 const ce=document.getElementById('c-email');ce.textContent=c.contact_email;ce.href='mailto:'+String(c.contact_email).replace(/[^\w.@+-]/g,'');
 }

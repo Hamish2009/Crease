@@ -6,7 +6,7 @@ window.Crease = (() => {
   const sb = live ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 
   const DEFAULT_CONTENT = {
-    launch_text: "Free for founding members",
+    launch_text: "20% off for founding members",
     headline: "Bowl faster. Stay on the park.",
     lede: "Film one ball. The AI clocks your speed, checks your action and warns you before you overbowl.",
     founding_price: 59,
@@ -20,7 +20,7 @@ window.Crease = (() => {
     contact_email: "hello@creasecricket.app",
     faq: [
       ["When does Crease launch?", "We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in."],
-      ["Do I pay now?", "No. Joining the waitlist is free, and everyone who joins before launch gets Crease free as a founding member."],
+      ["Do I pay now?", "No. Joining the waitlist is free, and everyone who joins before launch gets 20% off Pro or Premium for their first year as a founding member. The Free plan stays free forever."],
       ["Is it safe for juniors?", "Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded."],
       ["Does it work for whole clubs?", "Yes. Coaches bring a whole team in with one code, and club plans are available per season."],
       ["Which phones does it run on?", "Any iPhone or Android. Crease runs in your phone's browser: add it to your Home Screen and it works like an app, with notifications. App Store versions are coming."]
