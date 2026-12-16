@@ -90,12 +90,10 @@ function render() {
   root.innerHTML = `<div class="wrap">${Store.live ? "" : '<div class="demo"><b>Demo mode.</b> Data is saved in this browser only.</div>'}${body}</div>
   <nav class="tabs" aria-label="Main"><div class="in">
     ${tabBtn("home", "Home", '<path d="M3 11l9-8 9 8v10H3z"/>')}
-    ${tabBtn("diary", "Diary", '<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6"/>')}
-    ${tabBtn("load", "Load", '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')}
+    ${tabBtn("load", "Stats", '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', S.tab === "diary")}
     <button class="plus" data-act="log" aria-label="Log a session">+</button>
     ${tabBtn("match", "Match", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>')}
     ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}
-    ${tabBtn("me", "Me", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>')}
   </div></nav>`;
   if (S.tab === "me") { notifCard().catch(() => {}); stravaCard().catch(() => {}); parentCard().catch(() => {}); }
   if (S.tab === "home") setTimeout(loadParty, 450);
@@ -129,7 +127,9 @@ function loadParty(force) {
     setTimeout(() => { el.classList.remove("hit"); fx.classList.add("out"); setTimeout(() => fx.remove(), 500); }, 4200);
   } catch (x) {}
 }
-const tabBtn = (id, label, path) => `<button data-tab="${id}" ${S.tab === id ? 'aria-current="page"' : ""}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>${label}</button>`;
+const tabBtn = (id, label, path, on) => `<button data-tab="${id}" ${S.tab === id || on ? 'aria-current="page"' : ""}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>${label}</button>`;
+const meBtn = () => `<button class="me-av" data-tab="me" aria-label="Me: profile and settings">${esc((S.profile.name || "?").trim()[0].toUpperCase())}</button>`;
+const statSeg = () => `<div class="seg" role="tablist"><button data-tab="load" role="tab" ${S.tab === "load" ? 'aria-selected="true"' : ""}>Load</button><button data-tab="diary" role="tab" ${S.tab === "diary" ? 'aria-selected="true"' : ""}>Diary</button></div>`;
 const logo = `<span class="logo"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg>crease<b>.</b></span>`;
 
 function authView(root) {
@@ -467,7 +467,7 @@ function home() {
   else if (L.acute > L.target) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Over your weekly limit.</b> ${fmt(L.acute)} of ${L.target} overs in the last 7 days. Take a lighter few days.</div></div>`;
   else if (r !== null && r < 34) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Low readiness today.</b> Keep it light: skills, fielding or recovery. If something hurts, tell a parent or coach.</div></div>`;
   const lastS = S.sessions[0];
-  return `<div class="top">${logo}<span class="hello">${greet}, ${first}</span></div>
+  return `<div class="top">${logo}<span class="tr"><span class="hello">${greet}, ${first}</span>${meBtn()}</span></div>
   ${c ? "" : `<button class="cta" data-act="checkin"><span>Daily check-in<small>30 seconds · how did you sleep and feel?</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`}
   ${coachMsgCard()}
   ${teamCards()}
@@ -673,11 +673,12 @@ function goalsCard() {
 }
 
 function diary() {
-  if (!S.sessions.length) return `<div class="top"><h1 style="font-size:28px">Diary</h1></div>${wrappedBtn()}${diaryStats()}${goalsCard()}
+  if (!S.sessions.length) return `<div class="top"><h1 style="font-size:28px">Diary</h1></div>${statSeg()}${wrappedBtn()}${diaryStats()}${goalsCard()}
   <div class="card"><h2>Your first entry</h2><p class="soft" style="margin:0 0 10px">Log nets, a match, gym or fielding. For matches you can add your runs, wickets and catches, and they build your season stats above.</p><button class="btn" data-act="log">Log a session</button></div>`;
   const by = {}; for (const s of S.sessions) (by[s.day] = by[s.day] || []).push(s);
   const seen = new Set(), workOn = S.sessions.filter((s) => { const k = (s.work_on || "").trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
   return `<div class="top"><h1 style="font-size:28px">Diary</h1><span class="hello">${S.sessions.length} entries</span></div>
+  ${statSeg()}
   ${wrappedBtn()}
   ${diaryStats()}
   ${goalsCard()}
@@ -716,6 +717,7 @@ function loadView() {
   const wmx = Math.max(1, ...weeks, L.target);
   const ratioTxt = L.ratio === null ? "Log 3 weeks of bowling and Crease will compare each week with your usual, to spot risky spikes." : L.ratio > 1.5 ? "Spike: well above your usual. Ease back." : L.ratio < 0.8 ? "Lighter than usual. Build back up gradually." : "Steady. This is the sweet spot.";
   return `<div class="top"><h1 style="font-size:28px">Bowling load</h1></div>
+  ${statSeg()}
   ${riskCard()}
   <div class="card"><h2>Overs, last 7 days</h2><div class="bars">${per.map((o, i) => `<div class="b"><span>${o ? fmt(o) : ""}</span><i style="height:${(o / mx) * 100}%"></i><span>${esc(new Date(days[i] + "T12:00:00").toLocaleDateString("en-AU", { weekday: "narrow" }))}</span></div>`).join("")}</div></div>
   <div class="card"><h2>Week by week</h2><div class="bars">${weeks.map((o, i) => `<div class="b"><span>${fmt(o)}</span><i style="height:${(o / wmx) * 100}%;background:${o > L.target ? "var(--coral)" : "var(--sky)"}"></i><span>${i === 3 ? "This wk" : 3 - i + " ago"}</span></div>`).join("")}</div>
@@ -1333,7 +1335,7 @@ function coachMsgCard() {
 function coachHome() {
   const first = esc(S.profile.name.split(" ")[0]);
   const sq = S.squads || [];
-  return `<div class="top">${logo}<span class="hello">Coach ${first}</span></div>
+  return `<div class="top">${logo}<span class="tr"><span class="hello">Coach ${first}</span>${meBtn()}</span></div>
   <button class="cta" data-act="newsquad"><span>New squad<small>Get a code your players join with</small></span><span aria-hidden="true" style="font-size:24px">+</span></button>
   ${sq.length ? "" : '<div class="card"><p class="empty" style="padding:8px">Make your first squad, then send the code to your players. They enter it under Me → Join a squad.</p></div>'}
   ${sq.map((q) => { const rows = (S.overview && S.overview[q.id]) || []; return `<div class="card">
