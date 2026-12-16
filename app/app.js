@@ -1352,7 +1352,7 @@ function coachHome() {
       <div class="m">${fmt(Number(r.overs7) || 0)} of ${tgt} overs this week · ${r.sessions7} session${r.sessions7 === 1 ? "" : "s"} · <b style="color:${c}">${lbl}</b></div><div class="m">${esc(ago(r.last_day))}</div></div>
       <button class="x" data-act="kick" data-v="${esc(q.id)}" data-p="${esc(r.player_id)}" aria-label="Remove ${esc(r.name || "player")}">×</button></div>`; }).join("")}
   </div>`; }).join("")}
-  <p class="note">You see training numbers only: overs, sessions and load. Players' sleep, check-ins and diary notes stay private to them. Messages go to the whole squad, never to one player, and players get a notification.</p>`;
+  <p class="note">You see training numbers only: overs, sessions and load. Players' sleep, check-ins and diary notes stay private to them. Messages go to the whole squad, never to one player. Players get a notification, and parents who have their child's parent link see your messages too.</p>`;
 }
 function newSquadSheet() {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">New squad</h2><button class="close" data-close aria-label="Close">×</button></div>
@@ -2131,7 +2131,7 @@ async function parentCard() {
   let tok = null; try { tok = await Store.parentLink(); } catch (x) {}
   const url = tok ? new URL("parent.html?k=" + tok, location.href).href : "";
   el.innerHTML = `<div class="card"><h2>👪 Parent view</h2>
-    <p class="soft" style="margin:0 0 10px">Give mum or dad a private link showing your overs, weekly limit and injury risk. They <b>never</b> see your diary, check-ins, sleep or messages.</p>
+    <p class="soft" style="margin:0 0 10px">Give mum or dad a private link showing your overs, weekly limit, injury risk and your coach's squad messages. They <b>never</b> see your diary, check-ins or sleep.</p>
     ${tok ? `<div class="row2"><button class="btn" id="pvshare">Send link</button><a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none;display:flex;align-items:center;justify-content:center">Preview</a></div>
       <button class="link" id="pvoff" style="margin-top:10px">Turn the link off</button>`
     : `<button class="btn" id="pvmake">Make a parent link</button>`}</div>`;

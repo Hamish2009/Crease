@@ -25,6 +25,12 @@ returns json language sql stable security definer set search_path = public as $$
         'sore', s.extra -> 'sore', 'feel', coalesce(s.extra -> 'feel', s.extra -> 'mood'),
         'sport', s.extra ->> 'sport', 'km', s.extra -> 'km') order by s.day desc)
       from public.sessions s where s.user_id = l.user_id and s.day >= current_date - 41), '[]'::json),
+    'messages', coalesce((
+      select json_agg(json_build_object('squad', q.name, 'coach', split_part(c.name, ' ', 1), 'body', sm.body, 'at', sm.created_at) order by sm.created_at desc)
+      from (select * from public.squad_messages m2
+            where m2.squad_id in (select squad_id from public.squad_members where player_id = l.user_id)
+              and m2.created_at > now() - interval '30 days' order by m2.created_at desc limit 10) sm
+      join public.squads q on q.id = sm.squad_id left join public.profiles c on c.id = sm.coach_id), '[]'::json),
     'gym', coalesce((
       select json_agg(json_build_object('day', w.day) order by w.day desc)
       from public.workouts w where w.user_id = l.user_id and w.day >= current_date - 13), '[]'::json)

@@ -305,7 +305,8 @@ window.Store = (() => {
       const since = new Date(Date.now() - 41 * 864e5).toLocaleDateString("en-CA");
       return { name: String(p.name || "").split(" ")[0], club: p.club, skill: p.skill, target: p.weekly_overs_target, speed_pb: p.speed_pb,
         sessions: (d.sessions || []).filter((s) => s.day >= since).map((s) => ({ day: s.day, kind: s.kind, overs: s.overs, minutes: s.minutes, effort: s.effort, sore: s.extra && s.extra.sore, feel: s.extra && (s.extra.feel || s.extra.mood), sport: s.extra && s.extra.sport, km: s.extra && s.extra.km })),
-        gym: (d.workouts || []).map((w) => ({ day: w.day })) }; }
+        gym: (d.workouts || []).map((w) => ({ day: w.day })),
+        messages: ((dq().messages) || []).slice(0, 10).map((m) => ({ squad: ((dq().squads || []).find((q) => q.id === m.squad_id) || {}).name || "Your squad", coach: "Coach", body: m.body, at: m.created_at })) }; }
     const { data, error } = await sb.rpc("parent_view", { p_token: token }); fail(error); return data;
   }
   async function testPush(kind) { const { data, error } = await sb.functions.invoke("push", { body: { mode: "test", kind } }); if (error) throw error; return data; }
