@@ -11,9 +11,11 @@ window.Crease = (() => {
     lede: "Film one ball. The AI clocks your speed, checks your action and warns you before you overbowl.",
     founding_price: 59,
     founding_limit: 500,
+    pro_price: 9.99,
+    pro_yearly_price: 79,
     monthly_price: 19.99,
-    yearly_price: 99,
-    family_price: 149,
+    yearly_price: 149,
+    family_price: 249,
     club_price: 700,
     contact_email: "hello@creasecricket.app",
     faq: [
