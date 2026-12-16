@@ -91,6 +91,7 @@ function render() {
   <nav class="tabs" aria-label="Main"><div class="in">
     ${tabBtn("home", "Home", '<path d="M3 11l9-8 9 8v10H3z"/>')}
     ${tabBtn("diary", "Diary", '<path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6"/>')}
+    ${tabBtn("load", "Load", '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')}
     <button class="plus" data-act="log" aria-label="Log a session">+</button>
     ${tabBtn("match", "Match", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>')}
     ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}
@@ -1443,7 +1444,8 @@ function matchView() {
   <div class="card"><h2>🔍 DRS: LBW review</h2>
     ${tb.length ? `<p class="soft" style="margin:0 0 10px">Had a shout? Review any ball from today.</p><button class="btn ghost" data-mdrs="${tb.length - 1}" style="margin-bottom:8px">Review the last ball</button>
       <div style="display:flex;flex-wrap:wrap;gap:6px">${tb.map((b, i) => `<button class="chip" data-mdrs="${i}" style="min-height:38px;padding:0 12px;font-size:14px"><span style="width:10px;height:10px;border-radius:50%;background:${b.color};display:inline-block;margin-right:6px"></span>Ball ${i + 1}</button>`).join("")}</div>`
-    : `<p class="soft" style="margin:0">Bowl with the pitch map and every ball can be reviewed here, TV style: pitching, impact, wickets and the call.</p>`}</div>
+    : `<p class="soft" style="margin:0 0 10px">Bowl with the pitch map and every ball can be reviewed here, TV style: pitching, impact, wickets and the call.</p>`}
+    <button class="btn ${tb.length ? "ghost" : ""}" data-act="drsvideo" style="margin-top:10px">🎥 Review from a video</button></div>
   <div class="card"><h2>🎯 Bowling plans and fields</h2><div id="mplans"></div></div>`;
 }
 // ---------- Bowling plans: pick a match scenario, see the field and where to bowl, drag fielders to set your own ----------
@@ -1535,6 +1537,47 @@ function plansSheet(host) {
     });
   };
   if (!inline) { openSheet(""); host = $("sheet-body"); } draw();
+}
+// DRS from a video: no pitch map needed. Watch the clip back in slow motion, tap where the ball pitched, get the call.
+function drsVideoSheet() {
+  let hand = pref("hawkHand", "right"), style = pref("hawkStyle", "pace"), spot = null, url = null;
+  const pitch = Number(pref("pitch", "20.12")), W = 300, H = 380, LEN = 12, sx = W / 3.4, sy = (H - 40) / LEN, cx = W / 2, top = 24;
+  const toPx = (x, y) => [cx + x * sx, top + y * sy], fromPx = (px, py) => [Math.max(-1.7, Math.min(1.7, (px - cx) / sx)), Math.max(0, Math.min(LEN, (py - top) / sy))];
+  const pitchSVG = () => {
+    const off = hand === "left" ? "right" : "left";
+    let s = `<svg id="dvp" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:340px;margin:0 auto;touch-action:none;cursor:crosshair" role="img" aria-label="Pitch: tap where the ball pitched">
+      <rect x="${cx - 1.52 * sx}" y="${top}" width="${3.04 * sx}" height="${LEN * sy}" rx="6" fill="#c9b27c"/>
+      <rect x="${cx - 0.114 * sx}" y="${top}" width="${0.228 * sx}" height="${LEN * sy}" fill="rgba(70,140,255,.25)"/>
+      ${[[0, 2], [1.22, 2.5]].map(([y, w]) => `<line x1="${cx - 1.83 * sx}" x2="${cx + 1.83 * sx}" y1="${toPx(0, y)[1]}" y2="${toPx(0, y)[1]}" stroke="#fff" stroke-width="${w}"/>`).join("")}
+      ${[-0.114, 0, 0.114].map((o) => `<circle cx="${toPx(o, 0)[0]}" cy="${top}" r="3.5" fill="#f4efe2"/>`).join("")}
+      ${[[2, "Yorker"], [5, "Full"], [7, "Good length"], [9, "Back of a length"], [11.5, "Short"]].map(([y, n]) => `<text x="${W - 4}" y="${toPx(0, y)[1]}" text-anchor="end" font-size="10" fill="#0008" font-weight="700">${n}</text>`).join("")}
+      <text x="${off === "left" ? 4 : W - 4}" y="14" text-anchor="${off === "left" ? "start" : "end"}" font-size="11" font-weight="800" fill="#9aa59f">OFF</text>
+      <text x="${off === "left" ? W - 4 : 4}" y="14" text-anchor="${off === "left" ? "end" : "start"}" font-size="11" font-weight="800" fill="#9aa59f">LEG</text>
+      <text x="${cx}" y="${H - 4}" text-anchor="middle" font-size="11" fill="#9aa59f">↑ bowled from this end</text>
+      ${spot ? `<circle cx="${toPx(...spot)[0]}" cy="${toPx(...spot)[1]}" r="9" fill="#ff3b2f" stroke="#fff" stroke-width="2.5"/>` : ""}</svg>`;
+    return s;
+  };
+  const draw = () => {
+    $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">🔍 DRS from a video</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <p class="soft" style="margin-top:0">Got an LBW shout on video? Watch it back in slow motion, then tap where the ball pitched.</p>
+    ${url ? `<video id="dvv" src="${url}" playsinline muted controls style="width:100%;border-radius:14px;background:#000;max-height:46vh"></video>
+      <div class="chips" id="dvsp" style="margin:8px 0 12px"><button type="button" class="chip" data-v="0.25" aria-pressed="true">¼ speed</button><button type="button" class="chip" data-v="0.5" aria-pressed="false">½ speed</button><button type="button" class="chip" data-v="1" aria-pressed="false">Normal</button></div>`
+    : `<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;cursor:pointer;margin-bottom:12px">Choose or film the clip<input id="dvf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>`}
+    <div class="row2" style="margin-bottom:8px"><button class="btn ${hand === "right" ? "" : "ghost"}" data-dvh="right" style="min-height:40px;font-size:14px">Right-hand bat</button><button class="btn ${hand === "left" ? "" : "ghost"}" data-dvh="left" style="min-height:40px;font-size:14px">Left-hand bat</button></div>
+    <div class="row2" style="margin-bottom:10px"><button class="btn ${style === "pace" ? "" : "ghost"}" data-dvs="pace" style="min-height:40px;font-size:14px">Pace</button><button class="btn ${style === "spin" ? "" : "ghost"}" data-dvs="spin" style="min-height:40px;font-size:14px">Spin</button></div>
+    <div class="card" style="background:var(--s1);padding:10px"><b style="display:block;margin:0 4px 6px">Tap where it pitched</b>${pitchSVG()}</div>
+    <button class="btn" id="dvgo" ${spot ? "" : "disabled"}>Review it</button>
+    <p class="note" style="margin-top:8px">The video stays on your phone. The call assumes the ball went straight on after pitching and hit the pad in line, so it can't see swing or seam.</p>`;
+    if ($("dvf")) $("dvf").onchange = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(f); draw(); };
+    if ($("dvv")) { $("dvv").playbackRate = 0.25; $("dvsp").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; $("dvv").playbackRate = Number(b.dataset.v); $("dvsp").querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); }; }
+    $("sheet-body").querySelectorAll("[data-dvh]").forEach((b) => (b.onclick = () => { hand = b.dataset.dvh; setPref("hawkHand", hand); spot = null; keepVideo(draw); }));
+    $("sheet-body").querySelectorAll("[data-dvs]").forEach((b) => (b.onclick = () => { style = b.dataset.dvs; setPref("hawkStyle", style); keepVideo(draw); }));
+    $("dvp").addEventListener("pointerdown", (ev) => { const r = $("dvp").getBoundingClientRect(); spot = fromPx(((ev.clientX - r.left) / r.width) * W, ((ev.clientY - r.top) / r.height) * H); const t = $("dvv") ? $("dvv").currentTime : 0; keepVideo(draw, t); });
+    $("dvgo").onclick = () => { if (!spot) return; const [x, y] = spot; if ($("dvv")) $("dvv").pause(); drsReview({ x, y }, style, pitch, hand); };
+  };
+  // Redraw without losing the clip's place.
+  const keepVideo = (fn, t) => { const v = $("dvv"), at = t !== undefined ? t : v ? v.currentTime : 0, rate = v ? v.playbackRate : 0.25; fn(); const v2 = $("dvv"); if (v2) { v2.addEventListener("loadedmetadata", () => { v2.currentTime = at; v2.playbackRate = rate; }, { once: true }); } };
+  openSheet(""); draw();
 }
 // DRS-style review of an LBW shout: ball tracking from where it pitched, then the three checks and the call.
 function drsReview(ball, style, pitch, hand) {
@@ -3034,6 +3077,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "mindset") mindsetSheet();
   else if (a === "hawk") hawkSheet();
   else if (a === "plans") plansSheet();
+  else if (a === "drsvideo") drsVideoSheet();
   else if (a === "leader") leaderSheet();
   else if (a === "week") weekSheet();
   else if (a === "newsquad") newSquadSheet();
