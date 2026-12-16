@@ -106,6 +106,8 @@ details[open] summary::after{content:'–'}
 details p{margin:10px 0 0;color:var(--mut);max-width:46em}
 footer{border-top:1px solid #151a18;color:var(--mut);font-size:15px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;padding-block:32px}
+.demo{justify-self:center;width:min(330px,100%);margin:0}.demo video{display:block;width:100%;aspect-ratio:9/16;border-radius:28px;background:#0c0f0d;box-shadow:0 40px 120px rgba(200,240,49,.16),inset 0 0 0 1px #2b332f;object-fit:cover}.demo figcaption{margin-top:10px;text-align:center;font-size:13px;color:var(--mut,#8a948f)}
+@media(max-width:860px){.demo{order:-1;width:min(250px,70%)}}
 @media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.phone{width:min(320px,100%)}}
 @media(max-width:600px){.links a:not(.btn){display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.kmh.anim{animation:none}}
@@ -140,17 +142,10 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 </div>
 </div>
 
-<div class="phone" aria-label="Crease app preview" role="img">
-<div class="scr">
-<div><small>CREASE · SATURDAY</small><h4>G'day, Hamish</h4></div>
-<div class="card rings">
-<div><div class="ring"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" stroke="#1C2320" stroke-width="8" fill="none"/><circle cx="46" cy="46" r="38" stroke="#C8F031" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="186 999" transform="rotate(-90 46 46)"/></svg><div>78<span>%</span></div></div><div class="rl" style="color:var(--lime)">READINESS</div></div>
-<div><div class="ring"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" stroke="#1C2320" stroke-width="8" fill="none"/><circle cx="46" cy="46" r="38" stroke="#6EA8FF" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="141 999" transform="rotate(-90 46 46)"/></svg><div>12.4<span>of 21</span></div></div><div class="rl" style="color:#6EA8FF">LOAD</div></div>
-</div>
-<div class="speed"><span class="live">● SPEED CHECK</span><span class="pb" id="pb">NEW PB</span><div class="kmh" id="kmh"><b id="kv">117</b><span>km/h · ball <span id="kb">8</span></span></div></div>
-<div class="card"><div class="risk"><strong>Injury risk</strong><em>MODERATE</em></div><div class="bar"><i style="background:var(--lime)"></i><i style="background:var(--gold)"></i><i style="background:#3A4640"></i></div><p style="margin:8px 0 0;font-size:12px;color:var(--mut)">Bowling load 40% above your average. Keep Thursday to 6 overs.</p></div>
-</div>
-</div>
+<figure class="demo">
+<video src="media/drs-demo.mp4" poster="media/drs-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Demo animation: Crease checks a ball's speed, then runs a DRS-style LBW review"></video>
+<figcaption>Speed check, then a DRS-style LBW review. Demo animation.</figcaption>
+</figure>
 </section>
 
 <div class="strip"><div class="wrap"><span>AI technique analysis</span><span>Ball speed from video</span><span>Injury risk</span><span>Streaks &amp; leaderboards</span><span>Coach squads</span></div></div>
@@ -243,7 +238,7 @@ if(q&&window.Crease)Crease.checkCode(q).then(c=>{if(c)showApplied(c)}).catch(()=
 const SP=[108,111,109,113,110,115,112,117];let n=7,best=117;
 const kv=document.getElementById('kv'),kb=document.getElementById('kb'),kmh=document.getElementById('kmh'),pb=document.getElementById('pb');
 const rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-if(!rm)setInterval(()=>{n=(n+1)%SP.length;if(n===0)best=0;const v=SP[n],isPb=v>best;best=Math.max(best,v);kv.textContent=v;kb.textContent=n+1;pb.style.display=isPb&&n>0?'block':'none';kmh.classList.remove('anim');void kmh.offsetWidth;kmh.classList.add('anim')},2200);
+if(!rm&&kv)setInterval(()=>{n=(n+1)%SP.length;if(n===0)best=0;const v=SP[n],isPb=v>best;best=Math.max(best,v);kv.textContent=v;kb.textContent=n+1;pb.style.display=isPb&&n>0?'block':'none';kmh.classList.remove('anim');void kmh.offsetWidth;kmh.classList.add('anim')},2200);
 }
 </script>
 </body>
