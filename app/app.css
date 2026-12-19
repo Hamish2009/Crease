@@ -230,3 +230,9 @@ nav.tabs .plus{width:56px;height:56px;border-radius:50%;background:var(--lime);c
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--s2);border-radius:12px;padding:4px;margin:-6px 0 16px}
 .seg button{background:none;border:0;color:var(--mut);font-weight:800;font-size:14px;padding:9px 0;border-radius:9px}
 .seg button[aria-selected=true]{background:var(--lime);color:#000}
+
+details.more{border-top:1px solid var(--s2);margin:6px 0 4px;padding-top:4px}
+details.more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:48px;font-weight:700;color:var(--ink,#F2F5F3)}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:"+";font-size:22px;color:var(--mut,#9AA39E)}
+details.more[open]>summary::after{content:"−"}

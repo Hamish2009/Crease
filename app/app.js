@@ -3104,8 +3104,10 @@ function logSheet(edit, preset) {
   <div class="row2"><label class="f">Day<input id="ld" type="date" value="${v.day}" max="${today()}"></label><label class="f">Minutes<input id="lm" type="number" inputmode="numeric" min="0" max="600" placeholder="60" value="${esc(v.minutes ?? "")}"></label></div>
   <label class="f" id="low">Overs bowled<input id="lo" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0" value="${esc(v.overs ?? "")}"></label>
   <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("lf", 10, v.effort)}</div>
+  <details class="more" ${ex.mood || (ex.sore || []).length ? "open" : ""}><summary>How you felt${(ex.sore || []).length ? " · " + (ex.sore || []).length + " sore" : ""}</summary>
   <div class="f"><span>How did you feel about it?</span><div class="chips mood" id="lmood">${MOODS.map(([e, l], i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${ex.mood === i + 1}" aria-label="${l}">${e}<small>${l}</small></button>`).join("")}</div></div>
   <div class="f"><span>Anything sore? (tap any)</span><div class="chips" id="lsore">${SORE.map((s) => `<button type="button" class="chip" aria-pressed="${(ex.sore || []).includes(s)}" data-v="${s}" style="min-height:38px;padding:0 13px;font-size:14px">${s}</button>`).join("")}</div></div>
+  </details>
   <div id="lmatch" class="matchbox">
     <div class="mb-h">🏏 Batting</div>
     <div class="row3"><label class="f">Runs<input id="mr" type="number" inputmode="numeric" min="0" max="400" value="${esc(ex.runs ?? "")}"></label><label class="f">Balls<input id="mb" type="number" inputmode="numeric" min="0" max="500" value="${esc(ex.balls ?? "")}"></label><label class="f">Out?<select id="mo"><option value="">-</option><option value="0" ${ex.out === false ? "selected" : ""}>Not out</option><option value="1" ${ex.out === true ? "selected" : ""}>Out</option></select></label></div>
@@ -3117,9 +3119,11 @@ function logSheet(edit, preset) {
     <div class="f"><span>Where did it go wrong?</span><div class="chips" id="merr">${["Dropped a catch", "Misfield", "Bad shot", "Run out", "Too short", "Too full", "Too wide", "No-balls", "Lost focus"].map((x) => `<button type="button" class="chip" data-v="${x}" aria-pressed="${(ex.errs || []).includes(x)}">${x}</button>`).join("")}</div></div>
     <label class="f">What would you do differently?<input id="mdiff" maxlength="200" placeholder="e.g. Leave more outside off early on" value="${esc(ex.diff || "")}"></label>
   </div>
+  <details class="more" ${ex.best || v.went_well || v.work_on ? "open" : ""}><summary>Notes</summary>
   <label class="f">Best moment<input id="lbest" maxlength="200" placeholder="e.g. Bowled their opener with a yorker" value="${esc(ex.best || "")}"></label>
   <label class="f">What went well?<textarea id="lw" maxlength="1000" placeholder="e.g. Hit my yorker 4 out of 6">${esc(v.went_well || "")}</textarea></label>
   <label class="f">What do you want to work on?<textarea id="lx" maxlength="1000" placeholder="e.g. Front foot landing, kept overstepping">${esc(v.work_on || "")}</textarea></label>
+  </details>
   <p class="err" id="lerr" role="alert"></p><button class="btn" id="lsave">${edit ? "Save changes" : "Save to diary"}</button>
   ${edit ? '<button class="btn danger" id="ldel" style="margin-top:8px">Delete this entry</button>' : ""}`);
   if (edit) $("ldel").onclick = async () => {
