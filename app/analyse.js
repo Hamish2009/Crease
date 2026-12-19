@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=110";
+import { trackBall } from "./ball.js?v=111";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -561,5 +561,42 @@ async function contactFrames(v, frames, hit, W, H) {
   return { aspect: W / H, frames: out, start: Math.max(0, idx.indexOf(hit)) };
 }
 
+// Ball finder for the contact point: a general object detector looking for a "sports ball" in a zoomed-in
+// crop around the batter's legs and hands (a cricket ball is tiny in the full frame). Returns the frame and
+// spot where the ball is closest to the bat, or null if it can't find one with any confidence.
+let ballDet = null;
+async function getBallDetector() {
+  if (ballDet) return ballDet;
+  const { FilesetResolver, ObjectDetector } = await import(MP + "/vision_bundle.mjs");
+  const files = await FilesetResolver.forVisionTasks(MP + "/wasm");
+  ballDet = await ObjectDetector.createFromOptions(files, { baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite" }, runningMode: "IMAGE", scoreThreshold: 0.12, maxResults: 5, categoryAllowlist: ["sports ball"] });
+  return ballDet;
+}
+export async function findBall(C, arm) {
+  const det = await getBallDetector(), right = arm !== "left", A = C.aspect, hits = [];
+  const load = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  const cv = document.createElement("canvas"); cv.width = cv.height = 384; const g = cv.getContext("2d");
+  for (let k = 0; k < C.frames.length; k++) {
+    const fr = C.frames[k], P = fr.pts, im = await load(fr.img), W = im.naturalWidth, H = im.naturalHeight;
+    const front = right ? P.lAn : P.rAn, ankleY = Math.max(P.lAn.y, P.rAn.y), bodyH = (ankleY - P.nose.y) * 1.06;
+    if (!(bodyH > 0.15)) continue;
+    const side = Math.min(H, bodyH * H * 1.1), cx = ((P.lWr.x + P.rWr.x) / 2 + front.x) / 2 * W, cy = ((P.lKn.y + P.rKn.y) / 2) * H;
+    const x0 = Math.max(0, Math.min(W - side, cx - side / 2)), y0 = Math.max(0, Math.min(H - side, cy - side / 2));
+    g.drawImage(im, x0, y0, side, side, 0, 0, 384, 384);
+    const r = det.detect(cv);
+    for (const d of r.detections || []) { const b = d.boundingBox, sc = (d.categories[0] || {}).score || 0;
+      if (b.width > 384 * 0.25) continue; // a "ball" that big is a helmet or a knee
+      hits.push({ k, sc, x: (x0 + (b.originX + b.width / 2) * side / 384) / W, y: (y0 + (b.originY + b.height / 2) * side / 384) / H }); }
+  }
+  if (!hits.length) return null;
+  // Contact: the ball nearest the bat, which runs from the hands down towards the front foot.
+  const near = (h) => { const P = C.frames[h.k].pts, hx = (P.lWr.x + P.rWr.x) / 2, hy = (P.lWr.y + P.rWr.y) / 2, f = right ? P.lAn : P.rAn;
+    const vx = f.x - hx, vy = f.y - hy, t = Math.max(0, Math.min(1, ((h.x - hx) * vx + (h.y - hy) * vy) / (vx * vx + vy * vy || 1)));
+    return Math.hypot((h.x - (hx + vx * t)) * A, h.y - (hy + vy * t)); };
+  hits.sort((a, b) => near(a) - near(b) - (b.sc - a.sc) * 0.05);
+  const best = hits[0];
+  return near(best) < 0.12 ? { i: best.k, x: best.x, y: best.y, score: best.sc } : null;
+}
+
 export function preload() { getLandmarker("lite").then(() => getLandmarker("full")).catch(() => {}); }
-window.Analyse = { analyse, preload };
+window.Analyse = { analyse, preload, findBall };

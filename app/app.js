@@ -1349,7 +1349,7 @@ function contactZone(fr, aspect, arm, heightCm, target) {
   return { x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: hipY, y1: ankleY + 0.01, foot };
 }
 function contactMount(box, C, arm) {
-  let i = C.start || 0, tap = null, tapAt = null, playing = null, target = CP_TARGETS[pref("cpTarget", "pad")] ? pref("cpTarget", "pad") : "pad";
+  let auto = false, i = C.start || 0, tap = null, tapAt = null, playing = null, target = CP_TARGETS[pref("cpTarget", "pad")] ? pref("cpTarget", "pad") : "pad";
   const inTarget = (fr, t) => { const z = t && contactZone(fr, C.aspect, arm, hCm, target); return !!(z && t.x >= z.x0 && t.x <= z.x1 && t.y >= z.y0 && t.y <= z.y1); };
   const stop = () => { if (playing) { clearInterval(playing); playing = null; } };
   // While playing, swap just the picture and the overlay, like a slow-mo replay with the sweet-spot box on it.
@@ -1368,7 +1368,7 @@ function contactMount(box, C, arm) {
     const fr = C.frames[i], res = tap ? contactRead(fr, tap, C.aspect, arm, hCm) : null;
     const col = res ? { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" }[res.grade] : "var(--lime)";
     box.innerHTML = `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:4px">Contact point</h2>
-      <p class="soft" style="margin:0 0 10px;font-size:14px">${tap ? "Tap again to move it, or pick another frame." : "Find the frame where bat meets ball, then tap the ball. The box is where you want to be hitting it."}</p>
+      <p class="soft" style="margin:0 0 10px;font-size:14px">${auto && tap ? "Crease thinks this is the ball. If it's wrong, step to the right frame and tap the ball yourself." : tap ? "Tap again to move it, or pick another frame." : "Find the frame where bat meets ball, then tap the ball. The box is where you want to be hitting it."}</p>
       <div class="f" style="margin:0 0 10px"><span style="font-size:14px">Where do you want to hit it? Move the box:</span><div class="chips" id="cptgt">${Object.entries(CP_TARGETS).map(([k, [l]]) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === target}" style="min-height:40px;padding:0 14px;font-size:14px">${l}</button>`).join("")}</div></div>
       <div id="cpwrap" style="position:relative;touch-action:manipulation;cursor:crosshair;border-radius:14px;overflow:hidden;background:#111">
         <img src="${fr.img}" alt="Frame ${i + 1} of ${C.frames.length} around contact" style="display:block;width:100%">
@@ -1392,7 +1392,7 @@ function contactMount(box, C, arm) {
     $("cpprev").onclick = () => { stop(); i--; tap = null; draw(); };
     $("cpnext").onclick = () => { stop(); i++; tap = null; draw(); };
     $("cpplay").onclick = () => { if (playing) { stop(); if (tap && tapAt !== null) i = tapAt; draw(); return; } tapAt = tap ? i : tapAt; playing = setInterval(() => { if (!document.body.contains(box)) return stop(); i = (i + 1) % C.frames.length; frameOnly(); }, 140); draw(); };
-    $("cpwrap").onclick = (e) => { stop(); const b = $("cpwrap").getBoundingClientRect(); tap = { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; tapAt = i; draw(); };
+    $("cpwrap").onclick = (e) => { stop(); auto = false; const b = $("cpwrap").getBoundingClientRect(); tap = { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; tapAt = i; draw(); };
     if ($("cpsave")) $("cpsave").onclick = () => {
       let list = []; try { list = JSON.parse(pref("contacts", "[]")); } catch (x) {}
       list.push({ d: today(), foot: res.foot, cm: res.cm, head: res.headOver ? 1 : 0, tgt: target, inb: inTarget(C.frames[i], tap) ? 1 : 0 }); list = list.slice(-40);
@@ -1400,6 +1400,8 @@ function contactMount(box, C, arm) {
     };
     map();
   };
+  // Try to find the ball automatically; the batter can still tap to fix it.
+  if (window.Analyse && window.Analyse.findBall) window.Analyse.findBall(C, arm).then((b) => { if (!b || tap || !document.body.contains(box)) return; stop(); i = b.i; tap = { x: b.x, y: b.y }; tapAt = i; auto = true; draw(); }).catch(() => {});
   const map = () => {
     let list = []; try { list = JSON.parse(pref("contacts", "[]")); } catch (x) {}
     if (!list.length || !$("cpmap")) return;
