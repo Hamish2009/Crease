@@ -2644,12 +2644,24 @@ async function recordOverlayVideo(file, overlay, progress) {
   v.style.cssText = "position:fixed;left:-9999px;width:2px;height:2px"; document.body.appendChild(v);
   await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("Couldn't open that video.")); });
   const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
-  const rec = new MediaRecorder(c.captureStream(30), { mimeType: mime, videoBitsPerSecond: 12e6 }), chunks = [];
+  const rec = new MediaRecorder(c.captureStream(30), { mimeType: mime, videoBitsPerSecond: 16e6 }), chunks = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   // Instagram Reels and TikTok want at least a few seconds, so short clips loop until 6 seconds.
   const len = Math.max(6, Math.min(15, v.duration || 6));
   v.loop = (v.duration || 0) < len;
-  const draw = () => { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); drawCover(g, v, W, H); g.drawImage(overlay, 0, 0, W, H); };
+  // Side-on clips are landscape: cropping them to fill a tall story zoomed in ~1.8x and went blurry.
+  // Show the whole clip sharp across the width instead, over a soft blurred copy of itself.
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  const land = v.videoWidth > v.videoHeight * 1.05;
+  const sm = document.createElement("canvas"); sm.width = 54; sm.height = 96; const sg = sm.getContext("2d");
+  const draw = () => {
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    if (land) {
+      drawCover(sg, v, 54, 96); g.globalAlpha = 0.45; g.drawImage(sm, 0, 0, W, H); g.globalAlpha = 1;
+      const dh = W * v.videoHeight / v.videoWidth; g.drawImage(v, 0, Math.round((H - dh) / 2 - 140), W, Math.round(dh));
+    } else drawCover(g, v, W, H);
+    g.drawImage(overlay, 0, 0, W, H);
+  };
   draw(); rec.start(); v.currentTime = 0; await v.play();
   const t0 = performance.now();
   await new Promise((res) => {
