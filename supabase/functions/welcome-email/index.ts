@@ -8,6 +8,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const FROM_EMAIL = Deno.env.get("FROM_EMAIL") ?? "Hamish at Crease <hello@creasecricket.app>";
 const REPLY_TO = Deno.env.get("REPLY_TO") ?? "";
+// Hamish asked (19 Dec 2026) for an email every time someone joins the waitlist.
+const NOTIFY_EMAIL = Deno.env.get("NOTIFY_EMAIL") ?? "hamishneil62@gmail.com";
 function serverKey(): string {
   const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (legacy) return legacy;
@@ -19,7 +21,7 @@ const LINES: Record<string, string> = {
   player: "Crease films your batting and bowling, shows you exactly what to fix, and tracks your bowling load so you stay off the injury list.",
   parent: "Crease puts your kids' training times, pick-ups and coach messages in one place, and sends you a short wrap every Sunday on how they're going.",
   coach: "Crease builds your sessions from one sentence, shows who's coming without a group chat, and flags players who are bowling too much.",
-  club: "Crease helps your coaches run training, keeps junior parents in the loop, and links with PlayHQ. Ask me about a free pilot season for your club.",
+  club: "Crease helps your coaches run training, keeps junior parents in the loop, and links with PlayHQ. Ask me about a founding-club deal for your club.",
 };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -33,9 +35,9 @@ Thanks for joining the Crease waitlist. You're one of our founding members.
 ${line}
 
 What you get as a founding member:
-- Crease free, for good
+- 20% off Pro or Premium for your first year
 - Early access before anyone else
-- Nothing to pay, no card needed
+- Joining is free, no card needed
 
 One quick favour: reply and tell me the one thing you'd most want Crease to fix in your game. I read every reply.
 
@@ -52,7 +54,7 @@ You're getting this because you joined the Crease waitlist. Reply "unsubscribe" 
 <p style="color:#C9D1CC;line-height:1.55">${esc(line)}</p>
 <div style="background:#C8F031;color:#000;border-radius:18px;padding:18px 20px;margin:20px 0">
 <p style="margin:0 0 6px;font-weight:800">What you get as a founding member</p>
-<p style="margin:0;line-height:1.6"><b>Crease free, for good</b><br>Early access before anyone else<br>Nothing to pay, no card needed</p>
+<p style="margin:0;line-height:1.6"><b>20% off Pro or Premium for your first year</b><br>Early access before anyone else<br>Joining is free, no card needed</p>
 </div>
 <p style="color:#C9D1CC;line-height:1.55">One quick favour: reply and tell me the one thing you'd most want Crease to fix in your game. I read every reply.</p>
 <p style="line-height:1.55">Cheers,<br>Hamish<br><span style="color:#9AA59F">Founder, Crease</span></p>
@@ -95,5 +97,20 @@ Deno.serve(async (req) => {
     await db.from("waitlist").update({ welcomed_at: null }).eq("id", id); // allow a retry
     return new Response("Email failed", { status: 502 });
   }
+  // Tell Hamish someone joined (best effort: a failure here never blocks the welcome).
+  try {
+    const { count } = await db.from("waitlist").select("id", { count: "exact", head: true });
+    const role = String(row.role ?? "player");
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: FROM_EMAIL,
+        to: [NOTIFY_EMAIL],
+        subject: `New Crease sign-up (${role}): ${count ?? "?"} on the waitlist`,
+        text: `Someone just joined the Crease waitlist.\n\nEmail: ${email}\nThey said they're a: ${role}\nWaitlist total: ${count ?? "?"}\n\nThey've been sent the welcome email. Reply to them yourself within the hour if you can.`,
+      }),
+    });
+  } catch (e) { console.error("Notify failed", e); }
   return new Response("Sent", { status: 200 });
 });
