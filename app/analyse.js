@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=105";
+import { trackBall } from "./ball.js?v=106";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -192,6 +192,7 @@ async function analyseInner(file, opts, progress) {
     if (real.length) { res.tips = res.tips.filter((t) => t[0] !== "Solid action").concat(real).slice(0, 4); }
   }
   try { res.image = await snapshot(v, frames[res.releaseIdx], res, W, H, opts); } catch (e) { res.image = ""; }
+  if (bat) try { res.contact = await contactFrames(v, frames, res.releaseIdx, W, H); } catch (e) { /* contact point is a bonus */ }
   cleanup();
   return res;
 }
@@ -530,6 +531,25 @@ async function snapshot(v, frame, res, W, H, opts) {
     for (const b of res.ballPath) { const x = b.x * c.width, y = b.y * c.height; g.beginPath(); g.arc(x, y, Math.max(5, c.width / 90), 0, 7); g.fill(); g.stroke(); }
   }
   return c.toDataURL("image/jpeg", 0.9);
+}
+
+// Plain frames around contact, with where the feet, knees, hips and head are, so the batter can pick the
+// exact contact frame and tap the ball. Points are 0..1 of the picture's width and height.
+async function contactFrames(v, frames, hit, W, H) {
+  const tH = frames[hit].t, pick = [];
+  frames.forEach((f, i) => { if (f.p && f.t >= tH - 0.22 && f.t <= tH + 0.16) pick.push(i); });
+  let idx = pick; if (idx.length > 9) { const n = idx.length; idx = Array.from({ length: 9 }, (_, k) => pick[Math.round(k * (n - 1) / 8)]); }
+  if (!idx.includes(hit)) { idx.push(hit); idx.sort((a, b) => a - b); }
+  const sc = Math.min(1, 720 / Math.max(W, H)), c = document.createElement("canvas");
+  c.width = Math.round(W * sc); c.height = Math.round(H * sc); const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+  const out = [];
+  for (const i of idx) {
+    const f = frames[i]; await seek(v, f.t); g.drawImage(v, 0, 0, c.width, c.height);
+    const src = f.raw || f.p, pt = (j) => ({ x: +(src[j].x * H / W).toFixed(4), y: +src[j].y.toFixed(4), vis: +(src[j].vis || 0).toFixed(2) });
+    const pts = {}; for (const [k, j] of Object.entries(L)) pts[k] = pt(j);
+    out.push({ t: +f.t.toFixed(3), img: c.toDataURL("image/jpeg", 0.8), pts });
+  }
+  return { aspect: W / H, frames: out, start: Math.max(0, idx.indexOf(hit)) };
 }
 
 export function preload() { getLandmarker("lite").then(() => getLandmarker("full")).catch(() => {}); }

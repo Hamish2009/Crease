@@ -1244,6 +1244,7 @@ async function analyseSheet() {
       if (!S.isAdmin) { devUse("analysis"); const n = (num(S.profile.analyses_used) || 0) + 1; S.profile.analyses_used = n; Store.countAnalysis(S.user.id, n).catch(() => {}); }
       const col = { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" };
       body.innerHTML = `${r.image ? `<img src="${r.image}" alt="Your action at release, with body tracking lines" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">` : ""}
+        ${r.contact && r.contact.frames && r.contact.frames.length ? `<div id="cpbox" style="margin-bottom:12px"></div>` : ""}
         ${r.pose3d && window.Replay3D ? `<button class="btn" id="r3btn" style="margin-bottom:12px">🧍 3D replay of your action</button><div id="r3box" style="margin-bottom:12px"></div>` : ""}
       <div class="card" style="background:var(--s1)"><h2>${esc(r.title || "At release")}</h2>${r.metrics.map((m) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:${col[m.grade]}"></span><span style="flex:1"><b>${esc(m.k)}</b><br><span class="muted" style="font-size:13px">${esc(m.note)}</span></span><b style="font-size:18px">${esc(m.v)}</b></div>`).join("")}
       ${r.fps ? `<p class="note" style="margin:10px 0 0">Measured at ${r.fps} frames a second${r.model === "full" ? " with detailed tracking" : ""}.${r.fps < 50 ? " Film in slo-mo for a sharper read of a fast arm." : ""}</p>` : ""}
@@ -1266,6 +1267,7 @@ async function analyseSheet() {
         ${(drills || []).map(([n, how, dose]) => `<div style="padding:10px 0;border-top:1px solid var(--s2)"><div style="display:flex;justify-content:space-between;gap:10px"><b>${esc(n)}</b><span style="color:var(--gold);font-weight:700;white-space:nowrap">${esc(dose)}</span></div><div class="soft" style="font-size:14px;margin-top:2px">${esc(how)}</div></div>`).join("")}</div>`).join("")}
       <p class="err" id="anerr"></p><button class="btn" id="andrills">Add these drills to my plan</button><button class="btn ghost" id="ansave" style="margin-top:8px">Save to my diary</button><button class="btn ghost" id="anagain" style="margin-top:8px">Analyse another ball</button>
       <p class="note" style="margin-top:12px">Estimates from a 2D video. Camera angle changes the numbers, so compare clips filmed the same way.</p>`;
+      if ($("cpbox")) try { contactMount($("cpbox"), r.contact, arm); } catch (x) { $("cpbox").remove(); }
       $("anagain").onclick = () => analyseSheet();
       if ($("r3btn")) $("r3btn").onclick = () => { $("r3btn").remove(); try { window.Replay3D.mount($("r3box"), r.pose3d); $("r3box").scrollIntoView({ block: "start", behavior: "smooth" }); } catch (x) { $("r3box").innerHTML = '<p class="soft">Couldn\'t build the 3D replay for this clip.</p>'; } };
       if ($("anpro") && r.pro) $("anpro").onclick = async () => {
@@ -1303,6 +1305,92 @@ const PAY = {
 };
 // The account id rides along so a payment can be matched to the right player.
 const payUrl = (k) => PAY[k] + (S.user && /^[\w-]{1,200}$/.test(S.user.id) ? "?client_reference_id=" + S.user.id : "");
+// ---------- batting contact point ----------
+// The batter picks the frame where bat meets ball and taps the ball. Body tracking gives the feet, knees,
+// hips and head, so Crease can say front or back foot, how far in front of the foot, and if the head was over it.
+function contactRead(fr, tap, aspect, arm, heightCm) {
+  const P = fr.pts, right = arm !== "left";
+  const front = right ? P.lAn : P.rAn, back = right ? P.rAn : P.lAn, fKn = right ? P.lKn : P.rKn;
+  const ankleY = Math.max(P.lAn.y, P.rAn.y), bodyH = (ankleY - P.nose.y) * 1.06; // fraction of picture height
+  if (!(bodyH > 0.15)) return null;
+  const dir = Math.sign(front.x - back.x) || 1; // which way the bowler is, from back foot to front foot
+  const cmPer = (heightCm || 170) / bodyH; // centimetres per picture-height
+  const stride = Math.abs(front.x - back.x) * aspect / bodyH;
+  const foot = stride >= 0.25 ? "front" : "back";
+  const ref = foot === "front" ? front : back;
+  const cm = Math.round((tap.x - ref.x) * aspect * dir * cmPer);
+  const head = Math.abs(P.nose.x - tap.x) * aspect / bodyH;
+  const hipY = (P.lHip.y + P.rHip.y) / 2;
+  const level = tap.y > fKn.y ? "Below the knee" : tap.y > hipY ? "Knee to hip" : "Above the hip";
+  let verdict, grade;
+  if (foot === "front") {
+    if (cm < -10) { verdict = "Behind your front pad. You're playing it late and away from your body, which brings bat-pad catches into play against spin. Stride closer to the pitch of the ball."; grade = "work"; }
+    else if (cm <= 35) { verdict = "Right alongside your front pad. That's where you want it against spin: under your eyes, bat and pad together."; grade = "good"; }
+    else { verdict = "Out in front of your front foot. You're reaching for it with your hands, so any turn finds the edge. Get your front foot further to the pitch, or go back."; grade = "ok"; }
+  } else {
+    if (cm < -20) { verdict = "Behind you. You're getting cramped, so the ball's beating you for pace or turn. Get back and across early so it's alongside you."; grade = "work"; }
+    else if (cm <= 25) { verdict = "Under your eyes beside your back foot. Nice and late, which is exactly right off the back foot against spin."; grade = "good"; }
+    else { verdict = "In front of you off the back foot. Go deeper in the crease and let it come to you, so you can play it late."; grade = "ok"; }
+  }
+  return { foot, cm, headOver: head < 0.08, level, verdict, grade };
+}
+function contactMount(box, C, arm) {
+  let i = C.start || 0, tap = null;
+  const hCm = num(pref("height", "")) || null;
+  const draw = () => {
+    const fr = C.frames[i], res = tap ? contactRead(fr, tap, C.aspect, arm, hCm) : null;
+    const col = res ? { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" }[res.grade] : "var(--lime)";
+    box.innerHTML = `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:4px">Contact point</h2>
+      <p class="soft" style="margin:0 0 10px;font-size:14px">${tap ? "Tap again to move it, or pick another frame." : "Find the frame where bat meets ball, then tap the ball."}</p>
+      <div id="cpwrap" style="position:relative;touch-action:manipulation;cursor:crosshair;border-radius:14px;overflow:hidden;background:#111">
+        <img src="${fr.img}" alt="Frame ${i + 1} of ${C.frames.length} around contact" style="display:block;width:100%">
+        <svg viewBox="0 0 1000 ${Math.round(1000 / C.aspect)}" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" aria-hidden="true">${tap && res ? (() => {
+          const H = 1000 / C.aspect, P = fr.pts, right = arm !== "left", ref = res.foot === "front" ? (right ? P.lAn : P.rAn) : (right ? P.rAn : P.lAn);
+          const X = (x) => x * 1000, Y = (y) => y * H;
+          return `<line x1="${X(ref.x)}" y1="${Y(ref.y) - 40}" x2="${X(ref.x)}" y2="${Y(tap.y) - 60}" stroke="#F2F5F3" stroke-width="4" stroke-dasharray="10 8"/>
+            <line x1="${X(P.nose.x)}" y1="${Y(P.nose.y)}" x2="${X(P.nose.x)}" y2="${Y(tap.y)}" stroke="${res.headOver ? "#C8F031" : "#FF7A59"}" stroke-width="4" stroke-dasharray="4 8"/>
+            <line x1="${X(ref.x)}" y1="${Y(tap.y)}" x2="${X(tap.x)}" y2="${Y(tap.y)}" stroke="${res.grade === "good" ? "#C8F031" : res.grade === "ok" ? "#F5C451" : "#FF7A59"}" stroke-width="6"/>
+            <circle cx="${X(tap.x)}" cy="${Y(tap.y)}" r="16" fill="none" stroke="#fff" stroke-width="5"/><circle cx="${X(tap.x)}" cy="${Y(tap.y)}" r="7" fill="#FF7A59"/>`; })() : ""}</svg></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:10px">
+        <button class="btn ghost" id="cpprev" style="flex:1;min-height:44px" ${i === 0 ? "disabled" : ""} aria-label="Earlier frame">◀ Earlier</button>
+        <span class="muted" style="font-size:13px;white-space:nowrap">${i + 1} / ${C.frames.length}</span>
+        <button class="btn ghost" id="cpnext" style="flex:1;min-height:44px" ${i === C.frames.length - 1 ? "disabled" : ""} aria-label="Later frame">Later ▶</button></div>
+      ${res ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--s2)">
+        <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0"><b>Shot</b><b>${res.foot === "front" ? "Front foot" : "Back foot"}</b></div>
+        <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0"><b>Contact</b><b style="color:${col};text-align:right">${Math.abs(res.cm) < 5 ? "Level with" : `About ${Math.abs(res.cm)} cm ${res.cm > 0 ? "in front of" : "behind"}`} your ${res.foot} foot</b></div>
+        <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0"><b>Head over the ball</b><b style="color:${res.headOver ? "var(--lime)" : "var(--coral)"}">${res.headOver ? "Yes" : "No"}</b></div>
+        <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0"><b>Height</b><b>${res.level}</b></div>
+        <p class="soft" style="margin:8px 0 10px">${esc(res.verdict)}${res.headOver ? "" : " Your head's not over it, so get your eyes over the line of the ball."}</p>
+        <button class="btn" id="cpsave">Save to my contact map</button></div>` : ""}
+      <div id="cpmap"></div>
+      <p class="note" style="margin:10px 0 0">Rough, from a 2D video filmed side-on.${hCm ? "" : " Add your height in the setup screen for truer centimetres."}</p></div>`;
+    $("cpprev").onclick = () => { i--; tap = null; draw(); };
+    $("cpnext").onclick = () => { i++; tap = null; draw(); };
+    $("cpwrap").onclick = (e) => { const b = $("cpwrap").getBoundingClientRect(); tap = { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; draw(); };
+    if ($("cpsave")) $("cpsave").onclick = () => {
+      let list = []; try { list = JSON.parse(pref("contacts", "[]")); } catch (x) {}
+      list.push({ d: today(), foot: res.foot, cm: res.cm, head: res.headOver ? 1 : 0 }); list = list.slice(-40);
+      setPref("contacts", JSON.stringify(list)); $("cpsave").textContent = "Saved"; $("cpsave").disabled = true; map();
+    };
+    map();
+  };
+  const map = () => {
+    let list = []; try { list = JSON.parse(pref("contacts", "[]")); } catch (x) {}
+    if (!list.length || !$("cpmap")) return;
+    const X = (cm) => 20 + (Math.max(-60, Math.min(90, cm)) + 60) / 150 * 280, row = { front: 34, back: 84 };
+    const good = (c) => c.foot === "front" ? c.cm >= -10 && c.cm <= 35 : c.cm >= -20 && c.cm <= 25;
+    const g = list.filter(good).length;
+    $("cpmap").innerHTML = `<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--s2)"><b>Your contact map</b> <span class="muted" style="font-size:13px">· ${g} of ${list.length} in the sweet spot</span>
+      <svg viewBox="0 0 320 112" style="width:100%;margin-top:6px" role="img" aria-label="Where you've made contact: ${g} of ${list.length} in the sweet spot">
+        <rect x="${X(-10)}" y="16" width="${X(35) - X(-10)}" height="36" rx="6" fill="rgba(200,240,49,.18)"/><rect x="${X(-20)}" y="66" width="${X(25) - X(-20)}" height="36" rx="6" fill="rgba(200,240,49,.18)"/>
+        <line x1="${X(0)}" y1="12" x2="${X(0)}" y2="106" stroke="#F2F5F3" stroke-width="2"/>
+        <text x="4" y="10" fill="#9AA39E" font-size="10">FRONT FOOT</text><text x="4" y="62" fill="#9AA39E" font-size="10">BACK FOOT</text>
+        <text x="${X(0) + 4}" y="110" fill="#9AA39E" font-size="9">your foot</text><text x="300" y="110" fill="#9AA39E" font-size="9" text-anchor="end">towards bowler →</text>
+        ${list.map((c, k) => `<circle cx="${X(c.cm)}" cy="${row[c.foot] + ((k * 7) % 22) - 11}" r="5" fill="${good(c) ? "#C8F031" : "#FF7A59"}" stroke="#000" stroke-width="1"/>`).join("")}</svg></div>`;
+  };
+  draw();
+}
+
 function premiumSheet(why) {
   const b = (k, label, price, hi) => `<a class="btn${hi ? "" : " ghost"}" href="${payUrl(k)}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;text-decoration:none"><span>${label}</span><span>${price}</span></a>`;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Go Premium</h2><button class="close" data-close aria-label="Close">×</button></div>
