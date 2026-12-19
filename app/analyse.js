@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=106";
+import { trackBall } from "./ball.js?v=107";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -141,16 +141,25 @@ async function analyseInner(file, opts, progress) {
   const keyPt = (p) => bat ? { y: (p[L.lWr].y + p[L.rWr].y) / 2, vis: Math.min(p[L.lWr].vis, p[L.rWr].vis), above: (p[L.lWr].y + p[L.rWr].y) / 2 < (p[L.lHip].y + p[L.rHip].y) / 2 } : { y: p[wr].y, vis: p[wr].vis, above: p[wr].y < p[sh].y };
   let tr = null, best = Infinity, seen = 0, trAny = null, bestAny = Infinity;
   const track = [];
+  // Clips off YouTube or a highlights package often cut between cameras. A cut makes the body tracker lose the
+  // player, so find the cuts (the whole picture changes at once) and only use the longest shot with the player in it.
+  const tc = document.createElement("canvas"); tc.width = 32; tc.height = 18; const tg = tc.getContext("2d", { willReadFrequently: true });
+  const tiny = () => { tg.drawImage(v, 0, 0, 32, 18); return tg.getImageData(0, 0, 32, 18).data; };
+  let prevTiny = null, seg = 0; const scan = [], segStart = [0];
   for (let t = 0; t < dur; t += 1 / 12) {
     const f = await grab(t);
-    if (f.p) {
-      seen++; track.push({ t, ref: f.ref });
-      const w = keyPt(f.p);
-      if (w.vis > 0.2 && w.above && w.y < best) { best = w.y; tr = t; }
-      if (w.y < bestAny) { bestAny = w.y; trAny = t; }
-    }
+    try { const d = tiny(); if (prevTiny) { let sum = 0; for (let k = 0; k < d.length; k += 4) sum += Math.abs(d[k] - prevTiny[k]) + Math.abs(d[k + 1] - prevTiny[k + 1]) + Math.abs(d[k + 2] - prevTiny[k + 2]); if (sum / (d.length / 4) / 3 > 25) { seg++; segStart.push(t); ref = null; } } prevTiny = d; } catch (e) {}
+    if (f.p) { seen++; track.push({ t, ref: f.ref }); scan.push({ t, seg, w: keyPt(f.p) }); }
     progress(bat ? "Finding your shot…" : "Finding your delivery…", 0.05 + 0.45 * (t / dur));
   }
+  // Keep the shot (between cuts) where the player was seen most.
+  const counts = {}; for (const x of scan) counts[x.seg] = (counts[x.seg] || 0) + 1;
+  const useSeg = +(Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || 0);
+  const segT0 = segStart[useSeg] || 0, segT1 = segStart[useSeg + 1] !== undefined ? segStart[useSeg + 1] - 1 / 24 : dur;
+  for (const x of scan) { if (x.seg !== useSeg) continue; const w = x.w;
+    if (w.vis > 0.2 && w.above && w.y < best) { best = w.y; tr = x.t; }
+    if (w.y < bestAny) { bestAny = w.y; trAny = x.t; } }
+  if (segStart.length > 1) seen = counts[useSeg] || 0;
   if (seen < 3) { cleanup(); throw new Error("Couldn't spot a person in this clip. You need to be big enough in the frame, ideally filling about half the height, with nothing blocking them."); }
   if (tr === null) tr = trAny; // arm never clearly above the shoulder: use the highest point of the wrist instead
   if (tr === null) { cleanup(); throw new Error(bat ? "Couldn't find your shot. Make sure your hands and bat are in the shot." : "Couldn't find your release. Make sure your bowling arm is in the shot, and check you picked the right arm."); }
@@ -158,7 +167,7 @@ async function analyseInner(file, opts, progress) {
   // speeding up or slowing down, and whether the bowler jumps (bounds) into the crease or runs straight through.
   let runF = [];
   if (!bat && !spd) try {
-    const r0 = Math.max(0, tr - 3.2), r1 = Math.max(0, tr - 0.65);
+    const r0 = Math.max(segT0, tr - 3.2), r1 = Math.max(0, tr - 0.65);
     if (r1 - r0 >= 0.8) {
       const k0 = track.filter((x) => x.t <= r0 + 0.05).pop() || track[0]; if (k0) ref = { ...k0.ref };
       const rs = Math.max(1 / Math.min(fps, 30), (r1 - r0) / 80);
@@ -166,12 +175,12 @@ async function analyseInner(file, opts, progress) {
     }
   } catch (e) { runF = []; /* run-up is a bonus */ }
   // Start pass 2 from where the bowler was just before that moment.
-  { const t0 = Math.max(0, tr - (opts.mode === "bat" ? 0.4 : 0.7)); const k = track.filter((x) => x.t <= t0 + 0.05).pop() || track[0]; ref = k ? { ...k.ref } : ref; }
+  { const t0 = Math.max(segT0, tr - (opts.mode === "bat" ? 0.4 : 0.7)); const inSeg = track.filter((x) => x.t >= segT0 - 0.01 && x.t <= segT1 + 0.01); const k = inSeg.filter((x) => x.t <= t0 + 0.05).pop() || inSeg[0]; ref = k ? { ...k.ref } : ref; }
   // Pass 2: only around the key moment, at the clip's own frame rate (up to 120 a second) with the more accurate model.
   // A fast arm moves a long way between frames, so more frames means a truer release and landing.
   progress("Loading the detailed tracker…", 0.5);
   try { det = await Promise.race([getLandmarker("full"), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 45000))]); } catch (e) { det = lm; }
-  const frames = [], t0 = Math.max(0, tr - (bat ? 0.4 : spd ? 0.5 : 0.7)), t1 = Math.min(dur, tr + (bat ? 0.8 : spd ? 0.75 : 0.45));
+  const frames = [], t0 = Math.max(segT0, tr - (bat ? 0.4 : spd ? 0.5 : 0.7)), t1 = Math.min(segT1, tr + (bat ? 0.8 : spd ? 0.75 : 0.45));
   const step = Math.max(1 / Math.min(fps, 120), (t1 - t0) / 90); // at most about 90 frames, so phones stay quick
   if (!bat) cap = []; // small grey copies of each frame, to find the ball after release
   for (let t = t0; t <= t1 + 1e-6; t += step) {
@@ -203,7 +212,7 @@ function measureBat(frames, opts) {
   const right = opts.arm !== "left"; // right-handed batter: left side faces the bowler
   const fHip = right ? L.lHip : L.rHip, fKn = right ? L.lKn : L.rKn, fAn = right ? L.lAn : L.rAn, bAn = right ? L.rAn : L.lAn;
   const ok = frames.filter((f) => f.p);
-  if (ok.length < 10) return { error: "Couldn't see your whole body. Film side-on with your head, bat and feet in the shot." };
+  if (ok.length < 10) return { error: "Lost track of the batter around the shot. This happens when the camera cuts, someone walks in front, or there's netting in the way. Use one continuous side-on shot with the whole body and bat in it." };
   const hands = (p) => (p[L.lWr].y + p[L.rWr].y) / 2;
   let top = -1, ty = Infinity;
   frames.forEach((f, i) => { if (f.p && hands(f.p) < ty) { ty = hands(f.p); top = i; } });
