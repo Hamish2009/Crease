@@ -1295,11 +1295,22 @@ async function analyseSheet() {
   };
 }
 
+const PAY = {
+  pro_m: "https://buy.stripe.com/00weVces552p0PHdzT57W00",
+  pro_y: "https://buy.stripe.com/9B6bJ01FjeCZ41T3Zj57W01",
+  prem_m: "https://buy.stripe.com/4gM9AS0BfdyV1TLbrL57W02",
+  prem_y: "https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03",
+};
+// The account id rides along so a payment can be matched to the right player.
+const payUrl = (k) => PAY[k] + (S.user && /^[\w-]{1,200}$/.test(S.user.id) ? "?client_reference_id=" + S.user.id : "");
 function premiumSheet(why) {
+  const b = (k, label, price, hi) => `<a class="btn${hi ? "" : " ghost"}" href="${payUrl(k)}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;text-decoration:none"><span>${label}</span><span>${price}</span></a>`;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Go Premium</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <p class="soft">${why || `You've used your ${FREE_ANALYSES} free AI analyses.`} Premium gives you unlimited AI analysis and speed checks, combined gym plans with "beat last time" targets, plus everything else as it lands.</p>
-  <p class="soft">Premium isn't on sale yet. You're signed up, so you'll be first to hear when it is.</p>
-  <button class="btn" data-close>Sounds good</button>`);
+  <p class="soft">${why || `You've used your ${FREE_ANALYSES} free AI analyses.`} Premium gives you unlimited AI analysis and speed checks, biomechanics, 3D replay and DRS reviews, plus all the gym plans with "beat last time" targets.</p>
+  ${b("prem_m", "Premium monthly", "A$19.99", 1)}${b("prem_y", "Premium yearly", "A$149")}
+  <p class="soft" style="margin:16px 0 0;font-size:14px">Just want the gym plans, game-day primer and pitch map? Pro:</p>
+  ${b("pro_m", "Pro monthly", "A$9.99")}${b("pro_y", "Pro yearly", "A$79")}
+  <p class="note" style="margin-top:14px">Under 18? Ask a parent to pay. Founding member? Enter code <b>FOUNDING20</b> at checkout for 20% off your first year. Payment is handled by Stripe, and your plan is switched on within a day of paying. Cancel any time.</p>`);
 }
 
 // ---------- coach accounts ----------
