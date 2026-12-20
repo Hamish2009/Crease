@@ -1348,12 +1348,28 @@ function contactZone(fr, aspect, arm, heightCm, target) {
   const hipY = (P.lHip.y + P.rHip.y) / 2;
   return { x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: hipY, y1: ankleY + 0.01, foot };
 }
+// Separable 5-tap median (rows then columns) on each colour: cheap, and enough to wipe out net strands.
+function medianImg(src) {
+  return new Promise((res) => { const im = new Image(); im.onload = () => {
+    const w = im.naturalWidth, h = im.naturalHeight, c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d"); g.drawImage(im, 0, 0); const id = g.getImageData(0, 0, w, h), d = id.data, t = new Uint8ClampedArray(d.length);
+    const med = (a, b, c2, e, f) => { const v = [a, b, c2, e, f].sort((x, y) => x - y); return v[2]; };
+    for (let pass = 0; pass < 2; pass++) { const S = pass ? t : d, D = pass ? d : t, step = pass ? w * 4 : 4, lim = pass ? h : w;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4, p = pass ? y : x;
+        for (let ch = 0; ch < 3; ch++) { const at = (k) => S[o + Math.max(-p, Math.min(lim - 1 - p, k)) * step + ch]; D[o + ch] = med(at(-2), at(-1), at(0), at(1), at(2)); }
+        D[o + 3] = 255; } }
+    g.putImageData(id, 0, 0); res(c.toDataURL("image/jpeg", 0.8)); }; im.onerror = () => res(src); im.src = src; });
+}
 function contactMount(box, C, arm) {
   let auto = false, i = C.start || 0, tap = null, tapAt = null, playing = null, target = CP_TARGETS[pref("cpTarget", "pad")] ? pref("cpTarget", "pad") : "pad";
   const inTarget = (fr, t) => { const z = t && contactZone(fr, C.aspect, arm, hCm, target); return !!(z && t.x >= z.x0 && t.x <= z.x1 && t.y >= z.y0 && t.y <= z.y1); };
   const stop = () => { if (playing) { clearInterval(playing); playing = null; } };
+  // "Clear the net": a median filter wipes out thin net strands but keeps the batter, bat and ball.
+  let denet = pref("cpNet", "") === "1"; const clean = {};
+  const frameSrc = (k) => (denet && clean[k]) || C.frames[k].img;
+  const cleanAll = async () => { for (let k = 0; k < C.frames.length; k++) { if (clean[k]) continue; clean[k] = await medianImg(C.frames[k].img); if (k === i && denet) frameOnly(); } };
   // While playing, swap just the picture and the overlay, like a slow-mo replay with the sweet-spot box on it.
-  const frameOnly = () => { const im = box.querySelector("#cpwrap img"), sv = box.querySelector("#cpwrap svg"); if (!im || !sv) return; const fr = C.frames[i]; im.src = fr.img; sv.innerHTML = overlay(fr, i === tapAt ? tap : null); const n = box.querySelector("#cpn"); if (n) n.textContent = `${i + 1} / ${C.frames.length}`; };
+  const frameOnly = () => { const im = box.querySelector("#cpwrap img"), sv = box.querySelector("#cpwrap svg"); if (!im || !sv) return; const fr = C.frames[i]; im.src = frameSrc(i); sv.innerHTML = overlay(fr, i === tapAt ? tap : null); const n = box.querySelector("#cpn"); if (n) n.textContent = `${i + 1} / ${C.frames.length}`; };
   const hCm = num(pref("height", "")) || null;
   const overlay = (fr, tap) => { const res = tap ? contactRead(fr, tap, C.aspect, arm, hCm) : null; return `${(() => { const z = contactZone(fr, C.aspect, arm, hCm, target); if (!z) return "";
           const H = 1000 / C.aspect, inZ = tap && tap.x >= z.x0 && tap.x <= z.x1 && tap.y >= z.y0 && tap.y <= z.y1, c = !tap ? "#F2F5F3" : inZ ? "#C8F031" : "#FF4D4D";
@@ -1370,8 +1386,9 @@ function contactMount(box, C, arm) {
     box.innerHTML = `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:4px">Contact point</h2>
       <p class="soft" style="margin:0 0 10px;font-size:14px">${auto && tap ? "Crease thinks this is the ball. If it's wrong, step to the right frame and tap the ball yourself." : tap ? "Tap again to move it, or pick another frame." : "Find the frame where bat meets ball, then tap the ball. The box is where you want to be hitting it."}</p>
       <div class="f" style="margin:0 0 10px"><span style="font-size:14px">Where do you want to hit it? Move the box:</span><div class="chips" id="cptgt">${Object.entries(CP_TARGETS).map(([k, [l]]) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === target}" style="min-height:40px;padding:0 14px;font-size:14px">${l}</button>`).join("")}</div></div>
+      <label style="display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:14px;min-height:40px;cursor:pointer"><input type="checkbox" id="cpnet" ${denet ? "checked" : ""} style="width:22px;height:22px;accent-color:var(--lime)"> Filmed through a net? Clear it out</label>
       <div id="cpwrap" style="position:relative;touch-action:manipulation;cursor:crosshair;border-radius:14px;overflow:hidden;background:#111">
-        <img src="${fr.img}" alt="Frame ${i + 1} of ${C.frames.length} around contact" style="display:block;width:100%">
+        <img src="${frameSrc(i)}" alt="Frame ${i + 1} of ${C.frames.length} around contact" draggable="false" style="display:block;width:100%;user-select:none;-webkit-user-drag:none;pointer-events:none">
         <svg viewBox="0 0 1000 ${Math.round(1000 / C.aspect)}" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" aria-hidden="true">${overlay(fr, tap)}</svg></div>
       <div style="display:flex;align-items:center;gap:8px;margin-top:10px">
         <button class="btn ghost" id="cpplay" style="flex:none;width:52px;min-height:44px;padding:0" aria-label="${playing ? "Pause" : "Play the shot"}">${playing ? "❚❚" : "▶"}</button>
@@ -1388,11 +1405,12 @@ function contactMount(box, C, arm) {
         <button class="btn" id="cpsave">Save to my contact map</button></div>` : ""}
       <div id="cpmap"></div>
       <p class="note" style="margin:10px 0 0">Rough, from a 2D video filmed side-on.${hCm ? "" : " Add your height in the setup screen for truer centimetres."}</p></div>`;
+    $("cpnet").onchange = (e) => { denet = e.target.checked; setPref("cpNet", denet ? "1" : ""); if (denet) cleanAll(); frameOnly(); };
     document.querySelectorAll("#cptgt .chip").forEach((b) => (b.onclick = () => { target = b.dataset.v; setPref("cpTarget", target); draw(); }));
     $("cpprev").onclick = () => { stop(); i--; tap = null; draw(); };
     $("cpnext").onclick = () => { stop(); i++; tap = null; draw(); };
     $("cpplay").onclick = () => { if (playing) { stop(); if (tap && tapAt !== null) i = tapAt; draw(); return; } tapAt = tap ? i : tapAt; playing = setInterval(() => { if (!document.body.contains(box)) return stop(); i = (i + 1) % C.frames.length; frameOnly(); }, 140); draw(); };
-    $("cpwrap").onclick = (e) => { stop(); auto = false; const b = $("cpwrap").getBoundingClientRect(); tap = { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; tapAt = i; draw(); };
+    $("cpwrap").onpointerup = (e) => { stop(); auto = false; const b = $("cpwrap").getBoundingClientRect(); tap = { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }; tapAt = i; draw(); };
     if ($("cpsave")) $("cpsave").onclick = () => {
       let list = []; try { list = JSON.parse(pref("contacts", "[]")); } catch (x) {}
       list.push({ d: today(), foot: res.foot, cm: res.cm, head: res.headOver ? 1 : 0, tgt: target, inb: inTarget(C.frames[i], tap) ? 1 : 0 }); list = list.slice(-40);
@@ -1400,6 +1418,7 @@ function contactMount(box, C, arm) {
     };
     map();
   };
+  if (denet) cleanAll();
   // Try to find the ball automatically; the batter can still tap to fix it.
   if (window.Analyse && window.Analyse.findBall) window.Analyse.findBall(C, arm).then((b) => { if (!b || tap || !document.body.contains(box)) return; stop(); i = b.i; tap = { x: b.x, y: b.y }; tapAt = i; auto = true; draw(); }).catch(() => {});
   const map = () => {
