@@ -25,8 +25,8 @@
       const x = p[0], y = p[1] - floor, z = p[2];
       const cx = x * Math.cos(yaw) - z * Math.sin(yaw), cz = x * Math.sin(yaw) + z * Math.cos(yaw);
       const cy = y * Math.cos(pitch) - cz * Math.sin(pitch), cz2 = y * Math.sin(pitch) + cz * Math.cos(pitch);
-      const dist = 4.2 + cz2, s = (cv.height * 1.15) / dist;
-      return [cv.width / 2 + cx * s, cv.height * 0.42 + (cy + 0.45) * s * 0.95, dist > 0.15 ? s : -1];
+      const dist = (BAT ? 4.6 : 4.2) + cz2, s = (cv.height * (BAT ? 1.0 : 1.15)) / dist;
+      return [cv.width / 2 + cx * s, cv.height * (BAT ? 0.5 : 0.42) + (cy + 0.45) * s * 0.95, dist > 0.15 ? s : -1];
     };
     // Lay out a cricket pitch around the bowler: run direction from the hips, crease at the front foot at release.
     const mid = (f, a2, b2) => [(f[a2][0] + f[b2][0]) / 2, (f[a2][1] + f[b2][1]) / 2, (f[a2][2] + f[b2][2]) / 2];
@@ -35,6 +35,10 @@
     if (BAT) { const C0 = W3[relI], fj = right ? 27 : 28, bj = right ? 28 : 27; ux = C0[fj][0] - C0[bj][0]; uz = C0[fj][2] - C0[bj][2]; ul = Math.hypot(ux, uz) > 0.1 ? 1 : 0; if (ul) { const l = Math.hypot(ux, uz); ux /= l; uz /= l; } }
     if (ul < 0.25 && !(BAT && ul)) { ux = 1; uz = 0; } else if (!BAT) { ux /= ul; uz /= ul; }
     const px = -uz, pz = ux; // sideways
+    // Camera angles relative to the pitch, so "Side view" is really side-on whichever way the player faced the camera.
+    const base = -Math.atan2(uz, ux), sgn = BAT ? -1 : 1;
+    views = [["Side view", base], ["Front view", base - (Math.PI / 2) * sgn], ["Behind", base + (Math.PI / 2) * sgn], ["3/4 view", base - 0.75 * sgn]];
+    yaw = base - 0.75 * sgn;
     const fr = W3[relI], dot = (p) => p[0] * ux + p[2] * uz, front = dot(fr[27]) > dot(fr[28]) ? fr[27] : fr[28];
     const side = Math.sign(((fr[wrist][0] - mid(fr, 23, 24)[0]) * px + (fr[wrist][2] - mid(fr, 23, 24)[2]) * pz) || 1);
     const at = (along, across, y = floor) => [front[0] + ux * along + px * across, y, front[2] + uz * along + pz * across];
@@ -120,10 +124,10 @@
       const isRel = Math.abs(i - relI) <= 1;
       const parts = [
         { pts: [11, 12, 24, 23], torso: true },
-        { chain: [23, 25, 27], w: BAT ? [0.17, 0.19] : [0.17, 0.125], col: "#ece7d6", pad: BAT }, { chain: [24, 26, 28], w: BAT ? [0.17, 0.19] : [0.17, 0.125], col: "#ece7d6", pad: BAT },
+        { chain: [23, 25, 27], w: BAT ? [0.125, 0.13] : [0.13, 0.095], col: "#ece7d6", pad: BAT }, { chain: [24, 26, 28], w: BAT ? [0.125, 0.13] : [0.13, 0.095], col: "#ece7d6", pad: BAT },
         ...(BAT ? [{ bat: true }] : []),
-        { chain: [27, 29, 31], w: [0.095, 0.085], col: "#fafafa", shoe: true }, { chain: [28, 30, 32], w: [0.095, 0.085], col: "#fafafa", shoe: true },
-        { chain: [11, 13, 15], w: [0.105, 0.085], col: "#f7f5ee", arm: true }, { chain: [12, 14, 16], w: [0.105, 0.085], col: "#f7f5ee", arm: true },
+        { chain: [27, 29, 31], w: [0.07, 0.065], col: "#fafafa", shoe: true }, { chain: [28, 30, 32], w: [0.07, 0.065], col: "#fafafa", shoe: true },
+        { chain: [11, 13, 15], w: [0.08, 0.065], col: "#f7f5ee", arm: true }, { chain: [12, 14, 16], w: [0.08, 0.065], col: "#f7f5ee", arm: true },
       ].map((p) => ({ ...p, z: p.bat ? (() => { const b = batAt(i); return (proj(b.shoulder)[2] + proj(b.toe)[2]) / 2 + 0.5; })() : (p.chain || p.pts).reduce((m, j) => m + Pj(j)[2], 0) / (p.chain || p.pts).length }))
         .sort((x, y) => x.z - y.z);
       const seg = (A, B, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke(); };
@@ -131,14 +135,14 @@
       for (const p of parts) {
         if (p.torso) {
           const q = p.pts.map(Pj), sc = (q[0][2] + q[1][2]) / 2;
-          g.fillStyle = "#f7f5ee"; g.strokeStyle = "#9c9686"; g.lineWidth = 0.05 * sc; g.beginPath(); q.forEach((v, k) => (k ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1]))); g.closePath(); g.stroke(); g.fill();
-          seg(q[0], q[1], 0.11 * sc, "#f7f5ee"); seg(q[3], q[2], 0.13 * sc, "#ece7d6"); // shoulders and hips rounded off
+          g.fillStyle = "#f7f5ee"; g.strokeStyle = "#9c9686"; g.lineWidth = 0.025 * sc; g.beginPath(); q.forEach((v, k) => (k ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1]))); g.closePath(); g.stroke(); g.fill();
+          seg(q[0], q[1], 0.09 * sc, "#f7f5ee"); seg(q[3], q[2], 0.1 * sc, "#ece7d6"); // shoulders and hips rounded off
           continue;
         }
         if (p.bat) { // handle (rubber grip) then the willow blade, wider at the toe
           const b = batAt(i), T = proj(b.top), S = proj(b.shoulder), E = proj(b.toe); if (T[2] <= 0 || E[2] <= 0) continue;
-          seg(T, S, 0.04 * S[2], "#1b1b1b");
-          const dx = E[0] - S[0], dy = E[1] - S[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, w1 = 0.045 * S[2], w2 = 0.055 * E[2];
+          seg(T, S, 0.03 * S[2], "#1b1b1b");
+          const dx = E[0] - S[0], dy = E[1] - S[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, w1 = 0.038 * S[2], w2 = 0.05 * E[2];
           g.fillStyle = "#e3c58f"; g.strokeStyle = "#8a6a3a"; g.lineWidth = 0.008 * S[2];
           g.beginPath(); g.moveTo(S[0] + nx * w1, S[1] + ny * w1); g.lineTo(E[0] + nx * w2, E[1] + ny * w2); g.quadraticCurveTo(E[0] + dx / L * w2 * 0.6, E[1] + dy / L * w2 * 0.6, E[0] - nx * w2, E[1] - ny * w2); g.lineTo(S[0] - nx * w1, S[1] - ny * w1); g.closePath(); g.fill(); g.stroke();
           g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = w1 * 0.5; g.beginPath(); g.moveTo(S[0] + nx * w1 * 0.4, S[1] + ny * w1 * 0.4); g.lineTo(E[0] + nx * w2 * 0.4, E[1] + ny * w2 * 0.4); g.stroke();
@@ -146,12 +150,13 @@
         }
         const q = p.chain.map(Pj), hot = !BAT && p.arm && arm.includes(p.chain[0]);
         const ws = p.w.map((w, k) => w * Math.min(q[k][2], q[k + 1][2]));
-        for (let k = 0; k < 2; k++) seg(q[k], q[k + 1], ws[k] + 0.03 * q[k][2], p.shoe ? "#4a4a4a" : "#9c9686");   // outline
+        for (let k = 0; k < 2; k++) seg(q[k], q[k + 1], ws[k] + 0.016 * q[k][2], p.shoe ? "#4a4a4a" : "#9c9686");   // outline
         for (let k = 0; k < 2; k++) seg(q[k], q[k + 1], ws[k], hot ? "#eef8c9" : p.pad && k === 1 ? "#fbfbf8" : p.col);   // cloth (pads below the knee when batting)
-        if (p.pad) { for (const o of [-0.3, 0, 0.3]) { const dx = q[2][0] - q[1][0], dy = q[2][1] - q[1][1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * ws[1] * o, ny = dx / L * ws[1] * o; seg([q[1][0] + nx + dx * 0.08, q[1][1] + ny + dy * 0.08], [q[2][0] + nx - dx * 0.12, q[2][1] + ny - dy * 0.12], ws[1] * 0.08, "rgba(140,140,130,.55)"); } }
+        if (p.pad) { g.fillStyle = "#fbfbf8"; g.beginPath(); g.arc(q[1][0], q[1][1], ws[1] * 0.62, 0, 7); g.fill(); g.strokeStyle = "rgba(140,140,130,.6)"; g.lineWidth = ws[1] * 0.06; g.stroke();
+          for (const o of [-0.3, 0, 0.3]) { const dx = q[2][0] - q[1][0], dy = q[2][1] - q[1][1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * ws[1] * o, ny = dx / L * ws[1] * o; seg([q[1][0] + nx + dx * 0.08, q[1][1] + ny + dy * 0.08], [q[2][0] + nx - dx * 0.12, q[2][1] + ny - dy * 0.12], ws[1] * 0.08, "rgba(140,140,130,.55)"); } }
         for (let k = 0; k < 2; k++) { const o = ws[k] * 0.22; seg([q[k][0] - o, q[k][1] - o], [q[k + 1][0] - o, q[k + 1][1] - o], ws[k] * 0.28, "rgba(255,255,255,.55)"); } // light from above-left
         if (p.shoe) seg(q[0], q[2], 0.02 * q[2][2], "#2f2f2f"); // sole
-        if (p.arm) { const h = q[2]; g.fillStyle = BAT ? "#f4f4f0" : "#d9b08b"; g.beginPath(); g.arc(h[0], h[1], 0.05 * h[2], 0, 7); g.fill(); }
+        if (p.arm) { const h = q[2]; g.fillStyle = BAT ? "#f4f4f0" : "#d9b08b"; g.beginPath(); g.arc(h[0], h[1], 0.04 * h[2], 0, 7); g.fill(); }
       }
       const wp = proj(f[wrist]);
       if (!BAT && (isRel || Math.abs(i - relI) <= 2)) { g.fillStyle = "#c0262d"; g.beginPath(); g.arc(wp[0], wp[1] - 0.05 * wp[2], 0.04 * wp[2], 0, 7); g.fill(); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 0.008 * wp[2]; g.beginPath(); g.arc(wp[0], wp[1] - 0.05 * wp[2], 0.04 * wp[2], -0.6, 0.9); g.stroke(); }
