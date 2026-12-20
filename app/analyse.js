@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=117";
+import { trackBall } from "./ball.js?v=118";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -192,7 +192,7 @@ async function analyseInner(file, opts, progress) {
   // A fast arm moves a long way between frames, so more frames means a truer release and landing.
   progress("Loading the detailed tracker…", 0.5);
   try { det = await Promise.race([getLandmarker("full"), new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 45000))]); } catch (e) { det = lm; }
-  const frames = [], t0 = Math.max(segT0, tr - (bat ? 0.4 : spd ? 0.5 : 0.7)), t1 = Math.min(segT1, tr + (bat ? 0.8 : spd ? 0.75 : 0.45));
+  const frames = [], t0 = Math.max(segT0, tr - (bat ? 0.4 : spd ? 0.5 : 0.7)), t1 = Math.min(segT1, tr + (bat ? 1.4 : spd ? 0.75 : 0.45));
   const step = Math.max(1 / Math.min(fps, 120), (t1 - t0) / 90); // at most about 90 frames, so phones stay quick
   if (!bat) cap = []; // small grey copies of each frame, to find the ball after release
   for (let t = t0; t <= t1 + 1e-6; t += step) {
@@ -213,7 +213,7 @@ async function analyseInner(file, opts, progress) {
     if (real.length) { res.tips = res.tips.filter((t) => t[0] !== "Solid action").concat(real).slice(0, 4); }
   }
   try { res.image = await snapshot(v, frames[res.releaseIdx], res, W, H, opts); } catch (e) { res.image = ""; }
-  if (bat) try { res.contact = await contactFrames(v, frames, res.releaseIdx, W, H); } catch (e) { /* contact point is a bonus */ }
+  if (bat) try { res.contact = await contactFrames(v, frames, res.releaseIdx, W, H, dur); } catch (e) { /* contact point is a bonus */ }
   cleanup();
   return res;
 }
@@ -582,22 +582,24 @@ async function snapshot(v, frame, res, W, H, opts) {
 
 // Plain frames around contact, with where the feet, knees, hips and head are, so the batter can pick the
 // exact contact frame and tap the ball. Points are 0..1 of the picture's width and height.
-async function contactFrames(v, frames, hit, W, H) {
-  // Every analysed frame of the shot (backlift to follow-through), so the real moment of contact is always there.
-  const pick = frames.map((f, i) => i);
-  const posed = (i) => { for (let d = 0; d < frames.length; d++) { if (frames[i - d] && frames[i - d].p) return frames[i - d]; if (frames[i + d] && frames[i + d].p) return frames[i + d]; } return frames[i]; };
-  let idx = pick; if (idx.length > 40) { const n = idx.length; idx = Array.from({ length: 40 }, (_, k) => pick[Math.round(k * (n - 1) / 39)]); }
-  if (!idx.includes(hit)) { idx.push(hit); idx.sort((a, b) => a - b); }
-  const sc = Math.min(1, 560 / Math.max(W, H)), c = document.createElement("canvas");
+async function contactFrames(v, frames, hit, W, H, dur) {
+  // Every frame of the clip (30 a second), up to 5 seconds around the shot, so the batter can stop on the exact
+  // moment the bat meets the ball. Body points come from the nearest analysed frame.
+  const posed = frames.filter((f) => f.p); if (!posed.length) return null;
+  const tH = frames[hit].t, span = Math.min(dur || 5, 5), tA = Math.max(0, Math.min((dur || tH + 2.5) - span, tH - span / 2)), times = [];
+  for (let t = tA; t <= tA + span + 1e-6 && t < (dur || Infinity); t += 1 / 30) times.push(t);
+  const sc = Math.min(1, 480 / Math.max(W, H)), c = document.createElement("canvas");
   c.width = Math.round(W * sc); c.height = Math.round(H * sc); const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
-  const out = [];
-  for (const i of idx) {
-    const f = frames[i]; await seek(v, f.t); g.drawImage(v, 0, 0, c.width, c.height);
-    const pf = f.p ? f : posed(i), src = pf.raw || pf.p, pt = (j) => ({ x: +(src[j].x * H / W).toFixed(4), y: +src[j].y.toFixed(4), vis: +(src[j].vis || 0).toFixed(2) });
+  const out = []; let start = 0, bestD = Infinity;
+  for (const t of times) {
+    await seek(v, t); g.drawImage(v, 0, 0, c.width, c.height);
+    let pf = posed[0]; for (const f of posed) if (Math.abs(f.t - t) < Math.abs(pf.t - t)) pf = f;
+    const src = pf.raw || pf.p, pt = (j) => ({ x: +(src[j].x * H / W).toFixed(4), y: +src[j].y.toFixed(4), vis: +(src[j].vis || 0).toFixed(2) });
     const pts = {}; for (const [k, j] of Object.entries(L)) pts[k] = pt(j);
-    out.push({ t: +f.t.toFixed(3), img: c.toDataURL("image/jpeg", 0.75), pts });
+    if (Math.abs(t - tH) < bestD) { bestD = Math.abs(t - tH); start = out.length; }
+    out.push({ t: +t.toFixed(3), img: c.toDataURL("image/jpeg", 0.72), pts });
   }
-  return { aspect: W / H, frames: out, start: Math.max(0, idx.indexOf(hit)) };
+  return { aspect: W / H, frames: out, start };
 }
 
 // Ball finder for the contact point: a general object detector looking for a "sports ball" in a zoomed-in
@@ -611,11 +613,69 @@ async function getBallDetector() {
   ballDet = await ObjectDetector.createFromOptions(files, { baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite" }, runningMode: "IMAGE", scoreThreshold: 0.12, maxResults: 5, categoryAllowlist: ["sports ball"] });
   return ballDet;
 }
+// Fast balls are a blurry streak, not a round ball, so look for that first: something that suddenly appears
+// (brighter or redder than the frames either side), white or red, off the batter's body, close to the bat.
+// The body is masked out using the tracked joints, so white sleeves and pads don't count.
+async function findStreak(C, arm) {
+  const right = arm !== "left", n = C.frames.length; if (n < 3) return null;
+  const tS = C.frames[C.start || 0].t, near = (k) => Math.abs(C.frames[k].t - tS) <= 0.7;
+  const load = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  const first = await load(C.frames[0].img), W = Math.min(360, first.naturalWidth), H = Math.round(W * first.naturalHeight / first.naturalWidth);
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d", { willReadFrequently: true });
+  const px = []; for (let k = 0; k < n; k++) { if (!(near(k) || near(Math.max(0, k - 1)) || near(Math.min(n - 1, k + 1)))) { px.push(null); continue; } g.drawImage(await load(C.frames[k].img), 0, 0, W, H); px.push(g.getImageData(0, 0, W, H).data); }
+  const distSeg = (x, y, a, b) => { const vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((x - a.x) * vx + (y - a.y) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(x - (a.x + vx * t), y - (a.y + vy * t)); };
+  const hits = [];
+  for (let k = 1; k < n - 1; k++) {
+    if (!near(k) || !px[k - 1] || !px[k] || !px[k + 1]) continue;
+    const P = C.frames[k].pts, toPx = (q) => ({ x: q.x * W, y: q.y * H });
+    const J = {}; for (const key in P) J[key] = toPx(P[key]);
+    const ankY = Math.max(J.lAn.y, J.rAn.y), bodyH = (ankY - J.nose.y) * 1.06; if (!(bodyH > 20)) continue;
+    const hands = { x: (J.lWr.x + J.rWr.x) / 2, y: (J.lWr.y + J.rWr.y) / 2 }, front = right ? J.lAn : J.rAn, fKn = right ? J.lKn : J.rKn;
+    const batEnd = { x: hands.x + (fKn.x - hands.x) * 1.3, y: hands.y + (fKn.y - hands.y) * 1.3 };
+    const limbs = [[J.lSh, J.lEl], [J.lEl, J.lWr], [J.rSh, J.rEl], [J.rEl, J.rWr], [J.lHip, J.lKn], [J.lKn, J.lAn], [J.rHip, J.rKn], [J.rKn, J.rAn], [J.lSh, J.lHip], [J.rSh, J.rHip], [J.lSh, J.rSh], [J.lHip, J.rHip]];
+    const armR = bodyH * 0.055, legR = bodyH * 0.075, headR = bodyH * 0.09;
+    const A = px[k - 1], B = px[k], D = px[k + 1], mask = new Uint8Array(W * H);
+    const x0 = Math.max(0, Math.floor(Math.min(hands.x, batEnd.x, front.x) - bodyH * 0.45)), x1 = Math.min(W - 1, Math.ceil(Math.max(hands.x, batEnd.x, front.x) + bodyH * 0.45));
+    const y0 = Math.max(0, Math.floor(hands.y - bodyH * 0.25)), y1 = Math.min(H - 1, Math.ceil(ankY + bodyH * 0.05));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const o = (y * W + x) * 4, r = B[o], gg = B[o + 1], b = B[o + 2];
+      const dA = Math.abs(r - A[o]) + Math.abs(gg - A[o + 1]) + Math.abs(b - A[o + 2]), dD = Math.abs(r - D[o]) + Math.abs(gg - D[o + 1]) + Math.abs(b - D[o + 2]);
+      if (Math.min(dA, dD) < 60) continue;
+      const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), white = mx > 150 && mx - mn < 70, red = r > 110 && r > gg * 1.6 && r > b * 1.4;
+      if (!white && !red) continue;
+      if (Math.hypot(x - J.nose.x, y - J.nose.y) < headR) continue;
+      let body = false; for (let li = 0; li < limbs.length && !body; li++) body = distSeg(x, y, limbs[li][0], limbs[li][1]) < (li < 4 ? armR : legR);
+      if (body) continue;
+      mask[y * W + x] = 1;
+    }
+    // connected blobs
+    const seen = new Uint8Array(W * H), stack = [];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const id = y * W + x; if (!mask[id] || seen[id]) continue;
+      let cnt = 0, sx = 0, sy = 0, minx = x, maxx = x, miny = y, maxy = y; stack.push(id); seen[id] = 1;
+      while (stack.length) { const c = stack.pop(), cx = c % W, cy = (c / W) | 0; cnt++; sx += cx; sy += cy; if (cx < minx) minx = cx; if (cx > maxx) maxx = cx; if (cy < miny) miny = cy; if (cy > maxy) maxy = cy;
+        for (const nb of [c - 1, c + 1, c - W, c + W]) if (nb >= 0 && nb < W * H && mask[nb] && !seen[nb]) { seen[nb] = 1; stack.push(nb); } }
+      const long = Math.max(maxx - minx, maxy - miny) + 1;
+      if (cnt < 3 || cnt > bodyH * bodyH * 0.02 || long > bodyH * 0.4) continue;
+      const cx = sx / cnt, cy = sy / cnt, nearBat = distSeg(cx, cy, hands, batEnd) / bodyH;
+      if (nearBat > 0.22) continue;
+      hits.push({ k, x: cx / W, y: cy / H, near: nearBat, size: cnt });
+    }
+  }
+  if (!hits.length) return null;
+  // A real ball shows up in neighbouring frames too, moving; a one-off flicker doesn't.
+  for (const h of hits) h.support = hits.filter((o) => Math.abs(o.k - h.k) === 1 && Math.hypot((o.x - h.x) * C.aspect, o.y - h.y) < 0.25).length;
+  hits.sort((a, b) => (b.support > 0) - (a.support > 0) || a.near - b.near);
+  const best = hits[0];
+  return { i: best.k, x: best.x, y: best.y, how: "streak", conf: best.support > 0 ? "ok" : "low" };
+}
 export async function findBall(C, arm) {
+  try { const s = await findStreak(C, arm); if (s && s.conf === "ok") return s; } catch (e) {}
   const det = await getBallDetector(), right = arm !== "left", A = C.aspect, hits = [];
   const load = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
   const cv = document.createElement("canvas"); cv.width = cv.height = 384; const g = cv.getContext("2d");
+  const tS = C.frames[C.start || 0].t;
   for (let k = 0; k < C.frames.length; k++) {
+    if (Math.abs(C.frames[k].t - tS) > 0.7) continue;
     const fr = C.frames[k], P = fr.pts, im = await load(fr.img), W = im.naturalWidth, H = im.naturalHeight;
     const front = right ? P.lAn : P.rAn, ankleY = Math.max(P.lAn.y, P.rAn.y), bodyH = (ankleY - P.nose.y) * 1.06;
     if (!(bodyH > 0.15)) continue;

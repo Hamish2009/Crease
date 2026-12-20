@@ -1335,7 +1335,9 @@ function contactRead(fr, tap, aspect, arm, heightCm) {
     else if (cm <= 25) { verdict = "Under your eyes beside your back foot. Nice and late, which is exactly right off the back foot against spin."; grade = "good"; }
     else { verdict = "In front of you off the back foot. Go deeper in the crease and let it come to you, so you can play it late."; grade = "ok"; }
   }
-  return { foot, cm, headOver: head < 0.08, level, verdict, grade };
+  const fHip = right ? P.lHip : P.rHip, ang = (A, B, C2) => { const ux = (A.x - B.x) * aspect, uy = A.y - B.y, vx = (C2.x - B.x) * aspect, vy = C2.y - B.y; return Math.round(Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / ((Math.hypot(ux, uy) * Math.hypot(vx, vy)) || 1)))) * 180 / Math.PI); };
+  const knee = ang(fHip, fKn, front), strideCm = Math.round(Math.abs(front.x - back.x) * aspect * cmPer);
+  return { foot, cm, headOver: head < 0.08, level, verdict, grade, knee, strideCm };
 }
 // The sweet spot against spin, as a box on the frame: alongside the front pad (or beside the back foot),
 // from the ground up to hip height. Same ranges as contactRead's "good" verdicts.
@@ -1372,7 +1374,7 @@ function contactMount(box, C, arm) {
   const frameSrc = (k) => (denet && clean[k]) || C.frames[k].img;
   const cleanAll = async () => { for (let k = 0; k < C.frames.length; k++) { if (clean[k]) continue; clean[k] = await medianImg(C.frames[k].img); if (k === i && denet) frameOnly(); } };
   // While playing, swap just the picture and the overlay, like a slow-mo replay with the sweet-spot box on it.
-  const frameOnly = () => { const im = box.querySelector("#cpwrap img"), sv = box.querySelector("#cpwrap svg"); if (!im || !sv) return; const fr = C.frames[i]; im.src = frameSrc(i); sv.innerHTML = overlay(fr, i === tapAt ? tap : null); const n = box.querySelector("#cpn"); if (n) n.textContent = `${i + 1} / ${C.frames.length}`; };
+  const frameOnly = () => { const im = box.querySelector("#cpwrap img"), sv = box.querySelector("#cpwrap svg"); if (!im || !sv) return; const fr = C.frames[i]; im.src = frameSrc(i); sv.innerHTML = overlay(fr, i === tapAt ? tap : null); const n = box.querySelector("#cpn"); if (n) n.textContent = `${i + 1} / ${C.frames.length}`; const sc = box.querySelector("#cpscrub"); if (sc) sc.value = i; };
   const hCm = num(pref("height", "")) || null;
   const overlay = (fr, tap) => { const res = tap ? contactRead(fr, tap, C.aspect, arm, hCm) : null; return `${(() => { const z = contactZone(fr, C.aspect, arm, hCm, target); if (!z) return "";
           const H = 1000 / C.aspect, inZ = tap && tap.x >= z.x0 && tap.x <= z.x1 && tap.y >= z.y0 && tap.y <= z.y1, c = !tap ? "#F2F5F3" : inZ ? "#C8F031" : "#FF4D4D";
@@ -1386,14 +1388,15 @@ function contactMount(box, C, arm) {
   const draw = () => {
     const fr = C.frames[i], res = tap ? contactRead(fr, tap, C.aspect, arm, hCm) : null;
     const col = res ? { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" }[res.grade] : "var(--lime)";
-    box.innerHTML = `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:4px">Contact point</h2>
-      <p class="soft" style="margin:0 0 10px;font-size:14px">${auto && tap ? "Crease thinks this is the ball. If it's wrong, step to the right frame and tap the ball yourself." : tap ? "Tap again to move it, or pick another frame." : "Find the frame where bat meets ball, then tap the ball. The box is where you want to be hitting it."}</p>
+    box.innerHTML = `<div class="card" style="background:var(--s1)"><h2 style="margin-bottom:4px">Contact point · shot analysis</h2>
+      <p class="soft" style="margin:0 0 10px;font-size:14px">${auto && tap ? "Crease thinks this is the ball. If it's wrong, step to the right frame and tap the ball yourself." : tap ? "Tap again to move it, or pick another frame." : "Drag the slider to the frame where bat meets ball, then tap the ball. You'll get your shot analysis at that moment."}</p>
       <div class="f" style="margin:0 0 10px"><span style="font-size:14px">Where do you want to hit it? Move the box:</span><div class="chips" id="cptgt">${Object.entries(CP_TARGETS).map(([k, [l]]) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === target}" style="min-height:40px;padding:0 14px;font-size:14px">${l}</button>`).join("")}</div></div>
       <label style="display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:14px;min-height:40px;cursor:pointer"><input type="checkbox" id="cpnet" ${denet ? "checked" : ""} style="width:22px;height:22px;accent-color:var(--lime)"> Filmed through a net? Clear it out</label>
       <div id="cpwrap" style="position:relative;touch-action:manipulation;cursor:crosshair;border-radius:14px;overflow:hidden;background:#111">
         <img src="${frameSrc(i)}" alt="Frame ${i + 1} of ${C.frames.length} around contact" draggable="false" style="display:block;width:100%;user-select:none;-webkit-user-drag:none;pointer-events:none">
         <svg viewBox="0 0 1000 ${Math.round(1000 / C.aspect)}" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" aria-hidden="true">${overlay(fr, tap)}</svg></div>
-      <div style="display:flex;align-items:center;gap:8px;margin-top:10px">
+      <input type="range" id="cpscrub" min="0" max="${C.frames.length - 1}" value="${i}" aria-label="Scrub to the moment of contact" style="width:100%;accent-color:var(--lime);margin:10px 0 0">
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
         <button class="btn ghost" id="cpplay" style="flex:none;width:52px;min-height:44px;padding:0" aria-label="${playing ? "Pause" : "Play the shot"}">${playing ? "❚❚" : "▶"}</button>
         <button class="btn ghost" id="cpprev" style="flex:1;min-height:44px" ${i === 0 ? "disabled" : ""} aria-label="Earlier frame">◀</button>
         <span class="muted" id="cpn" style="font-size:13px;white-space:nowrap">${i + 1} / ${C.frames.length}</span>
@@ -1404,12 +1407,16 @@ function contactMount(box, C, arm) {
         <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0"><b>Contact</b><b style="color:${target === "pad" ? col : inTarget(fr, tap) ? "var(--lime)" : "var(--coral)"};text-align:right">${Math.abs(res.cm) < 5 ? "Level with" : `About ${Math.abs(res.cm)} cm ${res.cm > 0 ? "in front of" : "behind"}`} your ${res.foot} foot</b></div>
         <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0"><b>Head over the ball</b><b style="color:${res.headOver ? "var(--lime)" : "var(--coral)"}">${res.headOver ? "Yes" : "No"}</b></div>
         <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0"><b>Height</b><b>${res.level}</b></div>
+        <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0"><b>Front knee</b><b style="color:${res.knee <= 165 ? "var(--lime)" : "var(--gold)"}">${res.knee}° ${res.knee <= 165 ? "· bent into it" : "· quite straight"}</b></div>
+        <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0"><b>Stride</b><b>About ${res.strideCm} cm</b></div>
         <p class="soft" style="margin:8px 0 10px">${esc(target === "pad" ? res.verdict : (() => { const z = contactZone(fr, C.aspect, arm, hCm, target); if (inTarget(fr, tap)) return `Right in your box. That's ${CP_TARGETS[target][1]}, where you wanted it.`; if (z && (tap.y < z.y0 || tap.y > z.y1)) return "Your contact is above or below your box. Check you tapped the ball, not the bat handle."; const mid = (z.x0 + z.x1) / 2, P = fr.pts, right = arm !== "left", dir = Math.sign((right ? P.lAn : P.rAn).x - (right ? P.rAn : P.lAn).x) || 1; return (tap.x - mid) * dir > 0 ? "You're hitting it earlier than your box, further out in front. Wait for it a fraction longer." : "You're hitting it later than your box, closer to your body. Get your front foot to the ball and meet it earlier."; })())}${res.headOver ? "" : " Your head's not over it, so get your eyes over the line of the ball."}</p>
         <button class="btn" id="cpsave">Save to my contact map</button></div>` : ""}
       <div id="cpmap"></div>
       <p class="note" style="margin:10px 0 0">Rough, from a 2D video filmed side-on.${hCm ? "" : " Add your height in the setup screen for truer centimetres."}</p></div>`;
     $("cpnet").onchange = (e) => { denet = e.target.checked; setPref("cpNet", denet ? "1" : ""); if (denet) cleanAll(); frameOnly(); };
     document.querySelectorAll("#cptgt .chip").forEach((b) => (b.onclick = () => { target = b.dataset.v; setPref("cpTarget", target); draw(); }));
+    $("cpscrub").oninput = (e) => { stop(); i = +e.target.value; tap = null; auto = false; frameOnly(); const n = box.querySelector("#cpn"); if (n) n.textContent = `${i + 1} / ${C.frames.length}`; };
+    $("cpscrub").onchange = () => draw();
     $("cpprev").onclick = () => { stop(); i--; tap = null; draw(); };
     $("cpnext").onclick = () => { stop(); i++; tap = null; draw(); };
     $("cpplay").onclick = () => { if (playing) { stop(); if (tap && tapAt !== null) i = tapAt; draw(); return; } tapAt = tap ? i : tapAt; playing = setInterval(() => { if (!document.body.contains(box)) return stop(); i = (i + 1) % C.frames.length; frameOnly(); }, 140); draw(); };
