@@ -3,7 +3,8 @@
   const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [27, 31], [27, 29], [24, 26], [26, 28], [28, 32], [28, 30]];
   const LIME = "#C8F031", INK = "#F2F5F3", MUT = "#56605a";
   function mount(el, P) {
-    const arm = P.arm === "left" ? [11, 13, 15] : [12, 14, 16], wrist = arm[2];
+    const BAT = P.mode === "bat", right = P.arm !== "left";
+    const arm = BAT ? (right ? [11, 13, 15] : [12, 14, 16]) : P.arm === "left" ? [11, 13, 15] : [12, 14, 16], wrist = arm[2];
     const N = P.t.length, relI = Math.max(0, P.t.findIndex((t) => t >= (P.tRel ?? P.t[(N / 2) | 0])));
     // Smooth the 3D points a little over time (tracking is jittery in depth).
     const W3 = P.w.map((f, i) => f.map((p, j) => { const a = P.w[Math.max(0, i - 1)][j], b = P.w[Math.min(N - 1, i + 1)][j]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4, (a[2] + 2 * p[2] + b[2]) / 4]; }));
@@ -12,11 +13,11 @@
     el.innerHTML = `<div style="position:relative;border-radius:18px;overflow:hidden;background:#8fc3ea;touch-action:none">
       <canvas style="display:block;width:100%;aspect-ratio:4/5"></canvas>
       <div class="r3lab" style="position:absolute;left:12px;top:10px;font-weight:800;font-size:12px;letter-spacing:.1em;color:#0b2a40;background:rgba(255,255,255,.7);border-radius:10px;padding:3px 8px">3D REPLAY · DRAG TO SPIN</div>
-      <div class="r3rel" style="position:absolute;right:12px;top:8px;font-weight:900;font-size:14px;color:#000;background:${LIME};border-radius:12px;padding:4px 10px;display:none">RELEASE</div></div>
-      <input class="r3scrub" type="range" min="0" max="${N - 1}" value="0" aria-label="Scrub through the action" style="width:100%;accent-color:${LIME};margin:10px 0 4px">
+      <div class="r3rel" style="position:absolute;right:12px;top:8px;font-weight:900;font-size:14px;color:#000;background:${LIME};border-radius:12px;padding:4px 10px;display:none">${BAT ? "CONTACT" : "RELEASE"}</div></div>
+      <input class="r3scrub" type="range" min="0" max="${N - 1}" value="0" aria-label="Scrub through the ${BAT ? "shot" : "action"}" style="width:100%;accent-color:${LIME};margin:10px 0 4px">
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
         <button class="btn ghost r3play" style="min-height:44px;padding:0">▶ Play</button><button class="btn ghost r3spd" style="min-height:44px;padding:0">Slow-mo</button>
-        <button class="btn ghost r3rl" style="min-height:44px;padding:0">Release</button><button class="btn ghost r3view" style="min-height:44px;padding:0">Side view</button></div>`;
+        <button class="btn ghost r3rl" style="min-height:44px;padding:0">${BAT ? "Contact" : "Release"}</button><button class="btn ghost r3view" style="min-height:44px;padding:0">Side view</button></div>`;
     const cv = el.querySelector("canvas"), g = cv.getContext("2d"), scrub = el.querySelector(".r3scrub");
     let yaw = -1.1, pitch = 0.18, i = 0, playing = false, slow = true, last = 0, raf = 0, views = [["Side view", -Math.PI / 2], ["Front view", 0], ["Behind", Math.PI], ["3/4 view", -1.1]], vi = 0;
     const size = () => { const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); };
@@ -30,12 +31,19 @@
     // Lay out a cricket pitch around the bowler: run direction from the hips, crease at the front foot at release.
     const mid = (f, a2, b2) => [(f[a2][0] + f[b2][0]) / 2, (f[a2][1] + f[b2][1]) / 2, (f[a2][2] + f[b2][2]) / 2];
     const h0 = mid(W3[0], 23, 24), h1 = mid(W3[N - 1], 23, 24);
-    let ux = h1[0] - h0[0], uz = h1[2] - h0[2]; const ul = Math.hypot(ux, uz); if (ul < 0.25) { ux = 1; uz = 0; } else { ux /= ul; uz /= ul; }
+    let ux = h1[0] - h0[0], uz = h1[2] - h0[2]; let ul = Math.hypot(ux, uz);
+    if (BAT) { const C0 = W3[relI], fj = right ? 27 : 28, bj = right ? 28 : 27; ux = C0[fj][0] - C0[bj][0]; uz = C0[fj][2] - C0[bj][2]; ul = Math.hypot(ux, uz) > 0.1 ? 1 : 0; if (ul) { const l = Math.hypot(ux, uz); ux /= l; uz /= l; } }
+    if (ul < 0.25 && !(BAT && ul)) { ux = 1; uz = 0; } else if (!BAT) { ux /= ul; uz /= ul; }
     const px = -uz, pz = ux; // sideways
     const fr = W3[relI], dot = (p) => p[0] * ux + p[2] * uz, front = dot(fr[27]) > dot(fr[28]) ? fr[27] : fr[28];
     const side = Math.sign(((fr[wrist][0] - mid(fr, 23, 24)[0]) * px + (fr[wrist][2] - mid(fr, 23, 24)[2]) * pz) || 1);
     const at = (along, across, y = floor) => [front[0] + ux * along + px * across, y, front[2] + uz * along + pz * across];
-    const sx = 0.38 * side; // stumps sit just to the bowling-arm side of the bowler
+    const sx = BAT ? -0.25 * (right ? 1 : -1) * side : 0.38 * side; // stumps sit just to the bowling-arm side of the bowler (behind the batter's legs when batting)
+    // The bat: along the line from the top hand to the bottom hand's knuckles, smoothed over time.
+    const batDir = W3.map((f) => { const top = right ? 15 : 16, bot = right ? 16 : 15, kn = [(f[bot + 4][0] + f[bot + 2][0]) / 2, (f[bot + 4][1] + f[bot + 2][1]) / 2, (f[bot + 4][2] + f[bot + 2][2]) / 2];
+      const v = [kn[0] - f[top][0], kn[1] - f[top][1], kn[2] - f[top][2]]; const l = Math.hypot(...v) || 1; return v.map((c) => c / l); });
+    const batD = batDir.map((v, k) => { const a = batDir[Math.max(0, k - 2)], b = batDir[Math.min(N - 1, k + 2)], c = [a[0] + 2 * v[0] + b[0], a[1] + 2 * v[1] + b[1], a[2] + 2 * v[2] + b[2]], l = Math.hypot(...c) || 1; return c.map((x) => x / l); });
+    const batAt = (k) => { const f = W3[k], hands = mid(f, 15, 16), d2 = batD[k]; return { top: [hands[0] - d2[0] * 0.18, hands[1] - d2[1] * 0.18, hands[2] - d2[2] * 0.18], shoulder: [hands[0] + d2[0] * 0.12, hands[1] + d2[1] * 0.12, hands[2] + d2[2] * 0.12], toe: [hands[0] + d2[0] * 0.72, hands[1] + d2[1] * 0.72, hands[2] + d2[2] * 0.72] }; };
     // Biomechanics at release, from the 3D body (y points down in the tracking, so "up" is -y).
     const ang = (A, B, C) => { const u = [A[0] - B[0], A[1] - B[1], A[2] - B[2]], v = [C[0] - B[0], C[1] - B[1], C[2] - B[2]]; const c = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1); return Math.round((Math.acos(Math.max(-1, Math.min(1, c))) * 180) / Math.PI); };
     const BIO = (() => {
@@ -49,8 +57,26 @@
       const relH = Math.round(((floor - R0[arm[2]][1]) / tall) * 100), stride = Math.round((Math.hypot(R0[27][0] - R0[28][0], R0[27][2] - R0[28][2]) / tall) * 100);
       return { knee, kneeJ, elbow, lean, sep: Math.round(sep), relH, stride };
     })();
+    const BIOB = BAT ? (() => {
+      const R0 = W3[relI], fj = right ? 27 : 28, bj = right ? 28 : 27, fk = right ? 25 : 26, fh = right ? 23 : 24;
+      const knee = ang(R0[fh], R0[fk], R0[fj]);
+      let tall = 0; for (const F of W3) tall = Math.max(tall, floor - F[0][1]); tall = (tall || 1.6) + 0.1;
+      const headPast = Math.round((dot(R0[0]) - dot(R0[fk])) * 100); // cm the head is ahead of (+) or behind (-) the front knee
+      const stride = Math.round((Math.hypot(R0[fj][0] - R0[bj][0], R0[fj][2] - R0[bj][2]) / tall) * 100);
+      const d2 = batD[relI], batTilt = Math.round((Math.acos(Math.max(-1, Math.min(1, d2[1]))) * 180) / Math.PI); // 0 = bat hanging straight down
+      const hm = mid(R0, 23, 24), smid = mid(R0, 11, 12), tv = [smid[0] - hm[0], -(smid[1] - hm[1]), smid[2] - hm[2]];
+      const lean = Math.round((Math.acos(Math.max(-1, Math.min(1, tv[1] / (Math.hypot(...tv) || 1)))) * 180) / Math.PI);
+      return { knee, kneeJ: fk, headPast, stride, batTilt, lean };
+    })() : null;
     const rate = (v, good, ok, hi) => (hi ? (v >= good ? "g" : v >= ok ? "o" : "b") : (v <= good ? "g" : v <= ok ? "o" : "b"));
-    const tiles = [
+    const tiles = BAT ? [
+      ["Front knee", BIOB.knee + "°", BIOB.knee <= 160 && BIOB.knee >= 120 ? "g" : "o", BIOB.knee > 160 ? "Quite straight: bend it to get down to the ball" : BIOB.knee < 120 ? "Very bent: you may be over-reaching" : "Nicely bent, weight going into the shot"],
+      ["Head vs front knee", (BIOB.headPast >= 0 ? "+" : "") + BIOB.headPast + " cm", BIOB.headPast >= -5 ? "g" : BIOB.headPast >= -15 ? "o" : "b", BIOB.headPast >= -5 ? "Head over or past the knee: in control" : "Head behind the knee: you're falling away"],
+      ["Bat angle", BIOB.batTilt + "°", BIOB.batTilt <= 25 ? "g" : BIOB.batTilt <= 45 ? "o" : "b", BIOB.batTilt <= 25 ? "Straight bat at contact" : "Bat angled: fine for cuts and pulls, not drives"],
+      ["Stride length", BIOB.stride + "%", BIOB.stride >= 30 && BIOB.stride <= 60 ? "g" : "o", "of your height"],
+      ["Side lean", BIOB.lean + "°", BIOB.lean <= 30 ? "g" : "o", BIOB.lean <= 30 ? "Balanced and tall" : "Leaning over: check your balance"],
+      ["Bat path", "Shown", "g", "The lime trail is the bat's toe through the shot"],
+    ] : [
       ["Front knee", BIO.knee + "°", rate(BIO.knee, 165, 150, true), BIO.knee >= 165 ? "Braced: great for pace" : BIO.knee >= 150 ? "A bit soft: brace harder" : "Collapsing: losing pace"],
       ["Bowling elbow", BIO.elbow + "°", rate(BIO.elbow, 165, 155, true), BIO.elbow >= 165 ? "Nice and straight" : "Bent at release: worth a coach's eye"],
       ["Side bend", BIO.lean + "°", rate(BIO.lean, 25, 40, false), BIO.lean <= 25 ? "Tall and stable" : BIO.lean <= 40 ? "Some lean: watch your back" : "Big lean: linked to back stress"],
@@ -60,7 +86,7 @@
     ];
     const dotc = { g: "#46D17A", o: "#F5C451", b: "#FF7A59" };
     el.insertAdjacentHTML("beforeend", `<div style="margin-top:12px;border-radius:16px;background:var(--s1,#101413);padding:12px">
-      <div style="font-weight:800;font-size:12px;letter-spacing:.1em;color:#8A8F98;margin-bottom:8px">BIOMECHANICS AT RELEASE</div>
+      <div style="font-weight:800;font-size:12px;letter-spacing:.1em;color:#8A8F98;margin-bottom:8px">${BAT ? "AT CONTACT" : "BIOMECHANICS AT RELEASE"}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${tiles.map(([l, v, r, tip]) => `<div style="background:rgba(255,255,255,.04);border-radius:12px;padding:10px"><div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#9aa59f;font-weight:700"><i style="width:8px;height:8px;border-radius:50%;background:${dotc[r]};display:inline-block"></i>${l}</div><div style="font-size:22px;font-weight:900;margin:2px 0">${v}</div><div style="font-size:12px;color:#c9d1cc;line-height:1.3">${tip}</div></div>`).join("")}</div>
       <p style="font-size:12px;color:#8A8F98;margin:8px 0 0">Estimates from one phone camera, so treat them as a guide. Film side-on, full body in shot, for the best numbers.</p></div>`);
     const draw = () => {
@@ -88,16 +114,17 @@
       g.lineCap = "round";
       for (const [u, v] of BONES) line([f[u][0], floor, f[u][2]], [f[v][0], floor, f[v][2]], 14, "rgba(20,40,20,.09)");
       // bowling hand path so far
-      for (let k = Math.max(1, i - 40); k <= i; k++) { const p0 = proj(W3[k - 1][wrist]), p1 = proj(W3[k][wrist]); g.strokeStyle = `rgba(200,240,49,${0.2 + 0.75 * (1 - (i - k) / 40)})`; g.lineWidth = 5 * d; g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); }
+      for (let k = Math.max(1, i - 40); k <= i; k++) { const p0 = proj(BAT ? batAt(k - 1).toe : W3[k - 1][wrist]), p1 = proj(BAT ? batAt(k).toe : W3[k][wrist]); g.strokeStyle = `rgba(200,240,49,${0.2 + 0.75 * (1 - (i - k) / 40)})`; g.lineWidth = 5 * d; g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke(); }
       // the bowler in whites: shaped limbs (thick thighs, slimmer shins and forearms), drawn back to front
       const Pj = (j) => proj(f[j]);
       const isRel = Math.abs(i - relI) <= 1;
       const parts = [
         { pts: [11, 12, 24, 23], torso: true },
-        { chain: [23, 25, 27], w: [0.17, 0.125], col: "#ece7d6" }, { chain: [24, 26, 28], w: [0.17, 0.125], col: "#ece7d6" },
+        { chain: [23, 25, 27], w: BAT ? [0.17, 0.19] : [0.17, 0.125], col: "#ece7d6", pad: BAT }, { chain: [24, 26, 28], w: BAT ? [0.17, 0.19] : [0.17, 0.125], col: "#ece7d6", pad: BAT },
+        ...(BAT ? [{ bat: true }] : []),
         { chain: [27, 29, 31], w: [0.095, 0.085], col: "#fafafa", shoe: true }, { chain: [28, 30, 32], w: [0.095, 0.085], col: "#fafafa", shoe: true },
         { chain: [11, 13, 15], w: [0.105, 0.085], col: "#f7f5ee", arm: true }, { chain: [12, 14, 16], w: [0.105, 0.085], col: "#f7f5ee", arm: true },
-      ].map((p) => ({ ...p, z: (p.chain || p.pts).reduce((m, j) => m + Pj(j)[2], 0) / (p.chain || p.pts).length }))
+      ].map((p) => ({ ...p, z: p.bat ? (() => { const b = batAt(i); return (proj(b.shoulder)[2] + proj(b.toe)[2]) / 2 + 0.5; })() : (p.chain || p.pts).reduce((m, j) => m + Pj(j)[2], 0) / (p.chain || p.pts).length }))
         .sort((x, y) => x.z - y.z);
       const seg = (A, B, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke(); };
       g.lineCap = "round"; g.lineJoin = "round";
@@ -108,31 +135,44 @@
           seg(q[0], q[1], 0.11 * sc, "#f7f5ee"); seg(q[3], q[2], 0.13 * sc, "#ece7d6"); // shoulders and hips rounded off
           continue;
         }
-        const q = p.chain.map(Pj), hot = p.arm && arm.includes(p.chain[0]);
+        if (p.bat) { // handle (rubber grip) then the willow blade, wider at the toe
+          const b = batAt(i), T = proj(b.top), S = proj(b.shoulder), E = proj(b.toe); if (T[2] <= 0 || E[2] <= 0) continue;
+          seg(T, S, 0.04 * S[2], "#1b1b1b");
+          const dx = E[0] - S[0], dy = E[1] - S[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, w1 = 0.045 * S[2], w2 = 0.055 * E[2];
+          g.fillStyle = "#e3c58f"; g.strokeStyle = "#8a6a3a"; g.lineWidth = 0.008 * S[2];
+          g.beginPath(); g.moveTo(S[0] + nx * w1, S[1] + ny * w1); g.lineTo(E[0] + nx * w2, E[1] + ny * w2); g.quadraticCurveTo(E[0] + dx / L * w2 * 0.6, E[1] + dy / L * w2 * 0.6, E[0] - nx * w2, E[1] - ny * w2); g.lineTo(S[0] - nx * w1, S[1] - ny * w1); g.closePath(); g.fill(); g.stroke();
+          g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = w1 * 0.5; g.beginPath(); g.moveTo(S[0] + nx * w1 * 0.4, S[1] + ny * w1 * 0.4); g.lineTo(E[0] + nx * w2 * 0.4, E[1] + ny * w2 * 0.4); g.stroke();
+          continue;
+        }
+        const q = p.chain.map(Pj), hot = !BAT && p.arm && arm.includes(p.chain[0]);
         const ws = p.w.map((w, k) => w * Math.min(q[k][2], q[k + 1][2]));
         for (let k = 0; k < 2; k++) seg(q[k], q[k + 1], ws[k] + 0.03 * q[k][2], p.shoe ? "#4a4a4a" : "#9c9686");   // outline
-        for (let k = 0; k < 2; k++) seg(q[k], q[k + 1], ws[k], hot ? "#eef8c9" : p.col);                              // cloth
+        for (let k = 0; k < 2; k++) seg(q[k], q[k + 1], ws[k], hot ? "#eef8c9" : p.pad && k === 1 ? "#fbfbf8" : p.col);   // cloth (pads below the knee when batting)
+        if (p.pad) { for (const o of [-0.3, 0, 0.3]) { const dx = q[2][0] - q[1][0], dy = q[2][1] - q[1][1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * ws[1] * o, ny = dx / L * ws[1] * o; seg([q[1][0] + nx + dx * 0.08, q[1][1] + ny + dy * 0.08], [q[2][0] + nx - dx * 0.12, q[2][1] + ny - dy * 0.12], ws[1] * 0.08, "rgba(140,140,130,.55)"); } }
         for (let k = 0; k < 2; k++) { const o = ws[k] * 0.22; seg([q[k][0] - o, q[k][1] - o], [q[k + 1][0] - o, q[k + 1][1] - o], ws[k] * 0.28, "rgba(255,255,255,.55)"); } // light from above-left
         if (p.shoe) seg(q[0], q[2], 0.02 * q[2][2], "#2f2f2f"); // sole
-        if (p.arm) { const h = q[2]; g.fillStyle = "#d9b08b"; g.beginPath(); g.arc(h[0], h[1], 0.05 * h[2], 0, 7); g.fill(); }
+        if (p.arm) { const h = q[2]; g.fillStyle = BAT ? "#f4f4f0" : "#d9b08b"; g.beginPath(); g.arc(h[0], h[1], 0.05 * h[2], 0, 7); g.fill(); }
       }
       const wp = proj(f[wrist]);
-      if (isRel || Math.abs(i - relI) <= 2) { g.fillStyle = "#c0262d"; g.beginPath(); g.arc(wp[0], wp[1] - 0.05 * wp[2], 0.04 * wp[2], 0, 7); g.fill(); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 0.008 * wp[2]; g.beginPath(); g.arc(wp[0], wp[1] - 0.05 * wp[2], 0.04 * wp[2], -0.6, 0.9); g.stroke(); }
+      if (!BAT && (isRel || Math.abs(i - relI) <= 2)) { g.fillStyle = "#c0262d"; g.beginPath(); g.arc(wp[0], wp[1] - 0.05 * wp[2], 0.04 * wp[2], 0, 7); g.fill(); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 0.008 * wp[2]; g.beginPath(); g.arc(wp[0], wp[1] - 0.05 * wp[2], 0.04 * wp[2], -0.6, 0.9); g.stroke(); }
       // neck and head with a cap (brim faces where the nose points)
       const hd = proj(f[0]), nk = proj(mid(f, 11, 12)), ear = proj(mid(f, 7, 8));
       seg(nk, [hd[0] * 0.5 + nk[0] * 0.5, hd[1] * 0.5 + nk[1] * 0.5], 0.075 * hd[2], "#d9b08b");
       const R = 0.105 * hd[2], hx = ear[0] * 0.6 + hd[0] * 0.4, hy = ear[1] * 0.6 + hd[1] * 0.4;
       const skin = g.createRadialGradient(hx - R * 0.35, hy - R * 0.35, R * 0.2, hx, hy, R); skin.addColorStop(0, "#f0cba6"); skin.addColorStop(1, "#c4936b");
       g.fillStyle = skin; g.beginPath(); g.arc(hx, hy, R, 0, 7); g.fill();
-      g.fillStyle = "#14294d"; g.beginPath(); g.arc(hx, hy - R * 0.12, R * 1.02, Math.PI * 1.02, Math.PI * 1.98); g.fill();
+      if (BAT) { g.fillStyle = "#14294d"; g.beginPath(); g.arc(hx, hy - R * 0.05, R * 1.12, Math.PI * 0.95, Math.PI * 2.05); g.fill(); }
+      else { g.fillStyle = "#14294d"; g.beginPath(); g.arc(hx, hy - R * 0.12, R * 1.02, Math.PI * 1.02, Math.PI * 1.98); g.fill(); }
       const bx = hd[0] - ear[0], by = hd[1] - ear[1], bl = Math.hypot(bx, by) || 1;
       g.strokeStyle = "#0e1f3b"; g.lineWidth = R * 0.28; g.beginPath(); g.moveTo(hx, hy - R * 0.15); g.lineTo(hx + (bx / bl) * R * 1.35, hy - R * 0.15 + (by / bl) * R * 0.5); g.stroke();
+      if (BAT) { g.strokeStyle = "#8c949b"; g.lineWidth = R * 0.09; for (const o of [0.05, 0.3, 0.55]) { g.beginPath(); g.moveTo(hx + (bx / bl) * R * 0.75, hy + R * o); g.lineTo(hx + (bx / bl) * R * 1.1, hy + R * o); g.stroke(); } g.beginPath(); g.moveTo(hx + (bx / bl) * R * 1.05, hy - R * 0.1); g.lineTo(hx + (bx / bl) * R * 1.05, hy + R * 0.65); g.stroke(); }
       // at release: angle tags on the front knee and bowling elbow
       if (isRel) {
         const tag = (j, txt, good) => { const p = Pj(j); g.font = `800 ${Math.round(13 * d)}px system-ui`; const tw = g.measureText(txt).width + 12 * d;
           g.fillStyle = good ? "rgba(70,209,122,.95)" : "rgba(255,122,89,.95)"; g.beginPath(); g.roundRect ? g.roundRect(p[0] + 10 * d, p[1] - 22 * d, tw, 20 * d, 8 * d) : g.rect(p[0] + 10 * d, p[1] - 22 * d, tw, 20 * d); g.fill();
           g.fillStyle = "#06120a"; g.fillText(txt, p[0] + 16 * d, p[1] - 7 * d); };
-        tag(BIO.kneeJ, `Knee ${BIO.knee}°`, BIO.knee >= 160); tag(arm[1], `Elbow ${BIO.elbow}°`, BIO.elbow >= 160);
+        if (BAT) { tag(BIOB.kneeJ, `Knee ${BIOB.knee}°`, BIOB.knee <= 160 && BIOB.knee >= 120); tag(0, `Head ${BIOB.headPast >= 0 ? "+" : ""}${BIOB.headPast} cm`, BIOB.headPast >= -5); }
+        else { tag(BIO.kneeJ, `Knee ${BIO.knee}°`, BIO.knee >= 160); tag(arm[1], `Elbow ${BIO.elbow}°`, BIO.elbow >= 160); }
       }
       el.querySelector(".r3rel").style.display = Math.abs(i - relI) <= 1 ? "block" : "none";
       scrub.value = i;
