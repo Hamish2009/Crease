@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=116";
+import { trackBall } from "./ball.js?v=117";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -213,7 +213,7 @@ async function analyseInner(file, opts, progress) {
     if (real.length) { res.tips = res.tips.filter((t) => t[0] !== "Solid action").concat(real).slice(0, 4); }
   }
   try { res.image = await snapshot(v, frames[res.releaseIdx], res, W, H, opts); } catch (e) { res.image = ""; }
-  if (bat && res.view !== "front") try { res.contact = await contactFrames(v, frames, res.releaseIdx, W, H); } catch (e) { /* contact point is a bonus */ }
+  if (bat) try { res.contact = await contactFrames(v, frames, res.releaseIdx, W, H); } catch (e) { /* contact point is a bonus */ }
   cleanup();
   return res;
 }
@@ -256,7 +256,7 @@ function measureBat(frames, opts) {
   const T = frames[top].p, C = frames[hit].p;
   // Side-on, the shoulders line up one behind the other; front-on they're spread across the picture.
   const spreads = ok.map((f) => { const a = f.p, h = Math.max(a[L.lAn].y, a[L.rAn].y) - a[L.nose].y; return h > 0 ? Math.abs(a[L.lSh].x - a[L.rSh].x) / h : 0; }).sort((a, b) => a - b);
-  const frontOn = spreads[spreads.length >> 1] > 0.2;
+  const frontOn = spreads[spreads.length >> 1] > 0.28;
   const bodyH = (a) => { const ankle = Math.max(a[L.lAn].y, a[L.rAn].y), headTop = a[L.nose].y - (ankle - a[L.nose].y) * 0.06; return ankle - headTop; };
   const hC = bodyH(C), hT = bodyH(T);
   // Head stillness: how much the head moves up/down from the top of the backlift to contact.

@@ -7,7 +7,9 @@
     const arm = BAT ? (right ? [11, 13, 15] : [12, 14, 16]) : P.arm === "left" ? [11, 13, 15] : [12, 14, 16], wrist = arm[2];
     const N = P.t.length, relI = Math.max(0, P.t.findIndex((t) => t >= (P.tRel ?? P.t[(N / 2) | 0])));
     // Smooth the 3D points a little over time (tracking is jittery in depth).
-    const W3 = P.w.map((f, i) => f.map((p, j) => { const a = P.w[Math.max(0, i - 1)][j], b = P.w[Math.min(N - 1, i + 1)][j]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4, (a[2] + 2 * p[2] + b[2]) / 4]; }));
+    // 5-frame weighted smoothing (1-4-6-4-1), stronger in depth where single-camera tracking wobbles most.
+    const K = [1, 4, 6, 4, 1];
+    const W3 = P.w.map((f, i) => f.map((p, j) => { const o = [0, 0, 0]; let ws = 0; const oz = [0, 0]; for (let k = -2; k <= 2; k++) { const q = P.w[Math.max(0, Math.min(N - 1, i + k))][j], w = K[k + 2]; o[0] += q[0] * w; o[1] += q[1] * w; o[2] += q[2] * w; ws += w; } return [o[0] / ws, o[1] / ws, o[2] / ws]; }));
     // Put the feet on the ground: lowest foot over the whole clip = floor.
     let floor = -Infinity; for (const f of W3) for (const j of [27, 28, 29, 30, 31, 32]) floor = Math.max(floor, f[j][1]);
     el.innerHTML = `<div style="position:relative;border-radius:18px;overflow:hidden;background:#8fc3ea;touch-action:none">
