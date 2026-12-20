@@ -1206,6 +1206,7 @@ async function analyseSheet() {
   <div class="f"><span>What are we looking at?</span><div class="chips" id="anmode">${chip("mode", "bowl", mode, "Bowling")}${chip("mode", "bat", mode, "Batting")}</div></div>
   <div class="f" id="anstyle-w" ${mode === "bat" ? "hidden" : ""}><span>What do you bowl?</span><div class="chips" id="anstyle">${chip("style", "pace", style, "Pace")}${chip("style", "spin", style, "Spin")}</div></div>
   <div class="f"><span id="anarm-l">${mode === "bat" ? "You bat" : "Bowling arm"}</span><div class="chips" id="anarm">${chip("arm", "right", arm, mode === "bat" ? "Right-handed" : "Right arm")}${chip("arm", "left", arm, mode === "bat" ? "Left-handed" : "Left arm")}</div></div>
+  <label style="display:flex;align-items:center;gap:10px;margin:0 0 14px;min-height:44px;cursor:pointer"><input type="checkbox" id="annet" ${pref("anNet", "") === "1" ? "checked" : ""} style="width:22px;height:22px;accent-color:var(--lime)"> <span>Filmed through a net? <span class="muted" style="font-size:13px">Crease clears it out first (a bit slower)</span></span></label>
   <div class="card" style="background:var(--s1)"><h2>How to film it</h2><div id="antips">${tipsFor().map((t) => `<p class="soft" style="margin:0 0 6px">• ${esc(t)}</p>`).join("")}</div></div>
   <label class="f" id="anh-w" ${mode === "bat" ? "hidden" : ""}>Your height in cm (optional, for release height in metres)<input id="anh" type="number" inputmode="numeric" min="100" max="230" value="${esc(pref("height", ""))}" placeholder="e.g. 175"></label>
   <label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choose or film a clip<input id="anf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
@@ -1226,6 +1227,7 @@ async function analyseSheet() {
   $("anf").onchange = async (e) => {
     const file = e.target.files && e.target.files[0]; if (!file) return;
     const h = $("anh").value; if (h) setPref("height", h);
+    const net = $("annet").checked; setPref("anNet", net ? "1" : ""); if (net) setPref("cpNet", "1");
     const body = $("an-body");
     body.innerHTML = `<div class="card" style="background:var(--s1);text-align:center"><p id="anp" class="soft" style="margin:0 0 12px">Starting…</p>
       <div style="height:10px;border-radius:5px;background:var(--s2);overflow:hidden"><i id="anbar" style="display:block;height:100%;width:2%;background:var(--lime);transition:width .2s"></i></div>
@@ -1239,11 +1241,12 @@ async function analyseSheet() {
         <div class="chips">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-pick="${i}" style="flex:1;min-width:70px">Person ${i + 1}</button>`).join("")}</div>`;
         body.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { body.innerHTML = keep; resolve(Number(b.dataset.pick)); }));
       });
-      const r = await window.Analyse.analyse(file, { mode, style, arm, heightCm: mode === "bat" ? null : h, pickPerson }, (msg, f) => { if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } });
+      const r = await window.Analyse.analyse(file, { mode, style, arm, heightCm: mode === "bat" ? null : h, pickPerson, net }, (msg, f) => { if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } });
       try { Store.logAnalysis(mode, mode === "bat" ? null : style, { raw: r.raw || null, speed: r.rawSpeed || null, metrics: (r.metrics || []).map((m) => ({ k: m.k, v: m.v, g: m.grade })) }).catch(() => {}); if (r.ballKmh) Store.logSpeed(r.ballKmh, "ai").catch(() => {}); } catch (x) {}
       if (!S.isAdmin) { devUse("analysis"); const n = (num(S.profile.analyses_used) || 0) + 1; S.profile.analyses_used = n; Store.countAnalysis(S.user.id, n).catch(() => {}); }
       const col = { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" };
       body.innerHTML = `${r.image ? `<img src="${r.image}" alt="Your action at release, with body tracking lines" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">` : ""}
+        ${r.view === "front" ? `<div class="card" style="background:var(--s1);margin-bottom:12px"><h2 style="margin-bottom:4px">Filmed front-on</h2><p class="soft" style="margin:0">Front-on is great for checking your head stays still and level, so that's what Crease looked at. For contact point, stride and head over the front knee, film side-on: phone square on the off side, level with you, about 5 metres away.</p></div>` : ""}
         ${r.contact && r.contact.frames && r.contact.frames.length ? `<div id="cpbox" style="margin-bottom:12px"></div>` : ""}
         ${r.pose3d && window.Replay3D ? `<button class="btn" id="r3btn" style="margin-bottom:12px">🧍 3D replay of your ${r.pose3d && r.pose3d.mode === "bat" ? "shot" : "action"}</button><div id="r3box" style="margin-bottom:12px"></div>` : ""}
       <div class="card" style="background:var(--s1)"><h2>${esc(r.title || "At release")}</h2>${r.metrics.map((m) => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:${col[m.grade]}"></span><span style="flex:1"><b>${esc(m.k)}</b><br><span class="muted" style="font-size:13px">${esc(m.note)}</span></span><b style="font-size:18px">${esc(m.v)}</b></div>`).join("")}

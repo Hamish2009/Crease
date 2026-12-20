@@ -1,6 +1,6 @@
 // Crease bowling analysis: runs pose tracking on the phone. The video never leaves the device.
 // Uses MediaPipe Pose Landmarker (33 body points per frame), then finds front-foot landing and release.
-import { trackBall } from "./ball.js?v=114";
+import { trackBall } from "./ball.js?v=115";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MODELS = {
   lite: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", // fast: used to scan the whole clip
@@ -114,10 +114,22 @@ async function analyseInner(file, opts, progress) {
   const gs = (opts.mode === "speed" ? 540 : 360) / Math.min(W, H), gw = Math.round(W * gs), gh = Math.round(H * gs);
   const gc = document.createElement("canvas"); gc.width = gw; gc.height = gh; const gx = gc.getContext("2d", { willReadFrequently: true });
   const grey = () => { gx.drawImage(v, 0, 0, gw, gh); const d = gx.getImageData(0, 0, gw, gh).data, g = new Uint8Array(gw * gh); for (let k = 0, j = 0; k < g.length; k++, j += 4) g[k] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8; return g; };
+  // Filmed through a net: run a median filter over each frame first, so net strands don't confuse the body tracker.
+  const nsc = Math.min(1, 640 / Math.max(W, H)), nw = Math.round(W * nsc), nh = Math.round(H * nsc);
+  const ncv = opts.net ? document.createElement("canvas") : null; if (ncv) { ncv.width = nw; ncv.height = nh; }
+  const nctx = ncv ? ncv.getContext("2d", { willReadFrequently: true }) : null, ntmp = ncv ? new Uint8ClampedArray(nw * nh * 4) : null;
+  const m5 = (a, b, c, d, e) => { let t; if (a > b) { t = a; a = b; b = t; } if (d > e) { t = d; d = e; e = t; } if (a > d) { t = a; a = d; d = t; t = b; b = e; e = t; } if (c > b) { if (b < d) return c < d ? c : d; return b < e ? b : e; } if (c < d) return b < d ? b : d; return c < e ? c : e; };
+  const denetFrame = () => { nctx.drawImage(v, 0, 0, nw, nh); const id = nctx.getImageData(0, 0, nw, nh), d = id.data, t2 = ntmp;
+    for (let pass = 0; pass < 2; pass++) { const S = pass ? t2 : d, D = pass ? d : t2, st = pass ? nw * 4 : 4, lim = pass ? nh : nw;
+      for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) { const o = (y * nw + x) * 4, q = pass ? y : x;
+        const a = q > 1 ? -2 : -q, b = q > 0 ? -1 : 0, c = q < lim - 1 ? 1 : 0, e = q < lim - 2 ? 2 : c;
+        for (let ch = 0; ch < 3; ch++) D[o + ch] = m5(S[o + a * st + ch], S[o + b * st + ch], S[o + ch], S[o + c * st + ch], S[o + e * st + ch]);
+        D[o + 3] = 255; } }
+    nctx.putImageData(id, 0, 0); return ncv; };
   const grab = async (t) => {
     await seek(v, t); lastTs += 34;
     if (cap) cap.push(grey());
-    const r = det.detectForVideo(v, lastTs);
+    const r = det.detectForVideo(opts.net ? denetFrame() : v, lastTs);
     const poses = (r.landmarks || []).map(norm);
     if (poses.length > 1 && !picked && opts.pickPerson) {
       picked = true;
@@ -201,13 +213,35 @@ async function analyseInner(file, opts, progress) {
     if (real.length) { res.tips = res.tips.filter((t) => t[0] !== "Solid action").concat(real).slice(0, 4); }
   }
   try { res.image = await snapshot(v, frames[res.releaseIdx], res, W, H, opts); } catch (e) { res.image = ""; }
-  if (bat) try { res.contact = await contactFrames(v, frames, res.releaseIdx, W, H); } catch (e) { /* contact point is a bonus */ }
+  if (bat && res.view !== "front") try { res.contact = await contactFrames(v, frames, res.releaseIdx, W, H); } catch (e) { /* contact point is a bonus */ }
   cleanup();
   return res;
 }
 
 // ---------- batting ----------
 // Filmed side-on from the off side. Top of backlift = hands highest; contact = hands lowest soon after.
+// Front-on batting: the camera can't see depth, so only judge what front-on shows well:
+// head still, head level, head drifting sideways, and backlift. Everything else needs a side-on clip.
+function measureBatFront(frames, ok, top, hit, bob, hC, lift) {
+  const C = frames[hit].p;
+  const tilt = (a) => { const l = a[7] || a[L.lSh], r = a[8] || a[L.rSh]; return Math.abs(Math.atan2(r.y - l.y, Math.abs(r.x - l.x) || 1e-6) * 180 / Math.PI); };
+  const tiltC = tilt(C);
+  let xmin = Infinity, xmax = -Infinity;
+  for (let i = top; i <= hit; i++) if (frames[i].p) { const x = frames[i].p[L.nose].x; xmin = Math.min(xmin, x); xmax = Math.max(xmax, x); }
+  const sway = hC > 0 ? (xmax - xmin) / hC : null;
+  const metrics = [];
+  if (bob !== null) metrics.push({ k: "Head still (up and down)", v: bob < 0.05 ? "Very still" : bob < 0.09 ? "Bit of movement" : "Moving a lot", note: "From the top of your backlift to contact", grade: bob < 0.05 ? "good" : bob < 0.09 ? "ok" : "work" });
+  if (sway !== null) metrics.push({ k: "Head falling sideways", v: sway < 0.06 ? "No" : sway < 0.12 ? "A little" : "Yes", note: "Side-to-side head movement into the shot", grade: sway < 0.06 ? "good" : sway < 0.12 ? "ok" : "work" });
+  metrics.push({ k: "Eyes level at contact", v: tiltC < 8 ? "Level" : tiltC < 16 ? "Slight tilt" : "Tilted", note: Math.round(tiltC) + "° off level", grade: tiltC < 8 ? "good" : tiltC < 16 ? "ok" : "work" });
+  if (lift !== null) metrics.push({ k: "Backlift height", v: lift >= 0.3 ? "High" : lift >= 0.15 ? "Medium" : "Low", note: "How high your hands get before the downswing", grade: lift >= 0.3 ? "good" : lift >= 0.15 ? "ok" : "work" });
+  const tips = [];
+  const still = [["Mirror shadow batting", "Shadow bat facing a mirror. Your eyes should stay level and your head shouldn't drift from trigger to contact.", "3 × 10", "nets"], ["Single-leg balance", "Stand on your front leg in your stance for 30 seconds. Steadier legs mean a steadier head.", "3 × 30 s each leg", "gym"]];
+  if ((bob !== null && bob >= 0.07) || (sway !== null && sway >= 0.08)) tips.push(["Keep your head still", "Your head moves as you play the shot, which makes it harder to judge line and length.", still]);
+  if (tiltC >= 12) tips.push(["Keep your eyes level", "Your head tilts at contact. Level eyes help you judge the ball better.", [["Eyes-level throwdowns", "Underarm feeds. Hold your finish for 2 seconds and check your eyes are level.", "2 × 12", "nets"]]]);
+  tips.push(["Film side-on next", "This clip is front-on, so Crease checked your head. For contact point, stride and head over the front knee, film from side-on, level with you, about 5 metres away.", [["Side-on clip", "Set your phone square on the off side, level with the crease, with your whole body and bat in shot.", "1 clip", "nets"]]]);
+  return { releaseIdx: hit, metrics, tips: tips.slice(0, 3), title: "Front-on view", view: "front", raw: { bob, sway, tilt: tiltC, lift } };
+}
+
 function measureBat(frames, opts) {
   const right = opts.arm !== "left"; // right-handed batter: left side faces the bowler
   const fHip = right ? L.lHip : L.rHip, fKn = right ? L.lKn : L.rKn, fAn = right ? L.lAn : L.rAn, bAn = right ? L.rAn : L.lAn;
@@ -220,6 +254,9 @@ function measureBat(frames, opts) {
   const tTop = frames[top].t; frames.forEach((f, i) => { if (f.p && i > top && f.t <= tTop + 0.7 && hands(f.p) > hy) { hy = hands(f.p); hit = i; } });
   if (top < 0 || hit < 0) return { error: "Couldn't find your shot. Make sure the whole swing of the bat is in the clip." };
   const T = frames[top].p, C = frames[hit].p;
+  // Side-on, the shoulders line up one behind the other; front-on they're spread across the picture.
+  const spreads = ok.map((f) => { const a = f.p, h = Math.max(a[L.lAn].y, a[L.rAn].y) - a[L.nose].y; return h > 0 ? Math.abs(a[L.lSh].x - a[L.rSh].x) / h : 0; }).sort((a, b) => a - b);
+  const frontOn = spreads[spreads.length >> 1] > 0.2;
   const bodyH = (a) => { const ankle = Math.max(a[L.lAn].y, a[L.rAn].y), headTop = a[L.nose].y - (ankle - a[L.nose].y) * 0.06; return ankle - headTop; };
   const hC = bodyH(C), hT = bodyH(T);
   // Head stillness: how much the head moves up/down from the top of the backlift to contact.
@@ -231,6 +268,7 @@ function measureBat(frames, opts) {
   const stride = hC > 0 ? Math.abs(C[fAn].x - C[bAn].x) / hC : null;
   const lift = hT > 0 ? ((T[L.lHip].y + T[L.rHip].y) / 2 - hands(T)) / hT : null;
 
+  if (frontOn) return measureBatFront(frames, ok, top, hit, bob, hC, lift);
   const metrics = [];
   if (bob !== null) metrics.push({ k: "Head still", v: bob < 0.05 ? "Very still" : bob < 0.09 ? "Bit of movement" : "Moving a lot", note: "From the top of your backlift to contact", grade: bob < 0.05 ? "good" : bob < 0.09 ? "ok" : "work" });
   if (headOver !== null) metrics.push({ k: "Head over front knee", v: headOver < 0.08 ? "Yes" : headOver < 0.15 ? "Close" : "Behind it", note: "At contact", grade: headOver < 0.08 ? "good" : headOver < 0.15 ? "ok" : "work" });
