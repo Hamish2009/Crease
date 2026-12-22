@@ -112,6 +112,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 @media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.phone{width:min(320px,100%)}}
 @media(max-width:600px){.links a:not(.btn){display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.kmh.anim{animation:none}}
+#adbar{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;max-width:560px;margin:0 auto;background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:18px 20px;font-size:15px;box-shadow:0 20px 60px #000}
+#adbar[hidden]{display:none}#adbar p{margin:0 0 14px}#adbar div{display:flex;flex-wrap:wrap;gap:10px}#adbar button{flex:1 1 180px;background:var(--ink)}
 </style>
 </head>
 <body>
@@ -176,7 +178,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 </div></section>
 </main>
 
-<footer><div class="wrap"><span><strong style="color:var(--ink)">crease.</strong> Made in Brisbane.</span><span>Contact: <a id="c-email" href="mailto:hello@crease.app">hello@crease.app</a> · <a href="privacy.html" style="color:var(--mut)">Privacy</a> · <a href="terms.html" style="color:var(--mut)">Terms</a> · <a href="admin.html" style="color:var(--mut)">Admin</a></span></div></footer>
+<footer><div class="wrap"><span><strong style="color:var(--ink)">crease.</strong> Made in Brisbane.</span><span>Contact: <a id="c-email" href="mailto:hello@crease.app">hello@crease.app</a> · <a href="privacy.html" style="color:var(--mut)">Privacy</a> · <a href="terms.html" style="color:var(--mut)">Terms</a> · <a href="#" id="adchoices" style="color:var(--mut)">Ad choices</a> · <a href="admin.html" style="color:var(--mut)">Admin</a></span></div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
@@ -227,7 +229,7 @@ wf.addEventListener('submit',async e=>{e.preventDefault();if(!/^[^\s@]+@[^\s@]+\
 er.style.display='none';wb.disabled=true;wb.textContent='Joining…';
 try{const r=await Crease.joinWaitlist({email:em.value,role:document.getElementById('role').value,club:document.getElementById('club').value.trim(),ref_code:applied?applied.code:null});
 document.getElementById('codebox').style.display='none';
-wf.style.display='none';ok.classList.add('show');if(r.already)ok.innerHTML='<strong style="color:var(--lime)">You\'re already on the list.</strong> We\'ll be in touch before launch.';}
+wf.style.display='none';ok.classList.add('show');if(!r.already&&window.creaseAdEvent)creaseAdEvent('Lead');if(r.already)ok.innerHTML='<strong style="color:var(--lime)">You\'re already on the list.</strong> We\'ll be in touch before launch.';}
 catch(x){er.textContent='Sorry, that didn\'t go through. Please try again in a minute.';er.style.display='block';wb.disabled=false;wb.textContent='Join the waitlist';}});
 // ---------- sponsored-player codes ----------
 let applied=null;const cb=document.getElementById('codebox');
@@ -243,6 +245,39 @@ const kv=document.getElementById('kv'),kb=document.getElementById('kb'),kmh=docu
 const rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(!rm&&kv)setInterval(()=>{n=(n+1)%SP.length;if(n===0)best=0;const v=SP[n],isPb=v>best;best=Math.max(best,v);kv.textContent=v;kb.textContent=n+1;pb.style.display=isPb&&n>0?'block':'none';kmh.classList.remove('anim');void kmh.offsetWidth;kmh.classList.add('anim')},2200);
 }
+</script>
+<section id="adbar" aria-label="Ad choices" hidden>
+<p><strong>Can we use Meta Pixel to measure our ads?</strong> It uses cookies and shares your visit with Meta. Only accept if you're 18 or over. <a href="privacy.html">Privacy</a></p>
+<div><button type="button" class="btn" id="adno">No thanks</button><button type="button" class="btn" id="adyes">I'm 18+, accept</button></div>
+</section>
+<script>
+// Meta Pixel: loads only after an adult visitor accepts. Home page only, never in /app/.
+(function(){
+const ID='4491733517637799',KEY='crease-ad-choice',bar=document.getElementById('adbar');
+let loaded=false,allowed=false;
+const read=()=>{try{return localStorage.getItem(KEY)}catch(e){return null}};
+const save=v=>{try{localStorage.setItem(KEY,v)}catch(e){}};
+function start(){
+allowed=true;
+if(loaded){fbq('consent','grant');return}
+loaded=true;
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('set','autoConfig',false,ID);
+fbq('init',ID);
+fbq('track','PageView');
+}
+function stop(){
+allowed=false;
+if(loaded)fbq('consent','revoke');
+['_fbp','_fbc'].forEach(n=>['','; domain=.'+location.hostname].forEach(d=>{document.cookie=n+'=; Max-Age=0; path=/'+d}));
+}
+window.creaseAdEvent=name=>{if(allowed)fbq('track',name)};
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('a[href^="https://buy.stripe.com/"]'))creaseAdEvent('InitiateCheckout')});
+document.getElementById('adyes').onclick=()=>{save('yes');bar.hidden=true;start()};
+document.getElementById('adno').onclick=()=>{save('no');bar.hidden=true;stop()};
+document.getElementById('adchoices').onclick=e=>{e.preventDefault();bar.hidden=false;document.getElementById('adno').focus()};
+const c=read();if(c==='yes')start();else if(c!=='no')bar.hidden=false;
+})();
 </script>
 </body>
 </html>
