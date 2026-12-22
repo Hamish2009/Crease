@@ -232,6 +232,31 @@ window.Store = (() => {
     if (!live) { const d = dq(); d.messages = (d.messages || []).filter((m) => m.id !== id); save(d); return; }
     const { error } = await sb.from("squad_messages").delete().eq("id", id); fail(error);
   }
+  // Coach sessions (squad or one-on-one) + player feedback after them.
+  async function coachSessions(fromIso) {
+    if (!live) return (dq().cs || []).slice().sort((a, b) => (a.starts_at < b.starts_at ? -1 : 1));
+    const { data, error } = await sb.from("coach_sessions").select("id,squad_id,coach_id,starts_at,minutes,title,player_ids,coach_note,note_at").gte("starts_at", fromIso).order("starts_at").limit(120);
+    if (error && /coach_sessions/.test(error.message || "")) return []; fail(error); return data || [];
+  }
+  async function saveCoachSession(row) {
+    if (!live) { const d = dq(); d.cs = d.cs || []; if (row.id) d.cs = d.cs.map((x) => (x.id === row.id ? { ...x, ...row } : x)); else d.cs.push({ player_ids: [], ...row, id: uid() }); save(d); return; }
+    const { id, ...rest } = row;
+    const { error } = id ? await sb.from("coach_sessions").update(rest).eq("id", id) : await sb.from("coach_sessions").insert(rest); fail(error);
+  }
+  async function deleteCoachSession(id) {
+    if (!live) { const d = dq(); d.cs = (d.cs || []).filter((x) => x.id !== id); save(d); return; }
+    const { error } = await sb.from("coach_sessions").delete().eq("id", id); fail(error);
+  }
+  async function sessionFeedback(ids) {
+    if (!live) return (dq().sf || []).filter((f) => ids.includes(f.session_id));
+    if (!ids.length) return [];
+    const { data, error } = await sb.from("session_feedback").select("session_id,player_id,feel,effort,sore,created_at").in("session_id", ids);
+    if (error && /session_feedback/.test(error.message || "")) return []; fail(error); return data || [];
+  }
+  async function saveFeedback(row) {
+    if (!live) { const d = dq(); d.sf = (d.sf || []).filter((f) => !(f.session_id === row.session_id && f.player_id === "demo")).concat([{ ...row, player_id: "demo" }]); save(d); return; }
+    const { error } = await sb.from("session_feedback").upsert(row, { onConflict: "session_id,player_id" }); fail(error);
+  }
   async function mySquads() {
     if (!live) return dq().joined || [];
     const { data, error } = await sb.rpc("my_squads");
@@ -317,5 +342,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad };
+  return { live, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad, coachSessions, saveCoachSession, deleteCoachSession, sessionFeedback, saveFeedback };
 })();

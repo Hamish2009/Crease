@@ -261,3 +261,10 @@ details.more>summary{list-style:none;cursor:pointer;display:flex;align-items:cen
 details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::after{content:"+";font-size:22px;color:var(--mut,#9AA39E)}
 details.more[open]>summary::after{content:"−"}
+
+/* coach sessions + tools */
+.cshead{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--mut);margin:14px 0 2px;text-transform:uppercase}
+.csnote{background:var(--s2);border-radius:12px;padding:8px 10px;margin-top:6px;font-size:14px;color:var(--soft);white-space:pre-wrap}
+.ctools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ctools button{background:var(--s2);border:1px solid var(--line);border-radius:16px;color:var(--ink);font-weight:700;font-size:13px;padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:84px}
+.ctools button span{font-size:24px}

@@ -54,6 +54,17 @@ function recentFeel() {
   adj -= Math.min(15, sore.filter((x) => BOWL_SORE.includes(x)).length * 8 + sore.filter((x) => !BOWL_SORE.includes(x)).length * 4);
   return { feel: f, sore, adj, day: s.day };
 }
+// Recovery: the morning check-in (sleep, energy, mood, soreness), how the last session felt,
+// and how hard yesterday was (overs bowled and overall strain).
+function recoveryNow(c) {
+  if (!c) return null;
+  const rf = recentFeel(), y = addDays(today(), -1);
+  const oy = S.sessions.filter((x) => x.day === y).reduce((a, x) => a + (num(x.overs) || 0), 0);
+  let sy = 0; try { sy = strainOf(y) || 0; } catch (e) {}
+  const big = Math.max(oy >= 16 ? 12 : oy >= 10 ? 8 : oy >= 6 ? 4 : 0, sy >= 16 ? 10 : sy >= 12 ? 5 : 0);
+  const score = Math.max(0, Math.min(100, (num(c.readiness) ?? readinessOf(c)) + (rf ? rf.adj : 0) - big));
+  return { score, rf, big, oy };
+}
 const readyColor = (r) => (r >= 67 ? "#C8F031" : r >= 34 ? "#F5C451" : "#FF7A59");
 function load() {
   const t = today(), w1 = addDays(t, -6), w4 = addDays(t, -27);
@@ -445,7 +456,7 @@ function primerCard() {
 // What your best games have in common, from the matches you log.
 function bestWhen() {
   const ms = S.sessions.filter((s) => s.kind === "match" && s.extra && (s.extra.runs !== undefined || s.extra.wkts !== undefined));
-  if (ms.length < 3) return `<div class="card" style="background:var(--s1)"><h2>🔍 When you play your best</h2><p class="soft" style="margin:0">Log ${3 - ms.length} more match${3 - ms.length === 1 ? "" : "es"} with your runs or wickets and Crease starts spotting what your best games have in common: sleep, rest, readiness, the primer and your workload.</p></div>`;
+  if (ms.length < 3) return `<div class="card" style="background:var(--s1)"><h2>🔍 When you play your best</h2><p class="soft" style="margin:0">Log ${3 - ms.length} more match${3 - ms.length === 1 ? "" : "es"} with your runs or wickets and Crease starts spotting what your best games have in common: sleep, rest, recovery, the primer and your workload.</p></div>`;
   const bat = ms.filter((s) => s.extra.runs !== undefined).length >= ms.filter((s) => s.extra.wkts !== undefined).length;
   const score = (s) => bat ? s.extra.runs : s.extra.wkts, unit = bat ? "runs" : "wickets";
   const use = ms.filter((s) => (bat ? s.extra.runs : s.extra.wkts) !== undefined);
@@ -455,7 +466,7 @@ function bestWhen() {
   const L = load();
   const tests = [
     ["you slept 8+ hours the night before", (s) => { const c = ck(s.day); return c ? num(c.sleep_hours) >= 8 : null; }],
-    ["your readiness was 67% or higher", (s) => { const c = ck(s.day); if (!c) return null; const r = num(c.readiness) ?? readinessOf(c); return r >= 67; }],
+    ["your recovery was 67% or higher", (s) => { const c = ck(s.day); if (!c) return null; const r = num(c.readiness) ?? readinessOf(c); return r >= 67; }],
     ["you did the primer the day before", (s) => S.workouts.some((w) => w.plan === "primer" && w.day === addDays(s.day, -1))],
     ["you rested the day before", (s) => !did(addDays(s.day, -1))],
     ["your overs that week stayed under your limit", (s) => overs7(s.day) <= L.target],
@@ -479,25 +490,26 @@ function bestWhen() {
 function home() {
   if (S.profile.role === "coach") return coachHome();
   const t = today(), c = S.checkins.find((x) => x.day === t), L = load();
-  const rf = recentFeel(), r = c ? Math.max(0, Math.min(100, (num(c.readiness) ?? readinessOf(c)) + (rf ? rf.adj : 0))) : null;
+  const rec = recoveryNow(c), rf = rec ? rec.rf : recentFeel(), r = rec ? rec.score : null;
   const first = esc(S.profile.name.split(" ")[0]);
   const hr = new Date().getHours(), greet = hr < 12 ? "Morning" : hr < 18 ? "Arvo" : "Evening";
   let alert = "";
   if (L.ratio !== null && L.ratio > 1.5 && L.acute >= 10) alert = `<div class="alert bad"><span class="dot" style="background:var(--coral)"></span><div><b>Big jump in overs.</b> You've bowled ${fmt(L.acute)} this week, about ${fmt(L.ratio)}× your usual. Sudden spikes are when bowlers get hurt, so ease back and talk to your coach.</div></div>`;
   else if (L.acute > L.target) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Over your weekly limit.</b> ${fmt(L.acute)} of ${L.target} overs in the last 7 days. Take a lighter few days.</div></div>`;
-  else if (r !== null && r < 34) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Low readiness today.</b> Keep it light: skills, fielding or recovery. If something hurts, tell a parent or coach.</div></div>`;
+  else if (r !== null && r < 34) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Low recovery today.</b> Keep it light: skills, fielding or recovery. If something hurts, tell a parent or coach.</div></div>`;
   const lastS = S.sessions[0];
   return `<div class="top">${logo}<span class="tr"><span class="hello">${greet}, ${first}</span>${meBtn()}</span></div>
   ${c ? "" : `<button class="cta" data-act="checkin"><span>Daily check-in<small>30 seconds · how did you sleep and feel?</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`}
   ${coachMsgCard()}
+  ${playerSessionsCard()}
   ${teamCards()}
   ${gameCard()}
   ${primerCard()}
   ${(() => { const r = injuryRisk(); return r.noData || r.level === "Low" ? "" : `<button class="alert${r.level === "High" ? " bad" : ""}" data-tab="load" style="width:100%;text-align:left;border:0;color:inherit"><span class="dot" style="background:${r.color}"></span><div><b>Injury risk: ${r.level}.</b> ${esc(r.why[0] ? r.why[0][0].toUpperCase() + r.why[0].slice(1) : "")}. Tap for more.</div></button>`; })()}
   ${streakStrip()}
   <div class="rings">
-    <button class="ring" data-act="checkin" aria-label="Readiness ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
-      <div class="l" style="color:${r === null ? "var(--mut)" : readyColor(r)}">READINESS</div><div class="s">${r === null ? "Check in to see it" : rf && rf.sore.length ? `Sore ${esc(rf.sore[0].toLowerCase())}` : rf && rf.feel <= 2 ? "Felt flat" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy"}</div></button>
+    <button class="ring" data-act="checkin" aria-label="Recovery ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
+      <div class="l" style="color:${r === null ? "var(--mut)" : readyColor(r)}">RECOVERY</div><div class="s">${r === null ? "Check in to see it" : rf && rf.sore.length ? `Sore ${esc(rf.sore[0].toLowerCase())}` : rf && rf.feel <= 2 ? "Felt flat" : rec.big >= 8 ? "Big day yesterday" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy"}</div></button>
     <button class="ring${L.acute >= L.target ? " full" : ""}" id="loadring" data-tab="load" aria-label="Load ${fmt(L.acute)} of ${L.target} overs">${ringSvg(L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", `<div class="v">${fmt(L.acute)}</div><div class="u">of ${L.target} overs</div>`)}
       <div class="l" style="color:var(--sky)">LOAD</div><div class="s">Last 7 days</div></button>
     ${(() => { const sv = strainOf(today()), y = strainOf(addDays(today(), -1)); return `<button class="ring" data-tab="load" aria-label="Strain today ${sv} out of 21">${ringSvg(sv / 21, strainColor(sv), `<div class="v">${sv}</div><div class="u">of 21</div>`)}
@@ -1489,6 +1501,9 @@ async function loadSquads() {
     S.joined = await Store.mySquads();
     S.messages = await Store.squadMessages([...(S.squads || []).map((q) => q.id), ...(S.joined || []).map((q) => q.squad_id)]).catch(() => []);
     S.tm = (S.joined || []).length ? await Store.teamMatches().catch(() => []) : [];
+    S.cs = ((S.squads || []).length || (S.joined || []).length) ? await Store.coachSessions(new Date(Date.now() - 14 * 864e5).toISOString()).catch(() => []) : [];
+    const past = S.cs.filter((x) => new Date(x.starts_at) < new Date()).map((x) => x.id);
+    S.csf = past.length ? await Store.sessionFeedback(past).catch(() => []) : [];
   } catch (x) { S.squads = S.squads || []; S.joined = S.joined || []; S.messages = S.messages || []; }
 }
 function playerFlag(r) {
@@ -1513,6 +1528,8 @@ function coachHome() {
   const sq = S.squads || [];
   return `<div class="top">${logo}<span class="tr"><span class="hello">Coach ${first}</span>${meBtn()}</span></div>
   <button class="cta" data-act="newsquad"><span>New squad<small>Get a code your players join with</small></span><span aria-hidden="true" style="font-size:24px">+</span></button>
+  ${sq.length ? coachCalCard() : ""}
+  ${coachToolsCard()}
   ${sq.length ? "" : '<div class="card"><p class="empty" style="padding:8px">Make your first squad, then send the code to your players. They enter it under Me → Join a squad.</p></div>'}
   ${sq.map((q) => { const rows = (S.overview && S.overview[q.id]) || []; return `<div class="card">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2 style="margin-bottom:2px">${esc(q.name)}</h2><span class="muted" style="font-size:14px">${rows.length} player${rows.length === 1 ? "" : "s"}</span></div>
@@ -1532,6 +1549,103 @@ function coachHome() {
       <button class="x" data-act="kick" data-v="${esc(q.id)}" data-p="${esc(r.player_id)}" aria-label="Remove ${esc(r.name || "player")}">×</button></div>`; }).join("")}
   </div>`; }).join("")}
   <p class="note">You see training numbers only: overs, sessions and load. Players' sleep, check-ins and diary notes stay private to them. Messages go to the whole squad, never to one player. Players get a notification, and parents who have their child's parent link see your messages too.</p>`;
+}
+// ---------- coach sessions: calendar, player feedback, coach notes ----------
+const FEEL_E = ["", "😫", "😕", "😐", "🙂", "🔥"];
+const csTime = (iso) => { const d = new Date(iso); return nice(d.toLocaleDateString("en-CA")) + " · " + d.toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" }); };
+const csIsPast = (x) => new Date(x.starts_at).getTime() + (x.minutes || 60) * 60000 < Date.now();
+function csWho(x) {
+  const ids = x.player_ids || []; if (!ids.length) return "Whole squad";
+  const rows = (S.overview && S.overview[x.squad_id]) || [], nm = (id) => ((rows.find((r) => r.player_id === id) || {}).name || "Player").split(" ")[0];
+  return ids.length === 1 ? "1-on-1 with " + nm(ids[0]) : ids.length + " players";
+}
+function coachCalCard() {
+  const now = Date.now(), list = (S.cs || []).filter((x) => new Date(x.starts_at).getTime() < now + 14 * 864e5);
+  const up = list.filter((x) => !csIsPast(x)), past = list.filter(csIsPast).reverse().slice(0, 6);
+  const fb = (id) => (S.csf || []).filter((f) => f.session_id === id);
+  const sqName = (id) => ((S.squads || []).find((q) => q.id === id) || {}).name || "";
+  const row = (x, isPast) => { const f = fb(x.id), n = (x.player_ids || []).length || ((S.overview && S.overview[x.squad_id]) || []).length;
+    const avg = f.length ? Math.round(f.reduce((a, y) => a + y.feel, 0) / f.length) : 0;
+    const sore = {}; f.forEach((y) => (y.sore || []).forEach((z) => (sore[z] = (sore[z] || 0) + 1)));
+    const soreTxt = Object.entries(sore).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}${v > 1 ? " ×" + v : ""}`).join(", ");
+    return `<div class="entry cs"><div style="flex:1"><div class="t">${esc(x.title)} <span class="m">· ${esc(csWho(x))}</span></div>
+      <div class="m">${esc(csTime(x.starts_at))} · ${x.minutes || 60} min · ${esc(sqName(x.squad_id))}</div>
+      ${isPast ? `<div class="m">${f.length ? `${f.length} of ${n} rated it · ${FEEL_E[avg]} on average${soreTxt ? ` · <b style="color:var(--gold)">Sore: ${esc(soreTxt)}</b>` : ""}` : "No player feedback yet"}</div>
+      ${x.coach_note ? `<div class="csnote">${esc(x.coach_note)}</div>` : ""}
+      <button class="link" style="min-height:36px;padding:4px 0" data-act="csnote" data-v="${esc(x.id)}">${x.coach_note ? "Edit your session note" : "Write a session note"}</button>` : ""}</div>
+      <button class="x" data-act="csdel" data-v="${esc(x.id)}" aria-label="Delete session">×</button></div>`; };
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">📅 Sessions</h2><button class="btn" style="width:auto;min-height:40px;padding:0 16px" data-act="newcs">+ Add</button></div>
+  ${up.length ? `<div class="cshead">Coming up</div>${up.map((x) => row(x, false)).join("")}` : `<p class="soft" style="margin:10px 0 0">Add squad trainings or 1-on-1 sessions. After each one, your players rate how it felt and anything sore, and you can write a note back.</p>`}
+  ${past.length ? `<div class="cshead">Done</div>${past.map((x) => row(x, true)).join("")}` : ""}</div>`;
+}
+function coachToolsCard() {
+  return `<div class="card"><h2 style="margin-bottom:4px">🧰 Coach tools</h2><p class="soft" style="margin:0 0 12px;font-size:14px">Use these on your players at training. Results stay on your account.</p>
+  <div class="ctools"><button data-act="analyse"><span>🎥</span>Video analysis</button><button data-act="speed"><span>⚡</span>Speed check</button><button data-act="hawk"><span>🎯</span>Pitch map</button></div></div>`;
+}
+function newCoachSessionSheet() {
+  const sq = S.squads || []; let squad = sq[0] && sq[0].id, picked = [];
+  const t = new Date(Date.now() + 864e5);
+  const players = () => ((S.overview && S.overview[squad]) || []);
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Add a session</h2><button class="close" data-close aria-label="Close">×</button></div>
+  ${sq.length > 1 ? `<label class="f">Squad<select id="css">${sq.map((q) => `<option value="${esc(q.id)}">${esc(q.name)}</option>`).join("")}</select></label>` : ""}
+  <label class="f">What is it?<input id="cst" maxlength="60" value="Training" placeholder="e.g. Training, 1-on-1 bowling"></label>
+  <div class="row2"><label class="f">Day<input id="csd" type="date" value="${t.toLocaleDateString("en-CA")}"></label><label class="f">Time<input id="csh" type="time" value="16:30"></label></div>
+  <label class="f">How long (minutes)<input id="csm" type="number" inputmode="numeric" min="10" max="300" value="60"></label>
+  <div class="f"><span>Who's in it?</span><div class="chips" id="csp"></div><p class="note" style="margin:6px 0 0">Leave everyone off for the whole squad. Pick one player for a 1-on-1.</p></div>
+  <p class="err" id="cserr" role="alert"></p><button class="btn" id="cssave">Add to calendar</button>`);
+  const drawP = () => { $("csp").innerHTML = players().length ? players().map((r) => `<button type="button" class="chip" data-v="${esc(r.player_id)}" aria-pressed="${picked.includes(r.player_id)}">${esc((r.name || "Player").split(" ")[0])}</button>`).join("") : '<span class="muted" style="font-size:14px">No players in this squad yet.</span>'; };
+  drawP();
+  if ($("css")) $("css").onchange = () => { squad = $("css").value; picked = []; drawP(); };
+  $("csp").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; const id = b.dataset.v; picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]; b.setAttribute("aria-pressed", String(picked.includes(id))); if (picked.length === 1 && $("cst").value === "Training") $("cst").value = "1-on-1"; if (picked.length !== 1 && $("cst").value === "1-on-1") $("cst").value = "Training"; };
+  $("cssave").onclick = async () => {
+    const title = $("cst").value.trim(), d = $("csd").value, h = $("csh").value, m = Math.round(Number($("csm").value) || 60);
+    if (!title) return ($("cserr").textContent = "Give it a name.");
+    if (!d || !h) return ($("cserr").textContent = "Pick a day and time.");
+    const at = new Date(d + "T" + h); if (isNaN(at)) return ($("cserr").textContent = "That day or time doesn't look right.");
+    try { await Store.saveCoachSession({ squad_id: squad, title, starts_at: at.toISOString(), minutes: Math.max(10, Math.min(300, m)), player_ids: picked }); await loadSquads(); closeSheet(); render(); toast("Added. Your players will see it."); }
+    catch (x) { $("cserr").textContent = /coach_sessions|does not exist|schema cache/i.test(x.message || "") ? "Sessions are still being switched on. Try again soon." : (x.message || "Could not save. Try again."); }
+  };
+}
+function csNoteSheet(id) {
+  const x = (S.cs || []).find((y) => y.id === id); if (!x) return;
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Session note</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 10px">${esc(x.title)} · ${esc(csWho(x))} · ${esc(csTime(x.starts_at))}</p>
+  <label class="f">What went well, and what to work on<textarea id="csn" maxlength="600" rows="5" placeholder="e.g. Great rhythm today. Next time: front arm up longer and hit the top of off.">${esc(x.coach_note || "")}</textarea></label>
+  <p class="note" style="margin:0 0 12px">Everyone in this session sees your note, and so do their parents on the parent page.</p>
+  <p class="err" id="cnerr" role="alert"></p><button class="btn" id="cnsave">Save note</button>`);
+  $("cnsave").onclick = async () => {
+    const v = $("csn").value.trim();
+    try { await Store.saveCoachSession({ id, coach_note: v || null }); await loadSquads(); closeSheet(); render(); toast(v ? "Note saved. Your players will see it." : "Note removed"); }
+    catch (x2) { $("cnerr").textContent = x2.message || "Could not save. Try again."; }
+  };
+}
+// Player side: upcoming coach sessions, "how did it go?" after, and the coach's notes.
+function playerSessionsCard() {
+  const cs = S.cs || []; if (!cs.length) return "";
+  const now = Date.now(), mine = (id) => (S.csf || []).find((f) => f.session_id === id);
+  const sq = (id) => (S.joined || []).find((q) => q.squad_id === id) || {};
+  const up = cs.filter((x) => !csIsPast(x) && new Date(x.starts_at).getTime() < now + 7 * 864e5).slice(0, 3);
+  const ask = cs.filter((x) => csIsPast(x) && now - new Date(x.starts_at).getTime() < 4 * 864e5 && !mine(x.id)).slice(-2);
+  const notes = cs.filter((x) => x.coach_note && now - new Date(x.note_at || x.starts_at).getTime() < 14 * 864e5).slice(-2).reverse();
+  if (!up.length && !ask.length && !notes.length) return "";
+  const who = (x) => ((x.player_ids || []).length === 1 ? "1-on-1" : sq(x.squad_id).squad || "Squad");
+  return `<div class="card"><h2 style="margin-bottom:6px">📅 With your coach</h2>
+  ${ask.map((x) => `<button class="cta" style="margin:8px 0" data-act="csfb" data-v="${esc(x.id)}"><span>How did ${esc(x.title.toLowerCase())} go?<small>${esc(csTime(x.starts_at))} · 10 seconds</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`).join("")}
+  ${up.map((x) => `<div class="entry"><div style="flex:1"><div class="t">${esc(x.title)} <span class="m">· ${esc(who(x))}</span></div><div class="m">${esc(csTime(x.starts_at))} · ${x.minutes || 60} min · Coach ${esc(String(sq(x.squad_id).coach || "").split(" ")[0])}</div></div></div>`).join("")}
+  ${notes.map((x) => `<div class="cm"><div class="m">Coach ${esc(String(sq(x.squad_id).coach || "").split(" ")[0])} · after ${esc(x.title.toLowerCase())}</div><div class="t">${esc(x.coach_note)}</div></div>`).join("")}</div>`;
+}
+function csFeedbackSheet(id) {
+  const x = (S.cs || []).find((y) => y.id === id); if (!x) return;
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">How did it go?</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 6px">${esc(x.title)} · ${esc(csTime(x.starts_at))}</p>${feelHtml("csf")}
+  <p class="note" style="margin:4px 0 12px">Your coach sees this so they can plan the next session. Nothing else from your diary or check-ins is shared.</p>
+  <p class="err" id="cferr" role="alert"></p><button class="btn" id="cfsave">Send to coach</button>`);
+  const get = wireFeel("csf");
+  $("cfsave").onclick = async () => {
+    const v = get(); if (!v.feel) return ($("cferr").textContent = "Tap how you feel first.");
+    try { await Store.saveFeedback({ session_id: id, feel: v.feel, sore: v.sore || [] }); await loadSquads(); closeSheet(); render(); toast("Sent to your coach"); }
+    catch (x2) { $("cferr").textContent = x2.message || "Could not send. Try again."; }
+  };
 }
 function newSquadSheet() {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">New squad</h2><button class="close" data-close aria-label="Close">×</button></div>
@@ -3167,7 +3281,7 @@ function checkinSheet() {
   $("csave").onclick = async () => {
     if (!v.soreness || !v.energy || !v.mood) return ($("cerr").textContent = "Pick a number for soreness, energy and mood.");
     const row = { day: t, ...v }; row.readiness = readinessOf(row);
-    try { await Store.saveCheckin(S.user.id, row); S.checkins = S.checkins.filter((x) => x.day !== t).concat([row]); closeSheet(); render(); toast("Readiness " + row.readiness + "%"); }
+    try { await Store.saveCheckin(S.user.id, row); S.checkins = S.checkins.filter((x) => x.day !== t).concat([row]); closeSheet(); render(); toast("Recovery " + ((recoveryNow(row) || {}).score ?? row.readiness) + "%"); }
     catch (x) { $("cerr").textContent = x.message || "Could not save. Try again."; }
   };
 }
@@ -3317,6 +3431,13 @@ document.addEventListener("click", async (e) => {
     const plan = { good: cl($("tpg-" + id).value), line: cl($("tpl-" + id).value), focus: ($("tpf-" + id).value || "").trim().slice(0, 140) || undefined, set: today() };
     try { await Store.saveSquadPlan(id, plan); await loadSquads(); render(); toast("Game plan saved. Your players will see it."); }
     catch (x) { toast(/plan/.test(x.message || "") ? "Game plans are still being switched on. Try again soon." : "Could not save. Try again."); }
+  }
+  else if (a === "newcs") newCoachSessionSheet();
+  else if (a === "csnote") csNoteSheet(t.dataset.v);
+  else if (a === "csfb") csFeedbackSheet(t.dataset.v);
+  else if (a === "csdel") {
+    if (t.dataset.armed !== "1") { t.dataset.armed = "1"; t.textContent = "Delete?"; t.style.color = "var(--coral)"; t.style.fontSize = "13px"; setTimeout(() => { if (t.isConnected) { t.dataset.armed = ""; t.textContent = "×"; t.style.color = ""; t.style.fontSize = ""; } }, 3000); return; }
+    try { await Store.deleteCoachSession(t.dataset.v); await loadSquads(); render(); toast("Session deleted"); } catch (x) { toast("Could not delete. Try again."); }
   }
   else if (a === "postmsg") {
     const box = $("msg-" + t.dataset.v), txt = (box && box.value || "").trim(); if (!txt) return toast("Type a message first");
