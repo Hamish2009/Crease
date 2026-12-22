@@ -93,6 +93,8 @@ ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
     <p class="note" style="margin:10px 0 0">Based on overs bowled and anything ${name} logged as sore after training. A guide only, not medical advice.</p>
   </div>
 
+  ${(d.coach_notes || []).length ? `<div class="card"><div class="tag">Session notes from the coach</div>
+    ${d.coach_notes.slice(0, 5).map((m) => `<div class="row" style="display:block"><div class="note" style="margin-bottom:2px">${esc(m.coach || "Coach")} · ${esc(m.title || "")}${m.one_on_one ? " (1-on-1)" : ""} · ${esc(new Date(m.at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }))}</div><div>${esc(m.body)}</div></div>`).join("")}</div>` : ""}
   ${(d.messages || []).length ? `<div class="card"><div class="tag">From the coach</div>
     ${d.messages.slice(0, 5).map((m) => `<div class="row" style="display:block"><div class="note" style="margin-bottom:2px">${esc(m.coach || "Coach")} · ${esc(m.squad || "")} · ${esc(new Date(m.at).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }))}</div><div>${esc(m.body)}</div></div>`).join("")}
     <p class="note" style="margin:8px 0 0">Messages the coach sent to the whole squad in the last 30 days.</p></div>` : ""}
@@ -112,7 +114,7 @@ ul{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
   </div>
 
   <div class="card"><h2>What you can't see</h2>
-    <p class="soft" style="margin:0">${name}'s diary notes, daily check-ins and sleep stay private. You only see the coach's messages to the whole squad. This page only shows workload, so they can keep being honest in their own diary. ${name} can switch this link off at any time.</p>
+    <p class="soft" style="margin:0">${name}'s diary notes, daily check-ins and sleep stay private. You see the coach's squad messages and their notes after sessions. This page only shows workload, so they can keep being honest in their own diary. ${name} can switch this link off at any time.</p>
   </div>
   <div class="card"><h2>How you can help</h2><ul class="soft">
     <li>If the risk is High, ask how they're feeling. A lighter day or two is usually all it takes.</li>
