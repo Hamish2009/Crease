@@ -135,25 +135,44 @@ const logo = `<span class="logo"><svg width="28" height="28" viewBox="0 0 100 10
 function authView(root) {
   const mode = authView.mode || "in";
   if (location.hash === "#reset" && S.recovering) return resetView(root);
-  root.innerHTML = `<form class="auth" id="af" novalidate>${logo}
-  <h1>${mode === "in" ? "Welcome back." : mode === "up" ? "Let's get you set up." : "Reset your password."}</h1>
-  <p class="lede">${mode === "forgot" ? "We'll email you a link to choose a new password." : "Your training, your load and your diary, all in one place."}</p>
-  <label class="f">Email<input id="ae" type="email" autocomplete="email" required></label>
-  ${mode === "forgot" ? "" : `<label class="f">Password<input id="ap" type="password" autocomplete="${mode === "up" ? "new-password" : "current-password"}" minlength="8" required></label>`}
+  const up = mode === "up", forgot = mode === "forgot";
+  root.innerHTML = `<div class="auth-bg" aria-hidden="true"></div><form class="auth" id="af" novalidate>
+  <div class="auth-top">${logo}</div>
+  ${forgot ? "" : `<div class="auth-seg" role="tablist"><button type="button" role="tab" data-mode="in" ${!up ? 'aria-selected="true"' : ""}>Sign in</button><button type="button" role="tab" data-mode="up" ${up ? 'aria-selected="true"' : ""}>Create account</button></div>`}
+  <h1>${mode === "in" ? "Welcome back<b>.</b>" : up ? "Bowl fast. <span>Stay on the park.</span>" : "Reset your password<b>.</b>"}</h1>
+  <p class="lede">${forgot ? "We'll email you a link to choose a new password." : up ? "Crease counts your overs, checks your speed and warns you before you overdo it." : "Your overs, your speed and your diary, right where you left them."}</p>
+  ${up ? `<div class="auth-chips"><span>Workload tracking</span><span>Speed check</span><span>Injury heads-up</span></div>` : ""}
+  <label class="f">Email<input id="ae" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+  ${forgot ? "" : `<label class="f">Password<span class="pw"><input id="ap" type="password" autocomplete="${up ? "new-password" : "current-password"}" minlength="8" placeholder="${up ? "At least 8 characters" : "Your password"}" required><button type="button" class="pw-eye" id="aeye" aria-label="Show password">Show</button></span></label>`}
+  ${up ? `<fieldset class="auth-age"><legend>How old are you?</legend>
+    <label class="pill"><input type="radio" name="age" value="adult"><span>18 or over</span></label>
+    <label class="pill"><input type="radio" name="age" value="u18"><span>Under 18</span></label></fieldset>
+  <label class="tick" id="pwrap" hidden><input type="checkbox" id="apar"><span>A parent or guardian has said it's OK for me to use Crease.</span></label>
+  <label class="tick"><input type="checkbox" id="aterms"><span>I agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>` : ""}
   <p class="err" id="aerr" role="alert"></p>
-  <button class="btn" type="submit">${mode === "in" ? "Sign in" : mode === "up" ? "Create account" : "Send reset link"}</button>
-  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;margin-top:8px">
-    ${mode !== "in" ? '<button type="button" class="link" data-mode="in">I have an account</button>' : '<button type="button" class="link" data-mode="up">Create an account</button>'}
-    ${mode === "in" ? '<button type="button" class="link" data-mode="forgot" style="color:var(--mut)">Forgot password?</button>' : ""}
+  <button class="btn" type="submit">${mode === "in" ? "Sign in" : up ? "Create my account" : "Send reset link"}</button>
+  <div class="auth-links">
+    ${forgot ? '<button type="button" class="link" data-mode="in">Back to sign in</button>' : mode === "in" ? '<button type="button" class="link" data-mode="forgot">Forgot password?</button>' : ""}
   </div>
-  ${mode === "up" ? '<p class="note">Under 18? Check with a parent before you sign up. Your sleep and check-ins stay private to you.</p>' : ""}
+  ${up ? '<p class="note">Your sleep, check-ins and diary notes stay private to you. Coaches never see them.</p>' : ""}
   </form>`;
+  if ($("aeye")) $("aeye").onclick = () => { const p = $("ap"), show = p.type === "password"; p.type = show ? "text" : "password"; $("aeye").textContent = show ? "Hide" : "Show"; $("aeye").setAttribute("aria-label", show ? "Hide password" : "Show password"); };
+  root.querySelectorAll("input[name=age]").forEach((r) => (r.onchange = () => { $("aerr").textContent = ""; $("pwrap").hidden = r.value !== "u18" || !r.checked; }));
   $("af").onsubmit = async (e) => {
     e.preventDefault();
     const em = $("ae").value.trim(), pw = $("ap") ? $("ap").value : "", er = $("aerr"), b = e.target.querySelector("button[type=submit]");
+    er.style.color = "";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = "Enter a valid email.");
-    if (mode !== "forgot" && pw.length < 8) return (er.textContent = "Password needs at least 8 characters.");
-    if (mode === "up") { const bad = emailProblem(em); if (bad) return (er.textContent = bad); }
+    if (!forgot && pw.length < 8) return (er.textContent = "Password needs at least 8 characters.");
+    let meta = null;
+    if (up) {
+      const bad = emailProblem(em); if (bad) return (er.textContent = bad);
+      const age = (root.querySelector("input[name=age]:checked") || {}).value;
+      if (!age) return (er.textContent = "Tell us if you're 18 or over, or under 18.");
+      if (age === "u18" && !$("apar").checked) return (er.textContent = "Under 18? Ask a parent or guardian first, then tick the box.");
+      if (!$("aterms").checked) return (er.textContent = "Tick the box to agree to the Terms and Privacy Policy.");
+      meta = { terms_version: TERMS_V, terms_at: new Date().toISOString(), under18: age === "u18", parent_ok: age === "u18" ? true : null };
+    }
     b.disabled = true; er.textContent = "";
     try {
       if (mode === "in") {
@@ -161,13 +180,14 @@ function authView(root) {
         catch (x) { if (/not confirmed/i.test(x.message || "")) { await Store.resendCode(em).catch(() => {}); return codeView(root, em, pw); } throw x; }
         await boot();
       }
-      else if (mode === "up") { const r = await Store.signUp(em, pw); if (r.confirmed) await boot(); else return codeView(root, em, pw); }
+      else if (up) { const r = await Store.signUp(em, pw, meta); if (r.confirmed) await boot(); else return codeView(root, em, pw); }
       else { await Store.resetPassword(em); er.style.color = "var(--lime)"; er.textContent = "If that email has an account, a reset link is on its way."; }
     } catch (x) { er.textContent = /Invalid login/i.test(x.message || "") ? "Wrong email or password." : /Database error saving/i.test(x.message || "") ? "There's already an account with that email (or one very like it). Sign in instead." : (x.message || "Something went wrong. Try again."); }
     b.disabled = false;
   };
   root.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => { authView.mode = b.dataset.mode; render(); }));
 }
+const TERMS_V = "2026-12-22";
 // One account per person: no "+" tricks, no throwaway inboxes. The database checks this too.
 const THROWAWAY = /@(mailinator|guerrillamail|10minutemail|tempmail|temp-mail|yopmail|trashmail|sharklasers|getnada|maildrop|dispostable|throwawaymail|fakeinbox|mailnesia|mintemail|emailondeck|moakt|tempr|discard)\./i;
 function emailProblem(em) {

@@ -18,9 +18,9 @@ window.Store = (() => {
     const { data } = await sb.auth.getSession();
     return data.session ? data.session.user : null;
   }
-  async function signUp(email, password) {
+  async function signUp(email, password, meta) {
     if (!live) { const d = demo(); d.user = { id: "demo", email }; save(d); return { confirmed: true }; }
-    const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+    const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname, data: meta || {} } });
     fail(error);
     return { confirmed: !!data.session };
   }
