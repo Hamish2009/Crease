@@ -741,6 +741,39 @@ function riskCard() {
     ${r.why.length ? `<p class="soft" style="margin:8px 0 4px"><b>Why:</b> ${esc(r.why.join(", "))}.</p>` : ""}<p class="soft" style="margin:4px 0 0">${esc(r.advice)}</p>
     <p class="note" style="margin:8px 0 0">A guide only, not medical advice.</p></div>`;
 }
+// Cricket Australia Junior Pace Bowling Workload Guidelines (play.cricket.com.au). Shown as recommended guidance.
+const CA_URL = "https://play.cricket.com.au/community/resources/player-safety/junior-bowling-guidelines/guidelines";
+const CA_AGES = [
+  { k: "u11", label: "Under 11", spell: 2, match: 4, days: 3, row: 1, pre: 2 },
+  { k: "11-13", label: "11–13", spell: 4, match: 8, days: 3, row: 1, pre: 2 },
+  { k: "13-15", label: "13–15", spell: 5, match: 12, days: 3, row: 1, pre: 4 },
+  { k: "15-17", label: "15–17", spell: 5, match: 16, days: 3, row: 1, pre: 6 },
+  { k: "17-19", label: "17–19", spell: 6, match: 18, days: 4, row: 2, pre: 8 },
+];
+function caCard() {
+  const isBowler = /bowler|all-rounder/.test(S.profile.skill || "") || S.sessions.some((x) => num(x.overs) > 0);
+  if (!isBowler) return "";
+  const g = CA_AGES.find((a) => a.k === pref("caAge", ""));
+  const picker = `<div class="chips" id="caage" style="margin:8px 0 4px">${CA_AGES.map((a) => `<button type="button" class="chip" data-act="caage" data-v="${a.k}" aria-pressed="${g && g.k === a.k}" style="min-height:38px;padding:0 12px;font-size:14px">${a.label}</button>`).join("")}</div>`;
+  const src = `<p class="note" style="margin:12px 0 0">Recommended guidance from Cricket Australia's <a href="${CA_URL}" target="_blank" rel="noopener" style="color:var(--lime)">Junior Pace Bowling Workload Guidelines</a> (reviewed July 2023). General guidance, not medical advice. Always follow your coach's and club's limits.</p>`;
+  if (!g) return `<div class="card"><h2>🏏 Cricket Australia guidelines</h2><p class="soft" style="margin:0">Pick your age group to see the recommended bowling limits for you.</p>${picker}${src}</div>`;
+  const t = today(), days = [...Array(7)].map((_, i) => addDays(t, -6 + i));
+  const ov = (d) => S.sessions.filter((x) => x.day === d).reduce((a, x) => a + (num(x.overs) || 0), 0);
+  const bowl = days.map((d) => ov(d) > 0);
+  const nDays = bowl.filter(Boolean).length;
+  let run = 0, maxRun = 0; bowl.forEach((b) => { run = b ? run + 1 : 0; maxRun = Math.max(maxRun, run); });
+  const matchMax = Math.max(0, ...days.map((d) => S.sessions.filter((x) => x.day === d && x.kind === "match").reduce((a, x) => a + (num(x.overs) || 0), 0)));
+  const hasMatch = days.some((d) => S.sessions.some((x) => x.day === d && x.kind === "match"));
+  const row = (ok, rule, now) => `<div class="entry"><span aria-hidden="true" style="flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;background:${ok === null ? "var(--s2)" : ok ? "rgba(200,240,49,.15)" : "rgba(255,122,89,.18)"};color:${ok === null ? "var(--mut)" : ok ? "var(--lime)" : "var(--coral)"}">${ok === null ? "–" : ok ? "✓" : "✕"}</span><div style="flex:1"><div class="t">${rule}</div><div class="m">${now}</div></div><span style="position:absolute;left:-9999px">${ok === null ? "Not tracked" : ok ? "On track" : "Over the guideline"}</span></div>`;
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 style="margin:0">🏏 Cricket Australia guidelines</h2><span class="muted" style="font-size:14px;font-weight:700">${g.label}</span></div>
+  <p class="soft" style="margin:6px 0 4px;font-size:14px">${g.row === 1 ? "Under 17: the 1, 3, 5 rule." : "17 to 19: the 2, 4, 6 rule."} Last 7 days:</p>
+  ${row(nDays <= g.days, `Max ${g.days} bowling days a week`, `You bowled on ${nDays} day${nDays === 1 ? "" : "s"}`)}
+  ${row(maxRun <= g.row, g.row === 1 ? "A day off bowling after every bowling day" : "No more than 2 bowling days in a row", maxRun ? `Most days in a row: ${maxRun}` : "No bowling days logged")}
+  ${row(hasMatch ? matchMax <= g.match : null, `Max ${g.match} overs on a match day`, hasMatch ? `Most in a match: ${fmt(matchMax)} overs` : "No matches logged this week")}
+  ${row(null, `Max ${g.spell} overs in a spell`, "Crease doesn't track spells yet, so keep count and rest between spells")}
+  <p class="note" style="margin:10px 0 0">Pre-season: build up gradually for ${g.pre} weeks before the season or a tournament.</p>
+  <details style="margin-top:8px"><summary class="muted" style="font-size:14px">Change age group</summary>${picker}</details>${src}</div>`;
+}
 function loadView() {
   const L = load(), t = today(), days = overSixDays();
   const per = days.map((d) => S.sessions.filter((s) => s.day === d).reduce((a, s) => a + (num(s.overs) || 0), 0));
@@ -751,6 +784,7 @@ function loadView() {
   return `<div class="top"><h1 style="font-size:28px">Bowling load</h1></div>
   ${statSeg()}
   ${riskCard()}
+  ${caCard()}
   <div class="card"><h2>Overs, last 7 days</h2><div class="bars">${per.map((o, i) => `<div class="b"><span>${o ? fmt(o) : ""}</span><i style="height:${(o / mx) * 100}%"></i><span>${esc(new Date(days[i] + "T12:00:00").toLocaleDateString("en-AU", { weekday: "narrow" }))}</span></div>`).join("")}</div></div>
   <div class="card"><h2>Week by week</h2><div class="bars">${weeks.map((o, i) => `<div class="b"><span>${fmt(o)}</span><i style="height:${(o / wmx) * 100}%;background:${o > L.target ? "var(--coral)" : "var(--sky)"}"></i><span>${i === 3 ? "This wk" : 3 - i + " ago"}</span></div>`).join("")}</div>
   <p class="note" style="margin:10px 0 0">Your weekly limit is ${L.target} overs. Change it in Me.</p></div>
@@ -3432,6 +3466,7 @@ document.addEventListener("click", async (e) => {
     try { await Store.saveSquadPlan(id, plan); await loadSquads(); render(); toast("Game plan saved. Your players will see it."); }
     catch (x) { toast(/plan/.test(x.message || "") ? "Game plans are still being switched on. Try again soon." : "Could not save. Try again."); }
   }
+  else if (a === "caage") { setPref("caAge", t.dataset.v); render(); }
   else if (a === "newcs") newCoachSessionSheet();
   else if (a === "csnote") csNoteSheet(t.dataset.v);
   else if (a === "csfb") csFeedbackSheet(t.dataset.v);
