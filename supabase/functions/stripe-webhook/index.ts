@@ -1,0 +1,55 @@
+// Stripe -> Crease. Records every paid checkout in public.purchases (shown on the admin Sales tab),
+// marks refunds, and switches Premium on for buyers who paid from inside the app (client_reference_id = user id).
+// Needs one secret: STRIPE_WEBHOOK_SECRET (the whsec_... signing secret from the Stripe webhook). Deploy with JWT verification OFF.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const SECRET = Deno.env.get("STRIPE_WEBHOOK_SECRET") ?? "";
+function serverKey(): string {
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (legacy) return legacy;
+  try { const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}"); return String(k.default ?? Object.values(k)[0] ?? ""); } catch { return ""; }
+}
+const db = createClient(Deno.env.get("SUPABASE_URL")!, serverKey());
+
+async function verify(raw: string, header: string): Promise<boolean> {
+  if (!SECRET || !header) return false;
+  const parts = Object.fromEntries(header.split(",").map((p) => p.split("=", 2) as [string, string]));
+  const t = Number(parts.t); const sigs = header.split(",").filter((p) => p.startsWith("v1=")).map((p) => p.slice(3));
+  if (!t || !sigs.length || Math.abs(Date.now() / 1000 - t) > 300) return false;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${raw}`)));
+  const hex = [...mac].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return sigs.some((s) => s.length === hex.length && [...s].every((c, i) => c === hex[i]));
+}
+
+// Prices (AUD cents, before any code): Premium 1999/mo or 14900/yr, Pro 999/mo or 7900/yr, Club 40000 one-off.
+function planOf(sub: number, mode: string): [string, string] {
+  if (sub === 1999) return ["premium", "monthly"]; if (sub === 14900) return ["premium", "yearly"];
+  if (sub === 999) return ["pro", "monthly"]; if (sub === 7900) return ["pro", "yearly"];
+  if (sub === 40000) return ["club", "one-off"];
+  return ["other", mode === "subscription" ? "subscription" : "one-off"];
+}
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return new Response("ok");
+  const raw = await req.text();
+  if (!(await verify(raw, req.headers.get("stripe-signature") ?? ""))) return new Response("bad signature", { status: 400 });
+  const ev = JSON.parse(raw), o = ev.data?.object ?? {};
+  try {
+    if (ev.type === "checkout.session.completed" && o.payment_status !== "unpaid") {
+      const [plan, billing] = planOf(Number(o.amount_subtotal ?? 0), String(o.mode ?? ""));
+      const uid = uuid.test(String(o.client_reference_id ?? "")) ? String(o.client_reference_id) : null;
+      const row = { id: o.id, created_at: new Date((o.created ?? Date.now() / 1000) * 1000).toISOString(),
+        email: o.customer_details?.email ?? o.customer_email ?? null, name: o.customer_details?.name ?? null,
+        plan, billing, amount_cents: Number(o.amount_total ?? 0), discount_cents: Number(o.total_details?.amount_discount ?? 0),
+        currency: String(o.currency ?? "aud"), user_id: null as string | null, payment_intent: o.payment_intent ?? null, subscription: o.subscription ?? null };
+      if (uid) { const { data } = await db.from("profiles").select("id").eq("id", uid).maybeSingle(); if (data) row.user_id = uid; }
+      const { error } = await db.from("purchases").upsert(row, { onConflict: "id" }); if (error) throw error;
+      if (row.user_id && plan === "premium") await db.from("profiles").update({ premium: true }).eq("id", row.user_id);
+    } else if (ev.type === "charge.refunded" && o.payment_intent) {
+      await db.from("purchases").update({ status: "refunded" }).eq("payment_intent", o.payment_intent);
+    }
+  } catch (e) { console.error(e); return new Response("error", { status: 500 }); }
+  return new Response("ok");
+});

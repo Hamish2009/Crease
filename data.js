@@ -232,6 +232,12 @@ window.Crease = (() => {
     return data || { views: 0, visitors: 0, daily: [], sources: [], devices: [] };
   }
 
+  async function sales() {
+    if (!live) { const now = Date.now(); return [{ id: "cs_1", created_at: new Date(now - 864e5).toISOString(), email: "parent@example.com", name: "Sample Parent", plan: "premium", billing: "yearly", amount_cents: 11920, discount_cents: 2980, currency: "aud", status: "paid" }, { id: "cs_2", created_at: new Date(now - 3 * 864e5).toISOString(), email: "coach@example.com", name: "Sample Coach", plan: "pro", billing: "monthly", amount_cents: 999, discount_cents: 0, currency: "aud", status: "paid" }]; }
+    const { data, error } = await sb.from("purchases").select("id,created_at,email,name,plan,billing,amount_cents,discount_cents,currency,status").order("created_at", { ascending: false }).limit(1000);
+    if (error) { if (error.code === "42P01" || error.code === "PGRST205" || /purchases/.test(error.message || "")) return { missing: true }; throw error; }
+    return data || [];
+  }
   async function appUsers() {
     if (!live) {
       const now = Date.now(), names = ["Sam", "Mia", "Josh", "Ari", "Lachie", "Ruby"];
@@ -241,5 +247,5 @@ window.Crease = (() => {
     if (error) { if (error.code === "PGRST202" || error.code === "42883" || /app_users_list/.test(error.message || "")) return { missing: true }; throw error; }
     return data || [];
   }
-  return { appUsers, checkCode, listCodes, saveCode, deleteCode, trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
+  return { sales, appUsers, checkCode, listCodes, saveCode, deleteCode, trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
 })();

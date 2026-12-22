@@ -68,3 +68,12 @@ A phone web app at `creasecricket.app/app/`: sign in, daily readiness check-in, 
 ## Before launch
 - Add a privacy policy page (you're collecting emails; under-18s will sign up).
 - Only email people who joined, and include an unsubscribe link (Australian Spam Act).
+
+## Stripe sales (admin Sales tab)
+
+1. **SQL Editor**: paste `supabase/stripe_sales.sql`, press **Run**.
+2. **Edge Functions → Deploy a new function → Via editor**, name it `stripe-webhook`, paste `supabase/functions/stripe-webhook/index.ts`, deploy. In its settings turn **Enforce JWT verification** off.
+3. **Stripe → Developers → Webhooks → Add endpoint**: URL `https://ohiettgkfpmjbusvnrmw.supabase.co/functions/v1/stripe-webhook`, events `checkout.session.completed` and `charge.refunded`. Copy the **Signing secret** (starts `whsec_`).
+4. **Supabase → Edge Functions → Secrets**: add `STRIPE_WEBHOOK_SECRET` = that signing secret. (Paste it yourself; never send it to anyone.)
+
+Every paid pre-order then shows on the admin page's Sales tab (totals, last 30 days, buyer list, copy emails, CSV). Premium buyers who paid from inside the app get Premium switched on automatically.
