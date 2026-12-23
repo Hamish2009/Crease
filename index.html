@@ -130,7 +130,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <main id="top">
 <section class="wrap hero">
 <div>
-<span class="tag" id="c-launch">Pre-orders open · 20% off with FOUNDING20</span>
+<span class="tag" id="c-launch">Out now · 20% off your first year with FOUNDING20</span>
 <h1 id="c-headline">How fast does your kid bowl?</h1>
 <p class="lede" id="c-lede">Check their speed with just a phone. Crease counts every over against Cricket Australia's junior guidelines and tells you when they need a rest.</p>
 <div class="cta"><a class="btn" href="#pricing" id="hero-plans">See plans · from A$9.99 a month</a><a class="btn alt" href="app/" id="hero-free">Start free</a></div>
@@ -147,9 +147,9 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <button class="btn" type="submit" id="wbtn">Keep my 20% off</button>
 </form>
 <div class="code" id="codebox"><button type="button" class="link" id="havecode">Have a code from a Crease player?</button></div>
-<div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> We'll email you when Crease launches. As a founding member you'll get 20% off Pro or Premium for your first year.</div>
+<div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> Your founding deal is saved: 20% off Pro or Premium for your first year with code FOUNDING20, whenever you're ready.</div>
 <p class="note" id="err" role="alert" style="display:none;color:var(--coral)">Please enter a valid email address.</p>
-<p class="note">Everyone who joins before launch is a <strong>founding member and gets 20% off Pro or Premium for their first year</strong>. Joining is free: no payment, no card. <span id="spots"></span></p>
+<p class="note">Leave your email and we'll hold your <strong>founding deal: 20% off Pro or Premium for your first year</strong>. Free, no card. <span id="spots"></span></p>
 </div>
 </div>
 
@@ -175,8 +175,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <h2 class="h2">Simple pricing.</h2>
 <p class="sub">Start free. Go Pro for the training plans, or Premium for the full AI coach.</p>
 <div class="grid" id="pg"></div>
-<div class="offer"><h3>Pre-order now and get 20% off Pro or Premium for your first year: enter code FOUNDING20 at checkout. Not ready to pay? Join the waitlist and keep the deal.</h3><a class="btn" href="#join">Join the waitlist</a></div>
-<p class="note" style="margin-top:18px">Pre-orders are handled by Stripe. Pay with the email you'll use in the Crease app and your plan switches on within a day. Under 18? Ask a parent to pay. Cancel any time.</p>
+<div class="offer"><h3>Founding offer: 20% off Pro or Premium for your first year. Enter code FOUNDING20 at checkout. Not ready to pay? Start on the Free plan and upgrade any time.</h3><a class="btn" href="app/">Start free</a></div>
+<p class="note" style="margin-top:18px">Payments are handled by Stripe. Pay with the email you'll use in the Crease app and your plan switches on within a day. Under 18? Ask a parent to pay. Cancel any time.</p>
 <p class="note" style="margin-top:18px">Club plans for your whole club, per season: <b>A$400</b> for up to 10 teams, <b>A$<span class="c-cprice">700</span></b> for 11 to 30 teams, <b>A$1,200</b> for 31+ teams. Founding clubs get their first month free and 20% off. Family: Premium for up to 4 players in one family, <b>A$<span class="c-famprice">249</span> a year</b>. Prices in Australian dollars.</p>
 </div></section>
 
@@ -190,7 +190,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="data.js?v=8"></script>
+<script src="data.js?v=9"></script>
 <script>
 {
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -217,13 +217,13 @@ const P=[
 ['Pro','A$'+money(c.pro_price),'per month',yr(c.pro_price,c.pro_yearly_price),['Everything in Free','Gym plans for every phase of the season','Game-day primer and meal plan','Live pitch map at nets','Bowling plans and field settings','Run and interval timer'],0,''],
 ['Premium','A$'+money(c.monthly_price),'per month',yr(c.monthly_price,c.yearly_price),['Everything in Pro','Unlimited AI analysis and speed checks','Biomechanics at release','3D replay of your action','DRS-style LBW reviews','Then vs now and Season Wrapped'],1,'Most popular'],
 ['Club','A$400+','per season','A$400 to A$1,200 by club size',['Premium for every player','Squads, team sheets and scorecards','Weekly game plans','Squad load at a glance','Messages to players and parents','Founding clubs: first month free + 20% off'],0,'For coaches']];
-document.getElementById('pg').innerHTML=P.map(([n,p,per,y,f,hi,tag])=>`<div class="plan${hi?' hi':''}">${tag?`<span class="tagp">${esc(tag)}</span>`:''}<span class="n">${esc(n)}</span><span class="p">${esc(p)}</span><span class="per">${esc(per)}</span>${y?`<span class="yr">${esc(y)}</span>`:''}<ul>${f.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${BUY[n]?`<div class="buy"><a class="btn" href="${BUY[n][0]}" target="_blank" rel="noopener">Pre-order monthly</a><a class="btn ghost" href="${BUY[n][1]}" target="_blank" rel="noopener">Pre-order yearly</a></div>`:''}</div>`).join('');
-const Qd=[['When does Crease launch?','We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in.'],['Do I pay now?','You don\'t have to. The waitlist is free, and the Free plan stays free forever. If you want Pro or Premium now, pre-order with code FOUNDING20 for 20% off your first year.'],['Is it safe for juniors?','Parents approve every coach, see every coach message and control video and recognition settings. Sleep and health data stay private to the player.'],['Does it work for whole clubs?','Yes. Coaches bring a whole team in with one code, and club plans start from A$400 a season.'],['Which phones does it run on?','Crease is being built for iPhone and Android, and syncs with Apple Health, Google Health Connect and Garmin.']];
-const FIX=[[/pay now/i,'You don\'t have to. The waitlist is free, and the Free plan stays free forever. If you want Pro or Premium now, pre-order with code FOUNDING20 for 20% off your first year.'],[/phones/i,'Any iPhone or Android. Crease runs in your phone\'s browser: add it to your Home Screen and it works like an app, with notifications. App Store versions are coming.'],[/safe for juniors/i,'Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded.']];
-const Q=(Array.isArray(c.faq)&&c.faq.length?c.faq:Qd).map(([q,a])=>/when does crease launch/i.test(q)?['Can we use it now?','Yes. Crease works today in your phone\'s browser: sign up free, then add it to your Home Screen and it works like an app. Pre-order Pro or Premium and it switches on within a day. App Store versions are coming.']:[q,a]).map(([q,a])=>{const f=FIX.find(([re])=>re.test(q));return f?[q,f[1]]:[q,a]});
+document.getElementById('pg').innerHTML=P.map(([n,p,per,y,f,hi,tag])=>`<div class="plan${hi?' hi':''}">${tag?`<span class="tagp">${esc(tag)}</span>`:''}<span class="n">${esc(n)}</span><span class="p">${esc(p)}</span><span class="per">${esc(per)}</span>${y?`<span class="yr">${esc(y)}</span>`:''}<ul>${f.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${BUY[n]?`<div class="buy"><a class="btn" href="${BUY[n][0]}" target="_blank" rel="noopener">Get monthly</a><a class="btn ghost" href="${BUY[n][1]}" target="_blank" rel="noopener">Get yearly</a></div>`:''}</div>`).join('');
+const Qd=[['When does Crease launch?','We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in.'],['Do I pay now?','You don\'t have to. The Free plan stays free forever. If you want Pro or Premium, use code FOUNDING20 at checkout for 20% off your first year.'],['Is it safe for juniors?','Parents approve every coach, see every coach message and control video and recognition settings. Sleep and health data stay private to the player.'],['Does it work for whole clubs?','Yes. Coaches bring a whole team in with one code, and club plans start from A$400 a season.'],['Which phones does it run on?','Crease is being built for iPhone and Android, and syncs with Apple Health, Google Health Connect and Garmin.']];
+const FIX=[[/pay now/i,'You don\'t have to. The Free plan stays free forever. If you want Pro or Premium, use code FOUNDING20 at checkout for 20% off your first year.'],[/phones/i,'Any iPhone or Android. Crease runs in your phone\'s browser: add it to your Home Screen and it works like an app, with notifications. App Store versions are coming.'],[/safe for juniors/i,'Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded.']];
+const Q=(Array.isArray(c.faq)&&c.faq.length?c.faq:Qd).map(([q,a])=>/when does crease launch/i.test(q)?['Can we use it now?','Yes. Crease works today in your phone\'s browser: sign up free, then add it to your Home Screen and it works like an app. Get Pro or Premium and it switches on within a day. App Store versions are coming.']:[q,a]).map(([q,a])=>{const f=FIX.find(([re])=>re.test(q));return f?[q,f[1]]:[q,a]});
 document.getElementById('fq').innerHTML=Q.map(([q,a],i)=>`<details${i===0?' open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
 const set=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.textContent=v);
-const OLD=/free for founding|20% off for founding|Bowl faster\. Stay on the park|Film one ball\. The AI clocks/i;if(c.launch_text&&!OLD.test(c.launch_text))document.getElementById('c-launch').textContent=c.launch_text;if(c.headline&&!OLD.test(c.headline))document.getElementById('c-headline').textContent=c.headline;if(c.lede&&!OLD.test(c.lede))document.getElementById('c-lede').textContent=c.lede;
+const OLD=/free for founding|pre-orders open|20% off for founding|Bowl faster\. Stay on the park|Film one ball\. The AI clocks/i;if(c.launch_text&&!OLD.test(c.launch_text))document.getElementById('c-launch').textContent=c.launch_text;if(c.headline&&!OLD.test(c.headline))document.getElementById('c-headline').textContent=c.headline;if(c.lede&&!OLD.test(c.lede))document.getElementById('c-lede').textContent=c.lede;
 set('.c-limit',c.founding_limit);set('.c-fprice',money(c.founding_price));set('.c-yprice',money(c.yearly_price));set('.c-cprice',money(c.club_price));set('.c-famprice',money(c.family_price));
 const ce=document.getElementById('c-email');ce.textContent=c.contact_email;ce.href='mailto:'+String(c.contact_email).replace(/[^\w.@+-]/g,'');
 }
@@ -245,11 +245,11 @@ wf.addEventListener('submit',async e=>{e.preventDefault();if(!/^[^\s@]+@[^\s@]+\
 er.style.display='none';wb.disabled=true;wb.textContent='Joining…';
 try{const r=await Crease.joinWaitlist({email:em.value,role:document.getElementById('role').value,club:document.getElementById('club').value.trim(),ref_code:applied?applied.code:null});
 document.getElementById('codebox').style.display='none';
-wf.style.display='none';ok.classList.add('show');if(!r.already&&window.creaseAdEvent)creaseAdEvent('Lead');if(window.creaseStep)creaseStep('join');if(r.already)ok.innerHTML='<strong style="color:var(--lime)">You\'re already on the list.</strong> We\'ll be in touch before launch.';}
+wf.style.display='none';ok.classList.add('show');if(!r.already&&window.creaseAdEvent)creaseAdEvent('Lead');if(window.creaseStep)creaseStep('join');if(r.already)ok.innerHTML='<strong style="color:var(--lime)">You\'re already on the list.</strong> Your 20% off is saved.';}
 catch(x){er.textContent='Sorry, that didn\'t go through. Please try again in a minute.';er.style.display='block';wb.disabled=false;wb.textContent='Keep my 20% off';}});
 // ---------- sponsored-player codes ----------
 let applied=null;const cb=document.getElementById('codebox');
-function showApplied(c){applied=c;cb.innerHTML=`<span class="applied">Code <b>${esc(c.code)}</b> applied · ${Number(c.discount_pct)}% off at launch</span>`;try{sessionStorage.setItem('crease-code',c.code)}catch(e){}}
+function showApplied(c){applied=c;cb.innerHTML=`<span class="applied">Code <b>${esc(c.code)}</b> applied · ${Number(c.discount_pct)}% off</span>`;try{sessionStorage.setItem('crease-code',c.code)}catch(e){}}
 function codeForm(msg){cb.innerHTML=`<label for="cin" style="position:absolute;left:-9999px">Code</label><input id="cin" maxlength="20" autocomplete="off" placeholder="Enter code"><button type="button" class="btn" id="capply">Apply</button><span id="cmsg" role="status">${esc(msg||'')}</span>`;
 const ci=document.getElementById('cin'),go=async()=>{const v=ci.value.trim();if(!v)return;document.getElementById('cmsg').textContent='Checking…';const c=window.Crease?await Crease.checkCode(v):null;if(c)showApplied(c);else document.getElementById('cmsg').textContent="That code isn't valid."};
 document.getElementById('capply').onclick=go;ci.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});ci.focus()}
@@ -262,7 +262,7 @@ const rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').match
 if(!rm&&kv)setInterval(()=>{n=(n+1)%SP.length;if(n===0)best=0;const v=SP[n],isPb=v>best;best=Math.max(best,v);kv.textContent=v;kb.textContent=n+1;pb.style.display=isPb&&n>0?'block':'none';kmh.classList.remove('anim');void kmh.offsetWidth;kmh.classList.add('anim')},2200);
 }
 </script>
-<a id="sticky" href="#pricing" aria-label="See plans and pre-order"><span>20% off with FOUNDING20</span><span>See plans</span></a>
+<a id="sticky" href="#pricing" aria-label="See plans"><span>20% off with FOUNDING20</span><span>See plans</span></a>
 <section id="adbar" aria-label="Ad choices" hidden>
 <p><strong>Can we use Meta Pixel to measure our ads?</strong> It uses cookies and shares your visit with Meta. Only accept if you're 18 or over. <a href="privacy.html">Privacy</a></p>
 <div><button type="button" class="btn" id="adno">No thanks</button><button type="button" class="btn" id="adyes">I'm 18+, accept</button></div>
