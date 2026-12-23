@@ -1718,30 +1718,62 @@ function coachMsgCard() {
   const sq = (id) => j.find((q) => q.squad_id === id) || {};
   return `<div class="card coachmsg"><h2 style="margin-bottom:6px">📣 From your coach</h2>${list.map((m) => `<div class="cm"><div class="m">${esc("Coach " + String(sq(m.squad_id).coach || "").split(" ")[0])} · ${esc(sq(m.squad_id).squad || "")} · ${esc(when(m.created_at))}</div><div class="t">${esc(m.body)}</div></div>`).join("")}</div>`;
 }
+const COACH_CSS = `<style>
+  .chero{border-radius:24px;padding:18px;margin-bottom:14px;background:radial-gradient(120% 100% at 0% 0%,#26391a 0%,#101413 65%);border:1px solid #2f4a22}
+  .chero h2{font-size:24px;margin:2px 0 14px}.chero .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .chero .st{background:#0009;border-radius:16px;padding:12px 10px;text-align:center}.chero .st b{display:block;font-size:30px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}.chero .st span{font-size:12px;color:var(--mut);font-weight:700}
+  .chero .alerts{margin-top:12px;display:grid;gap:6px}.chero .al{display:flex;gap:10px;align-items:center;background:#0009;border-radius:14px;padding:10px 12px;font-size:14px}.chero .al i{font-style:normal;font-size:18px}
+  .sqhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:-16px -16px 6px;padding:16px;border-radius:20px 20px 0 0;background:linear-gradient(180deg,#1a2a14,transparent)}
+  .prow{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.prow .av{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:16px;color:#000}
+  .prow .bar{height:8px;border-radius:9px;background:var(--s2);overflow:hidden;margin:6px 0 4px}.prow .bar i{display:block;height:100%;border-radius:9px}
+  .teamplan{border:1px solid #2c3a52!important;background:linear-gradient(180deg,#121a2a,#0f1420)!important;border-radius:18px!important}.teamplan summary{font-size:17px;padding:4px 0}
+  .ctools button{transition:transform .1s}.ctools button:active{transform:scale(.96)}
+</style>`;
+const playerRow = (q) => (r) => {
+  const [c, lbl] = playerFlag(r), tgt = r.target || DEFAULT_TARGET[r.skill] || 25, o = Number(r.overs7) || 0, pct = Math.min(100, Math.round((o / tgt) * 100));
+  const ini = String(r.name || "P").split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase();
+  return `<div class="prow"><span class="av" style="background:${c}">${esc(ini)}</span><div style="flex:1;min-width:0">
+    <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(r.name || "Player")}</b><b style="color:${c};font-size:13px;white-space:nowrap">${lbl}</b></div>
+    <div class="bar"><i style="width:${pct}%;background:${c}"></i></div>
+    <div class="m" style="font-size:13px">${fmt(o)} of ${tgt} overs · ${r.sessions7} session${r.sessions7 === 1 ? "" : "s"} · ${esc(ago(r.last_day))}</div></div>
+    <button class="x" data-act="kick" data-v="${esc(q.id)}" data-p="${esc(r.player_id)}" aria-label="Remove ${esc(r.name || "player")}">×</button></div>`;
+};
+function coachHero() {
+  const all = (S.squads || []).flatMap((q) => (S.overview && S.overview[q.id]) || []);
+  const flags = all.map((r) => [r, playerFlag(r)[1]]), over = flags.filter(([, f]) => f === "Over limit" || f === "Big jump"), near = flags.filter(([, f]) => f === "Near limit");
+  const wk = addDays(today(), -6), trained = all.filter((r) => r.last_day && r.last_day >= wk).length;
+  const fb = (S.csf || []), avg = fb.length ? Math.round(fb.reduce((a, y) => a + y.feel, 0) / fb.length) : 0;
+  const nm = (r) => esc(String(r.name || "Player").split(" ")[0]);
+  const alerts = [...over.slice(0, 3).map(([r, f]) => `<div class="al"><i>🔴</i><span><b>${nm(r)}</b> ${f === "Big jump" ? "jumped a lot on last week. Worth a lighter week." : "is over their limit. Worth a rest or a short spell."}</span></div>`),
+    ...near.slice(0, 2).map(([r]) => `<div class="al"><i>🟡</i><span><b>${nm(r)}</b> is close to their limit this week.</span></div>`)];
+  return `<div class="chero"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.12em">THIS WEEK</div><h2>Your squad at a glance</h2>
+    <div class="stats"><div class="st"><b>${all.length}</b><span>players</span></div><div class="st"><b style="color:var(--lime)">${trained}</b><span>trained</span></div><div class="st"><b style="color:${over.length ? "var(--coral)" : "var(--lime)"}">${over.length}</b><span>over limit</span></div></div>
+    ${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : all.length ? `<div class="alerts"><div class="al"><i>✅</i><span>Everyone's within their bowling limits.</span></div></div>` : ""}
+    ${avg ? `<p class="soft" style="margin:10px 0 0;font-size:14px">Last sessions felt ${FEEL_E[avg]} on average.</p>` : ""}</div>`;
+}
 function coachHome() {
   const first = esc(S.profile.name.split(" ")[0]);
   const sq = S.squads || [];
-  return `<div class="top">${logo}<span class="tr"><span class="hello">Coach ${first}</span>${meBtn()}</span></div>
+  return `${COACH_CSS}<div class="top">${logo}<span class="tr"><span class="hello">Coach ${first}</span>${meBtn()}</span></div>
+  ${sq.length ? coachHero() : ""}
   <button class="cta" data-act="newsquad"><span>New squad<small>Get a code your players join with</small></span><span aria-hidden="true" style="font-size:24px">+</span></button>
   ${sq.length ? coachCalCard() : ""}
   ${coachToolsCard()}
   ${sq.length ? "" : '<div class="card"><p class="empty" style="padding:8px">Make your first squad, then send the code to your players. They enter it under Me → Join a squad.</p></div>'}
   ${sq.map((q) => { const rows = (S.overview && S.overview[q.id]) || []; return `<div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2 style="margin-bottom:2px">${esc(q.name)}</h2><span class="muted" style="font-size:14px">${rows.length} player${rows.length === 1 ? "" : "s"}</span></div>
-    <div style="text-align:right"><div class="muted" style="font-size:12px;font-weight:700">JOIN CODE</div><b style="font-size:24px;letter-spacing:.12em;color:var(--lime)">${esc(q.code)}</b></div></div>
-    <details class="teamplan"${q.plan ? "" : " open"}><summary>🎯 Team game plan${q.plan ? `: ${q.plan.good || 0}% good length · ${q.plan.line || 0}% on target` : " (not set)"}</summary>
+    <div class="sqhead"><div><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.12em">SQUAD</div><h2 style="margin:2px 0 2px;font-size:24px">${esc(q.name)}</h2><span class="soft" style="font-size:14px">${rows.length} player${rows.length === 1 ? "" : "s"}</span></div>
+    <div style="text-align:right"><div class="muted" style="font-size:11px;font-weight:800;letter-spacing:.1em">JOIN CODE</div><b style="font-size:24px;letter-spacing:.12em;color:var(--lime)">${esc(q.code)}</b></div></div>
+    ${rows.length ? `<div class="cshead" style="margin-top:14px">Bowling load this week</div>${rows.slice().sort((a, b) => (Number(b.overs7) || 0) / (b.target || DEFAULT_TARGET[b.skill] || 25) - (Number(a.overs7) || 0) / (a.target || DEFAULT_TARGET[a.skill] || 25)).map(playerRow(q)).join("")}` : ""}
+    <details class="teamplan"><summary>🎯 Team game plan${q.plan ? `: ${q.plan.good || 0}% good length · ${q.plan.line || 0}% on target` : " (not set)"}</summary>
       <div class="row2" style="margin-top:8px"><label class="f">Good length target %<input type="number" inputmode="numeric" min="0" max="100" id="tpg-${esc(q.id)}" value="${esc(q.plan && q.plan.good != null ? q.plan.good : 60)}"></label><label class="f">Stumps or channel %<input type="number" inputmode="numeric" min="0" max="100" id="tpl-${esc(q.id)}" value="${esc(q.plan && q.plan.line != null ? q.plan.line : 70)}"></label></div>
       <label class="f">This week's focus<input maxlength="140" id="tpf-${esc(q.id)}" placeholder="e.g. Hit top of off, make them play every ball" value="${esc((q.plan && q.plan.focus) || "")}"></label>
       <button class="btn ghost" style="min-height:42px" data-act="saveplan" data-v="${esc(q.id)}">Save game plan</button>
       <p class="note" style="margin:6px 0 0">Players see this on their pitch map, with a tick or cross for each target, and it goes in the recap they share to the team chat.</p></details>
-    <button class="btn ghost" style="min-height:44px;margin:8px 0" data-act="teamsheet" data-v="${esc(q.id)}">📋 Team sheet, batting order &amp; scorecard</button>
+    <button class="cta" style="margin:10px 0;background:var(--s2);color:var(--ink)" data-act="teamsheet" data-v="${esc(q.id)}"><span>📋 Team sheet<small style="color:var(--mut)">Batting order, captain, keeper and the scorecard</small></span><span aria-hidden="true" style="font-size:22px">→</span></button>
     <div class="msgbox"><label><span style="position:absolute;left:-9999px">Message to ${esc(q.name)}</span><textarea id="msg-${esc(q.id)}" maxlength="500" rows="2" placeholder="Message the whole squad, e.g. Training moved to 5pm Thursday"></textarea></label>
       <button class="btn" style="min-height:42px" data-act="postmsg" data-v="${esc(q.id)}">Send to squad</button>
       ${(S.messages || []).filter((m) => m.squad_id === q.id).slice(0, 3).map((m) => `<div class="cm"><div class="m">${esc(when(m.created_at))}</div><div style="display:flex;gap:8px"><div class="t" style="flex:1">${esc(m.body)}</div><button class="x" data-act="delmsg" data-v="${esc(m.id)}" aria-label="Delete message">×</button></div></div>`).join("")}</div>
     <div style="display:flex;gap:8px;margin:12px 0 4px"><button class="btn ghost" style="min-height:42px;flex:1;width:auto" data-act="sharecode" data-v="${esc(q.code)}" data-n="${esc(q.name)}">Share code</button><button class="btn ghost" style="min-height:42px;width:auto;flex:none;padding:0 16px;color:var(--mut)" data-act="delsquad" data-v="${esc(q.id)}">Delete</button></div>
-    ${rows.map((r) => { const [c, lbl] = playerFlag(r), tgt = r.target || DEFAULT_TARGET[r.skill] || 25; return `<div class="entry"><span style="flex:none;width:12px;height:12px;border-radius:50%;background:${c};margin-top:6px"></span><div style="flex:1"><div class="t">${esc(r.name || "Player")} <span class="m">· ${esc(r.skill || "")}</span></div>
-      <div class="m">${fmt(Number(r.overs7) || 0)} of ${tgt} overs this week · ${r.sessions7} session${r.sessions7 === 1 ? "" : "s"} · <b style="color:${c}">${lbl}</b></div><div class="m">${esc(ago(r.last_day))}</div></div>
-      <button class="x" data-act="kick" data-v="${esc(q.id)}" data-p="${esc(r.player_id)}" aria-label="Remove ${esc(r.name || "player")}">×</button></div>`; }).join("")}
   </div>`; }).join("")}
   <p class="note">You see training numbers only: overs, sessions and load. Players' sleep, check-ins and diary notes stay private to them. Messages go to the whole squad, never to one player. Players get a notification, and parents who have their child's parent link see your messages too.</p>`;
 }
@@ -1763,7 +1795,8 @@ function coachCalCard() {
     const avg = f.length ? Math.round(f.reduce((a, y) => a + y.feel, 0) / f.length) : 0;
     const sore = {}; f.forEach((y) => (y.sore || []).forEach((z) => (sore[z] = (sore[z] || 0) + 1)));
     const soreTxt = Object.entries(sore).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}${v > 1 ? " ×" + v : ""}`).join(", ");
-    return `<div class="entry cs"><div style="flex:1"><div class="t">${esc(x.title)} <span class="m">· ${esc(csWho(x))}</span></div>
+    const dd = new Date(x.starts_at);
+    return `<div class="entry cs"><div style="flex:none;width:48px;text-align:center;border-radius:14px;background:${isPast ? "var(--s2)" : "rgba(200,240,49,.12)"};padding:6px 0;align-self:flex-start"><div style="font-size:11px;font-weight:800;color:${isPast ? "var(--mut)" : "var(--lime)"}">${dd.toLocaleDateString("en-AU", { month: "short" }).toUpperCase()}</div><div style="font-size:22px;font-weight:800;line-height:1.1">${dd.getDate()}</div></div><div style="flex:1"><div class="t">${esc(x.title)} <span class="m">· ${esc(csWho(x))}</span></div>
       <div class="m">${esc(csTime(x.starts_at))} · ${x.minutes || 60} min · ${esc(sqName(x.squad_id))}</div>
       ${isPast ? `<div class="m">${f.length ? `${f.length} of ${n} rated it · ${FEEL_E[avg]} on average${soreTxt ? ` · <b style="color:var(--gold)">Sore: ${esc(soreTxt)}</b>` : ""}` : "No player feedback yet"}</div>
       ${x.coach_note ? `<div class="csnote">${esc(x.coach_note)}</div>` : ""}
@@ -1945,24 +1978,26 @@ function matchView() {
   let tb = []; try { const s = JSON.parse(pref("hawkBalls", "null")); if (s && s.day === today()) tb = s.balls || []; } catch (x) {}
   const style = pref("hawkStyle", "pace"), hand = pref("hawkHand", "right"), pitch = Number(pref("pitch", "20.12"));
   setTimeout(() => { const h = $("mplans"); if (h) plansSheet(h); document.querySelectorAll("[data-mdrs]").forEach((b) => (b.onclick = () => drsReview(tb[Number(b.dataset.mdrs)], style, pitch, hand))); }, 0);
-  return `<div class="top"><h1 style="font-size:28px">Match</h1></div>
-  <div class="card"><h2>📡 Pitch map</h2><p class="soft" style="margin:0 0 10px">Where every ball pitched, live from a phone on a tripod.</p>
+  return `<style>.mtab .card{position:relative;overflow:hidden}.mtab .card>h2:first-child{display:flex;align-items:center;gap:10px;font-size:21px}.mtab .card>h2:first-child .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex:none}
+  .mtab .card::before{content:"";position:absolute;inset:0 0 auto 0;height:90px;background:linear-gradient(180deg,var(--acc,#C8F03122),transparent);pointer-events:none}</style>
+  <div class="mtab"><div class="top"><h1 style="font-size:28px">Match</h1></div>
+  <div class="card" style="--acc:#46D17A22"><h2><span class="ic" style="background:#46D17A33">📡</span>Pitch map</h2><p class="soft" style="margin:0 0 10px">Where every ball pitched, live from a phone on a tripod.</p>
     ${tb.length ? `<div style="margin-bottom:10px">${HAWK.mapSVG(tb, style, pitch, hand, { width: 300, tilt: 0 })}</div>` : ""}
     <button class="btn" data-act="hawk">${tb.length ? `Keep going (${tb.length} ball${tb.length === 1 ? "" : "s"} today)` : "Start the pitch map"}</button></div>
-  <div class="card"><h2>🔍 DRS: LBW review</h2>
+  <div class="card" style="--acc:#6EA8FF22"><h2><span class="ic" style="background:#6EA8FF33">🔍</span>DRS: LBW review</h2>
     ${tb.length ? `<p class="soft" style="margin:0 0 10px">Had a shout? Review any ball from today.</p><button class="btn ghost" data-mdrs="${tb.length - 1}" style="margin-bottom:8px">Review the last ball</button>
       <div style="display:flex;flex-wrap:wrap;gap:6px">${tb.map((b, i) => `<button class="chip" data-mdrs="${i}" style="min-height:38px;padding:0 12px;font-size:14px"><span style="width:10px;height:10px;border-radius:50%;background:${b.color};display:inline-block;margin-right:6px"></span>Ball ${i + 1}</button>`).join("")}</div>`
     : `<p class="soft" style="margin:0 0 10px">Bowl with the pitch map and every ball can be reviewed here, TV style: pitching, impact, wickets and the call.</p>`}
     <button class="btn ${tb.length ? "ghost" : ""}" data-act="drsvideo" style="margin-top:10px">🎥 Review from a video</button></div>
   ${chaseCard()}
-  <div class="card"><h2>🎯 Bowling plans and fields</h2><div id="mplans"></div></div>`;
+  <div class="card" style="--acc:#FF7A5922"><h2><span class="ic" style="background:#FF7A5933">🎯</span>Bowling plans and fields</h2><div id="mplans"></div></div></div>`;
 }
 // ---------- Nets chase: a match scenario in the nets. Set a target ("10 off 6"), set the field, the umpire scores every ball. ----------
 const chaseHist = () => { try { const h = JSON.parse(pref("chases", "[]")); return Array.isArray(h) ? h : []; } catch (x) { return []; } };
 function chaseCard() {
   const h = chaseHist(), bat = h.filter((c) => c.won === "bat").length, bowl = h.length - bat;
-  return `<div class="card"><h2>🏏 Nets chase</h2><p class="soft" style="margin:0 0 10px">Play a real finish in the nets. "Need 10 off 6", set the field, and the umpire calls every ball: dot, 1, 2, 4, 6 or out.</p>
-    ${h.length ? `<p style="margin:0 0 10px">Last ${h.length}: <b style="color:var(--lime)">bowlers ${bowl}</b> · <b style="color:var(--sky)">batters ${bat}</b></p>` : ""}
+  return `<div class="card" style="--acc:#C8F03126"><h2><span class="ic" style="background:#C8F03133">🏏</span>Nets chase</h2><p class="soft" style="margin:0 0 12px">Play a real finish in the nets. "Need 10 off 6", set the field, and the umpire calls every ball.</p>
+    ${h.length ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px"><div style="background:var(--s2);border-radius:14px;padding:10px;text-align:center"><b style="font-size:26px;color:var(--lime)">${bowl}</b><div class="muted" style="font-size:12px;font-weight:700">BOWLER WINS</div></div><div style="background:var(--s2);border-radius:14px;padding:10px;text-align:center"><b style="font-size:26px;color:var(--sky)">${bat}</b><div class="muted" style="font-size:12px;font-weight:700">BATTER WINS</div></div></div>` : ""}
     <button class="btn" data-act="chase">Start a chase</button></div>`;
 }
 function chaseSheet() {
