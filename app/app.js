@@ -753,7 +753,8 @@ const CA_AGES = [
 function caCard() {
   const isBowler = /bowler|all-rounder/.test(S.profile.skill || "") || S.sessions.some((x) => num(x.overs) > 0);
   if (!isBowler) return "";
-  const g = CA_AGES.find((a) => a.k === pref("caAge", ""));
+  const g0 = CA_AGES.find((a) => a.k === pref("caAge", ""));
+  const mine = caMine(g0), g = g0 && { ...g0, ...mine };
   const picker = `<div class="chips" id="caage" style="margin:8px 0 4px">${CA_AGES.map((a) => `<button type="button" class="chip" data-act="caage" data-v="${a.k}" aria-pressed="${g && g.k === a.k}" style="min-height:38px;padding:0 12px;font-size:14px">${a.label}</button>`).join("")}</div>`;
   const src = `<p class="note" style="margin:12px 0 0">Recommended guidance from Cricket Australia's <a href="${CA_URL}" target="_blank" rel="noopener" style="color:var(--lime)">Junior Pace Bowling Workload Guidelines</a> (reviewed July 2023). General guidance, not medical advice. Always follow your coach's and club's limits.</p>`;
   if (!g) return `<div class="card"><h2>🏏 Cricket Australia guidelines</h2><p class="soft" style="margin:0">Pick your age group to see the recommended bowling limits for you.</p>${picker}${src}</div>`;
@@ -764,7 +765,7 @@ function caCard() {
   let run = 0, maxRun = 0; bowl.forEach((b) => { run = b ? run + 1 : 0; maxRun = Math.max(maxRun, run); });
   const matchMax = Math.max(0, ...days.map((d) => S.sessions.filter((x) => x.day === d && x.kind === "match").reduce((a, x) => a + (num(x.overs) || 0), 0)));
   const hasMatch = days.some((d) => S.sessions.some((x) => x.day === d && x.kind === "match"));
-  const row = (ok, rule, now) => `<div class="entry"><span aria-hidden="true" style="flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;background:${ok === null ? "var(--s2)" : ok ? "rgba(200,240,49,.15)" : "rgba(255,122,89,.18)"};color:${ok === null ? "var(--mut)" : ok ? "var(--lime)" : "var(--coral)"}">${ok === null ? "–" : ok ? "✓" : "✕"}</span><div style="flex:1"><div class="t">${rule}</div><div class="m">${now}</div></div><span style="position:absolute;left:-9999px">${ok === null ? "Not tracked" : ok ? "On track" : "Over the guideline"}</span></div>`;
+  const row = (ok, rule, now) => `<div class="entry"><span aria-hidden="true" style="flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;background:${ok === null ? "var(--s2)" : ok ? "rgba(200,240,49,.15)" : "rgba(255,122,89,.18)"};color:${ok === null ? "var(--mut)" : ok ? "var(--lime)" : "var(--coral)"}">${ok === null ? "–" : ok ? "✓" : "✕"}</span><div style="flex:1"><div class="t">${rule}</div><div class="m">${now}</div></div><span style="position:absolute;left:-9999px">${ok === null ? "Not tracked" : ok ? "On track" : (Object.keys(mine).length ? "Over your limit" : "Over the guideline")}</span></div>`;
   return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 style="margin:0">🏏 Cricket Australia guidelines</h2><span class="muted" style="font-size:14px;font-weight:700">${g.label}</span></div>
   <p class="soft" style="margin:6px 0 4px;font-size:14px">${g.row === 1 ? "Under 17: the 1, 3, 5 rule." : "17 to 19: the 2, 4, 6 rule."} Last 7 days:</p>
   ${row(nDays <= g.days, `Max ${g.days} bowling days a week`, `You bowled on ${nDays} day${nDays === 1 ? "" : "s"}`)}
@@ -772,7 +773,33 @@ function caCard() {
   ${row(hasMatch ? matchMax <= g.match : null, `Max ${g.match} overs on a match day`, hasMatch ? `Most in a match: ${fmt(matchMax)} overs` : "No matches logged this week")}
   ${row(null, `Max ${g.spell} overs in a spell`, "Crease doesn't track spells yet, so keep count and rest between spells")}
   <p class="note" style="margin:10px 0 0">Pre-season: build up gradually for ${g.pre} weeks before the season or a tournament.</p>
+  ${Object.keys(mine).length ? `<p class="soft" style="margin:10px 0 0;font-size:14px">⚙️ Using your own limits (lower than the guideline). <span class="muted">Guideline: ${g0.days} days, ${g0.match} overs a match, ${g0.spell} a spell.</span></p>` : ""}
+  <button class="btn ghost" data-act="calimits" style="margin-top:10px">Set my own limits</button>
   <details style="margin-top:8px"><summary class="muted" style="font-size:14px">Change age group</summary>${picker}</details>${src}</div>`;
+}
+// Your own bowling limits. They can only be the same as or lower than the Cricket Australia guideline for your age.
+function caMine(g) {
+  if (!g) return {};
+  let m = {}; try { m = JSON.parse(pref("caMine", "{}")) || {}; } catch (e) {}
+  const out = {};
+  for (const k of ["days", "match", "spell"]) { const v = Math.round(num(m[k])); if (v >= 1 && v < g[k]) out[k] = v; }
+  return out;
+}
+function caLimitsSheet() {
+  const g = CA_AGES.find((a) => a.k === pref("caAge", "")); if (!g) return;
+  const m = { days: g.days, match: g.match, spell: g.spell, ...caMine(g) };
+  const step = (k, label, unit) => `<div class="entry" style="align-items:center"><div style="flex:1"><div class="t">${label}</div><div class="m">Guideline for ${esc(g.label)}: ${g[k]} ${unit}</div></div>
+    <button type="button" class="chip" data-step="${k}" data-d="-1" aria-label="Lower ${label}" style="min-width:44px">−</button><b id="cl-${k}" style="min-width:34px;text-align:center;font-size:20px">${m[k]}</b><button type="button" class="chip" data-step="${k}" data-d="1" aria-label="Raise ${label}" style="min-width:44px">+</button></div>`;
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">My bowling limits</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 10px">Set limits lower than the Cricket Australia guideline, for example if your coach, club or physio wants you to bowl less. You can't go above the guideline here.</p>
+  ${step("days", "Bowling days a week", "days")}${step("match", "Overs on a match day", "overs")}${step("spell", "Overs in a spell", "overs")}
+  <p class="note" style="margin:10px 0 12px">Your weekly overs limit is in Me → Edit profile.</p>
+  <button class="btn" id="clsave">Save my limits</button><button class="btn ghost" id="clreset" style="margin-top:8px">Use the guideline</button>`);
+  document.querySelectorAll("[data-step]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.step; m[k] = Math.max(1, Math.min(g[k], m[k] + num(b.dataset.d))); $("cl-" + k).textContent = m[k];
+  });
+  $("clsave").onclick = () => { setPref("caMine", JSON.stringify(m)); closeSheet(); render(); toast("Limits saved"); };
+  $("clreset").onclick = () => { setPref("caMine", "{}"); closeSheet(); render(); toast("Back to the guideline"); };
 }
 function loadView() {
   const L = load(), t = today(), days = overSixDays();
@@ -3467,6 +3494,7 @@ document.addEventListener("click", async (e) => {
     catch (x) { toast(/plan/.test(x.message || "") ? "Game plans are still being switched on. Try again soon." : "Could not save. Try again."); }
   }
   else if (a === "caage") { setPref("caAge", t.dataset.v); render(); }
+  else if (a === "calimits") caLimitsSheet();
   else if (a === "newcs") newCoachSessionSheet();
   else if (a === "csnote") csNoteSheet(t.dataset.v);
   else if (a === "csfb") csFeedbackSheet(t.dataset.v);
