@@ -206,6 +206,23 @@ window.Crease = (() => {
       await sb.from("page_views").insert({ visitor: visitorId().slice(0, 64), path: location.pathname.slice(0, 200), source: sourceOf(), device: deviceOf() });
     } catch (e) { /* never let stats break the site */ }
   }
+  // One row per step per visitor per page load; the admin funnel counts unique visitors.
+  const sentSteps = new Set();
+  async function trackStep(step, detail) {
+    try {
+      if (!live || sentSteps.has(step)) return; sentSteps.add(step);
+      if (localStorage.getItem(NO_TRACK) === "1") return;
+      const { data } = await sb.auth.getSession();
+      if (data && data.session) return;
+      await sb.from("site_events").insert({ visitor: visitorId().slice(0, 64), step, detail: detail ? String(detail).slice(0, 60) : null, source: sourceOf() });
+    } catch (e) { /* never let stats break the site */ }
+  }
+  async function funnelStats(days = 30) {
+    if (!live) return { demo: true, visitors: 15, steps: { features: 11, pricing: 6, faq: 3, plan_click: 2, join: 1, paid: 0 }, plans: [{ plan: "Premium monthly", visitors: 1 }, { plan: "Pro yearly", visitors: 1 }], by_source: [{ source: "facebook", visitors: 12, pricing: 5, plan_click: 2, paid: 0 }, { source: "direct", visitors: 3, pricing: 1, plan_click: 0, paid: 0 }] };
+    const { data, error } = await sb.rpc("funnel_stats", { p_days: days });
+    if (error) { if (error.code === "PGRST202" || error.code === "42883" || /funnel_stats|site_events/.test(error.message || "")) return { missing: true }; throw error; }
+    return data || { visitors: 0, steps: {}, plans: [], by_source: [] };
+  }
   function demoStats(days) {
     const signups = demoList(), now = Date.now(), daily = [];
     const srcs = [["instagram", 0.38], ["tiktok", 0.24], ["direct", 0.17], ["facebook", 0.11], ["google", 0.06], ["club newsletter", 0.04]];
@@ -247,5 +264,5 @@ window.Crease = (() => {
     if (error) { if (error.code === "PGRST202" || error.code === "42883" || /app_users_list/.test(error.message || "")) return { missing: true }; throw error; }
     return data || [];
   }
-  return { sales, appUsers, checkCode, listCodes, saveCode, deleteCode, trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
+  return { trackStep, funnelStats, sales, appUsers, checkCode, listCodes, saveCode, deleteCode, trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
 })();
