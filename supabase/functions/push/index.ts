@@ -115,6 +115,23 @@ Deno.serve(async (req) => {
     return json({ sent });
   }
 
+  if (body.mode === "csnote") {
+    // A coach saved a session note: notify the players in that session (only within 10 minutes of the note being saved).
+    const { data: u } = await db.auth.getUser(token);
+    if (!u?.user) return json({ error: "Sign in first." }, 401);
+    const { data: x } = await db.from("coach_sessions").select("id,squad_id,coach_id,title,player_ids,coach_note,note_at").eq("id", String(body.session_id ?? "")).maybeSingle();
+    if (!x || x.coach_id !== u.user.id) return json({ error: "Not your session." }, 403);
+    if (!x.coach_note || !x.note_at || Date.now() - new Date(x.note_at).getTime() > 10 * 60e3) return json({ sent: 0 });
+    let ids: string[] = (x.player_ids ?? []) as string[];
+    if (!ids.length) { const { data: mem } = await db.from("squad_members").select("player_id").eq("squad_id", x.squad_id); ids = (mem ?? []).map((r: { player_id: string }) => r.player_id); }
+    if (!ids.length) return json({ sent: 0 });
+    const [{ data: coach }, { data: subs }] = await Promise.all([db.from("profiles").select("name").eq("id", x.coach_id).maybeSingle(), db.from("push_subs").select("*").in("user_id", ids)]);
+    const who = String(coach?.name ?? "Your coach").trim().split(/\s+/)[0];
+    const text = String(x.coach_note).trim(), short = text.length > 160 ? text.slice(0, 157) + "…" : text;
+    const sent = await send(db, ((subs ?? []) as Sub[]).filter((s) => s.prefs?.coach !== false), { title: `📝 Coach ${who} · after ${String(x.title ?? "training").toLowerCase()}`, body: short, url: "/app/", tag: "csnote-" + x.id });
+    return json({ sent });
+  }
+
   if (body.mode === "cron") {
     const kind = body.kind === "streak" ? "streak" : "today";
     if (kind === "today" ? hour < 8 || hour > 11 : hour < 18 || hour > 21) return json({ error: "Not the right time." }, 400);

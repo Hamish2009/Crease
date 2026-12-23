@@ -1805,13 +1805,34 @@ function csNoteSheet(id) {
   const x = (S.cs || []).find((y) => y.id === id); if (!x) return;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Session note</h2><button class="close" data-close aria-label="Close">×</button></div>
   <p class="soft" style="margin:0 0 10px">${esc(x.title)} · ${esc(csWho(x))} · ${esc(csTime(x.starts_at))}</p>
-  <label class="f">What went well, and what to work on<textarea id="csn" maxlength="600" rows="5" placeholder="e.g. Great rhythm today. Next time: front arm up longer and hit the top of off.">${esc(x.coach_note || "")}</textarea></label>
-  <p class="note" style="margin:0 0 12px">Everyone in this session sees your note, and so do their parents on the parent page.</p>
-  <p class="err" id="cnerr" role="alert"></p><button class="btn" id="cnsave">Save note</button>`);
+  <button type="button" class="btn ghost" id="cnmic" style="min-height:56px;margin:0 0 12px;font-size:17px">🎤 Summarise session by voice</button>
+  <label class="f">What went well, and what to work on<textarea id="csn" maxlength="600" rows="5" placeholder="Tap the mic and talk, or type. e.g. Great rhythm today. Next time: front arm up longer and hit the top of off.">${esc(x.coach_note || "")}</textarea></label>
+  <p class="note" style="margin:0 0 12px">Your words become text, not a voice note. Everyone in this session sees your note (players with notifications on get it straight away), and so do their parents on the parent page. Read it over before you send.</p>
+  <p class="err" id="cnerr" role="alert"></p><button class="btn" id="cnsave">${x.coach_note ? "Save and send update" : "Send to players"}</button>`);
+  csMic($("cnmic"), $("csn"));
   $("cnsave").onclick = async () => {
+    if (S.csRec) { try { S.csRec.stop(); } catch (e) {} }
     const v = $("csn").value.trim();
-    try { await Store.saveCoachSession({ id, coach_note: v || null }); await loadSquads(); closeSheet(); render(); toast(v ? "Note saved. Your players will see it." : "Note removed"); }
+    try { await Store.saveCoachSession({ id, coach_note: v || null }); if (v && Store.pushSessionNote) Store.pushSessionNote(id); await loadSquads(); closeSheet(); render(); toast(v ? "Sent. Your players will get it." : "Note removed"); }
     catch (x2) { $("cnerr").textContent = x2.message || "Could not save. Try again."; }
+  };
+}
+// Voice to text for coach notes: the phone's own speech recognition types into the box. No audio is saved.
+function csMic(btn, box) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { btn.onclick = () => { box.focus(); toast("Tap the 🎤 on your keyboard and start talking"); }; return; }
+  let rec = null, base = "";
+  const idle = () => { btn.textContent = "🎤 Summarise session by voice"; btn.style.borderColor = ""; btn.style.color = ""; S.csRec = null; rec = null; };
+  btn.onclick = () => {
+    if (rec) { rec.stop(); return; }
+    try { rec = new SR(); } catch (e) { box.focus(); return toast("Tap the 🎤 on your keyboard and start talking"); }
+    rec.lang = "en-AU"; rec.continuous = true; rec.interimResults = true; S.csRec = rec;
+    base = box.value.trim() ? box.value.trim() + " " : "";
+    rec.onresult = (ev) => { let fin = "", tmp = ""; for (let i = 0; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t; else tmp += t; }
+      const txt = (fin + tmp).trim(); box.value = (base + (txt ? txt.charAt(0).toUpperCase() + txt.slice(1) : "")).slice(0, 600); };
+    rec.onerror = (ev) => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { box.focus(); toast("Mic is off for Crease. Use the 🎤 on your keyboard instead."); } };
+    rec.onend = idle;
+    try { rec.start(); btn.textContent = "● Listening… tap when you're done"; btn.style.borderColor = "var(--coral)"; btn.style.color = "var(--coral)"; } catch (e) { idle(); box.focus(); toast("Tap the 🎤 on your keyboard and start talking"); }
   };
 }
 // Player side: upcoming coach sessions, "how did it go?" after, and the coach's notes.
@@ -3477,7 +3498,7 @@ async function speedSheet() {
 
 // ---------- sheets ----------
 function openSheet(html) { $("sheet-body").innerHTML = html; $("sheet").hidden = false; const f = $("sheet-body").querySelector("input,button"); if (f) f.focus(); }
-function closeSheet() { if (S.liveStop) { try { S.liveStop(); } catch (x) {} S.liveStop = null; } $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
+function closeSheet() { if (S.csRec) { try { S.csRec.abort(); } catch (x) {} S.csRec = null; } if (S.liveStop) { try { S.liveStop(); } catch (x) {} S.liveStop = null; } $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
 const scale = (id, n, v) => `<div class="scale${n === 10 ? " ten" : ""}" id="${id}">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${v === i + 1}">${i + 1}</button>`).join("")}</div>`;
 function wireScale(id, set) { document.querySelectorAll(`#${id} .chip`).forEach((b) => (b.onclick = () => { set(Number(b.dataset.v)); document.querySelectorAll(`#${id} .chip`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); })); }
 

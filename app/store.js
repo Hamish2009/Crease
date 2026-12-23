@@ -243,6 +243,11 @@ window.Store = (() => {
     const { id, ...rest } = row;
     const { error } = id ? await sb.from("coach_sessions").update(rest).eq("id", id) : await sb.from("coach_sessions").insert(rest); fail(error);
   }
+  // Tell the players in a coach session that the coach wrote a note (best effort).
+  async function pushSessionNote(id) {
+    if (!live) return;
+    try { await sb.functions.invoke("push", { body: { mode: "csnote", session_id: id } }); } catch (e) { /* the note is saved even if the notification fails */ }
+  }
   async function deleteCoachSession(id) {
     if (!live) { const d = dq(); d.cs = (d.cs || []).filter((x) => x.id !== id); save(d); return; }
     const { error } = await sb.from("coach_sessions").delete().eq("id", id); fail(error);
@@ -346,5 +351,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, deleteSpeed, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad, coachSessions, saveCoachSession, deleteCoachSession, sessionFeedback, saveFeedback };
+  return { live, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, deleteSpeed, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad, coachSessions, saveCoachSession, pushSessionNote, deleteCoachSession, sessionFeedback, saveFeedback };
 })();
