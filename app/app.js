@@ -1967,49 +1967,65 @@ function chaseCard() {
 }
 function chaseSheet() {
   const last = chaseHist()[0] || {};
-  const st = { need: last.need || 10, balls: last.balls || 6, wk: last.wk || 1, sc: last.sc || "death", bat: last.bat || "", bowl: last.bowl || "", log: [], on: false };
+  const st = { need: last.need || 10, balls: last.balls || 6, wk: last.wk || 1, sc: last.sc || "death", bat: last.bat || "", bowl: last.bowl || "", log: [], on: false, fx: "" };
   const fieldOf = (id) => { let c = {}; try { c = JSON.parse(pref("fields", "{}")) || {}; } catch (x) {} const S0 = SCENARIOS.find((x) => x.id === id) || SCENARIOS[2]; return (c[id] && c[id].length ? c[id].map((q) => q.n) : S0.field); };
-  const chips = (attr, vals, cur, fmt) => `<div class="chips">${vals.map((v) => `<button type="button" class="chip" ${attr}="${v}" aria-pressed="${v === cur}" style="min-height:42px">${fmt ? fmt(v) : v}</button>`).join("")}</div>`;
   const tally = () => { let runs = 0, legal = 0, out = 0; for (const b of st.log) { runs += b.r; if (b.x !== "wd" && b.x !== "nb") legal++; if (b.out) out++; } return { runs, legal, out, left: st.balls - legal, need: st.need - runs }; };
-  const ballTxt = (b) => (b.out ? "W" : b.x === "wd" ? "Wd" : b.x === "nb" ? "Nb" : b.r === 0 ? "•" : String(b.r));
-  const ballCol = (b) => (b.out ? "var(--coral)" : b.r >= 4 && !b.x ? "var(--sky)" : b.x ? "var(--gold)" : "var(--s2)");
+  const CSS = `<style>
+    .chs .board{border-radius:24px;padding:18px 16px;text-align:center;background:radial-gradient(120% 90% at 50% 0%,#24361b 0%,#101413 70%);border:1px solid #2f4a22;position:relative;overflow:hidden}
+    .chs .board.fx4{animation:chfx 0.6s;box-shadow:0 0 0 3px var(--sky)}.chs .board.fx6{animation:chfx 0.6s;box-shadow:0 0 0 3px var(--lime)}.chs .board.fxW{animation:chfx 0.6s;box-shadow:0 0 0 3px var(--coral)}
+    @keyframes chfx{0%{transform:scale(1)}30%{transform:scale(1.03)}100%{transform:scale(1)}}
+    .chs .vs{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:15px;margin-bottom:6px}.chs .vs span{padding:4px 10px;border-radius:999px;background:#0008}
+    .chs .need{font-size:84px;font-weight:800;line-height:.95;color:var(--lime);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+    .chs .off{font-size:20px;font-weight:700;margin-top:2px}.chs .meta{display:flex;justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap}.chs .meta b{background:#0008;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;color:var(--soft)}
+    .chs .balls{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:14px 0 4px}.chs .balls span{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px}
+    .chs .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}.chs .pad button{min-height:78px;border:0;border-radius:20px;font-size:30px;font-weight:800;color:var(--ink);background:var(--s2);transition:transform .08s}.chs .pad button:active{transform:scale(.94)}
+    .chs .pad button small{display:block;font-size:11px;font-weight:700;opacity:.7;margin-top:2px}
+    .chs .pad .b4{background:var(--sky);color:#000}.chs .pad .b6{background:var(--lime);color:#000}.chs .pad .ex{min-height:58px;font-size:17px;background:#3a3216;color:var(--gold)}.chs .pad .out{min-height:58px;font-size:19px;background:var(--coral);color:#000}
+    .chs .win{font-size:64px;line-height:1;margin:4px 0}
+  </style>`;
   const draw = () => {
     if (!st.on) {
-      openSheet(`<div class="sheet-head"><h2 id="sheet-title">🏏 Nets chase</h2><button class="close" data-close aria-label="Close">×</button></div>
-      <div class="f"><span>Runs needed</span>${chips("data-chn", [4, 6, 8, 10, 12, 15, 20], st.need)}</div>
-      <div class="f"><span>Off how many balls?</span>${chips("data-chb", [6, 12, 18, 24], st.balls, (v) => `${v} (${v / 6} over${v > 6 ? "s" : ""})`)}</div>
-      <div class="f"><span>Wickets in hand</span>${chips("data-chw", [1, 2, 3], st.wk)}</div>
-      <div class="f"><span>Field</span>${chips("data-chf", SCENARIOS.map((x) => x.id), st.sc, (id) => esc(SCENARIOS.find((x) => x.id === id).name))}
-        <p class="muted" style="margin:6px 0 0;font-size:14px">${esc(fieldOf(st.sc).join(" · "))}</p><p class="note" style="margin:4px 0 0">Set your own field in Bowling plans and it's used here.</p></div>
-      <div class="row2"><label class="f">Batter<input id="chbat" maxlength="20" placeholder="First name" value="${esc(st.bat)}"></label><label class="f">Bowler<input id="chbowl" maxlength="20" placeholder="First name" value="${esc(st.bowl)}"></label></div>
-      <div class="card" style="background:var(--s1)"><b>📱 Umpire's view</b><p class="soft" style="margin:4px 0 0;font-size:14px">Put the phone on a tripod where the umpire stands, or the umpire holds it. Picture the field, and the umpire taps what each ball would have been in a game.</p></div>
-      <button class="btn" id="chgo">Need ${st.need} off ${st.balls}: start</button>`);
-      const sb = $("sheet-body"), keep = () => { st.bat = $("chbat").value.trim(); st.bowl = $("chbowl").value.trim(); };
-      sb.querySelectorAll("[data-chn]").forEach((b) => (b.onclick = () => { keep(); st.need = +b.dataset.chn; draw(); }));
-      sb.querySelectorAll("[data-chb]").forEach((b) => (b.onclick = () => { keep(); st.balls = +b.dataset.chb; draw(); }));
-      sb.querySelectorAll("[data-chw]").forEach((b) => (b.onclick = () => { keep(); st.wk = +b.dataset.chw; draw(); }));
-      sb.querySelectorAll("[data-chf]").forEach((b) => (b.onclick = () => { keep(); st.sc = b.dataset.chf; draw(); }));
-      $("chgo").onclick = () => { keep(); st.on = true; st.log = []; draw(); };
+      const q = (h, sub) => `<p class="mpk"></p><h2 class="mpq">${h}</h2><p class="mps">${sub}</p>`;
+      const tile = (attr, v, cur, big, small) => `<button type="button" class="chip" ${attr}="${v}" aria-pressed="${v === cur}"><b style="display:block;font-size:26px">${big}</b><small style="display:block">${small}</small></button>`;
+      const steps = [
+        { key: "need", html: q("What's the chase?", "How many runs does the batter need?") + `<div class="chips tiles">${[4, 6, 8, 10, 12, 15, 20, 24].map((n) => tile("data-chn", n, st.need, n, n <= 6 ? "Tight" : n <= 12 ? "Game on" : "Big hitting")).join("")}</div>` },
+        { key: "balls", html: q("Off how many balls?", "Most chases are one or two overs.") + `<div class="chips tiles">${[6, 12, 18, 24].map((n) => tile("data-chb", n, st.balls, n + " balls", n / 6 + " over" + (n > 6 ? "s" : ""))).join("")}</div>
+          <p class="mps" style="margin-top:16px">Wickets in hand</p><div class="chips tiles">${[1, 2, 3].map((n) => tile("data-chw", n, st.wk, n, n === 1 ? "Last pair" : "wickets")).join("")}</div>` },
+        { key: "field", html: q("Set the field", "Picture it from the bowler's end. Your own field from Bowling plans is used if you've set one.") + `<div class="chips tiles">${SCENARIOS.map((x) => tile("data-chf", x.id, st.sc, `<span style="font-size:17px">${esc(x.name)}</span>`, esc(x.sub))).join("")}</div>
+          <p class="muted" style="margin:12px 0 0;font-size:14px" id="chfl">${esc(fieldOf(st.sc).join(" · "))}</p>` },
+        { key: "who", html: q("Who's playing?", "First names. Leave blank for Batter and Bowler.") + `<label class="f">🏏 Batter<input id="chbat" maxlength="20" placeholder="First name" value="${esc(st.bat)}"></label><label class="f">🎯 Bowler<input id="chbowl" maxlength="20" placeholder="First name" value="${esc(st.bowl)}"></label>
+          <div class="card" style="background:var(--s1);margin-top:12px"><b>📱 Umpire's view</b><p class="soft" style="margin:4px 0 0;font-size:14px">Phone on a tripod where the umpire stands, or the umpire holds it. They tap what each ball would have been in a game.</p></div>` },
+      ];
+      openSheet(WIZ_CSS + wizHTML("🏏 Nets chase", steps, `<button class="btn" id="chgo" data-wzsave hidden>Start: need ${st.need} off ${st.balls}</button>`).replace(WIZ_CSS, ""));
+      const sb = $("sheet-body"), pick = (sel, key, conv = Number) => sb.querySelectorAll(`[${sel}]`).forEach((b) => (b.onclick = () => { st[key] = conv(b.dataset[sel.replace("data-", "").replace(/-./g, (m) => m[1].toUpperCase())]); sb.querySelectorAll(`[${sel}]`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("chgo").textContent = `Start: need ${st.need} off ${st.balls}`; if (key === "sc") $("chfl").textContent = fieldOf(st.sc).join(" · "); }));
+      pick("data-chn", "need"); pick("data-chb", "balls"); pick("data-chw", "wk"); pick("data-chf", "sc", String);
+      wizWire(steps.map((x) => x.key));
+      $("chgo").onclick = () => { st.bat = $("chbat").value.trim(); st.bowl = $("chbowl").value.trim(); st.on = true; st.log = []; draw(); };
       return;
     }
     const t = tally(), done = t.need <= 0 ? "bat" : t.left <= 0 || t.out >= st.wk ? "bowl" : "";
     const bat = st.bat || "Batter", bowl = st.bowl || "Bowler";
-    const big = (r, l, col, x) => `<button type="button" class="btn" data-chr="${r}" ${x ? `data-chx="${x}"` : ""} style="min-height:${x ? 54 : 74}px;font-size:${x ? 17 : 28}px;font-weight:800;background:${col};color:${col === "var(--s2)" ? "var(--ink)" : "#000"}" ${done ? "disabled" : ""}>${l}</button>`;
-    openSheet(`<div class="sheet-head"><h2 id="sheet-title" style="font-size:17px;color:var(--mut)">${esc(bat)} v ${esc(bowl)}</h2><button class="close" data-close aria-label="Close">×</button></div>
-    <div style="text-align:center;margin:4px 0 14px">${done ? `<div style="font-size:44px" aria-hidden="true">${done === "bat" ? "🎉" : "🎯"}</div><h2 style="font-size:28px;margin:4px 0">${esc(done === "bat" ? bat : bowl)} wins!</h2>
-      <p class="soft" style="margin:0">${done === "bat" ? `Chased it with ${t.left} ball${t.left === 1 ? "" : "s"} to spare.` : t.out >= st.wk ? `${t.out === 1 ? "Got them out" : "All out"} with ${t.need} still needed.` : `Defended it. ${t.need} short.`}</p>`
-      : `<div class="muted" style="font-size:13px;font-weight:800;letter-spacing:.1em">NEED</div><div style="font-size:64px;font-weight:800;line-height:1;color:var(--lime)" aria-live="polite">${t.need}</div><div style="font-size:20px;font-weight:700">off ${t.left} ball${t.left === 1 ? "" : "s"}</div>
-      <p class="muted" style="margin:6px 0 0">${t.runs} scored · ${st.wk - t.out} wicket${st.wk - t.out === 1 ? "" : "s"} left · ${esc((SCENARIOS.find((x) => x.id === st.sc) || {}).name || "")} field</p>`}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 14px;min-height:34px">${st.log.map((b) => `<span style="min-width:34px;height:34px;border-radius:17px;display:grid;place-items:center;font-weight:800;font-size:14px;padding:0 6px;background:${ballCol(b)};color:${ballCol(b) === "var(--s2)" ? "var(--ink)" : "#000"}">${ballTxt(b)}</span>`).join("")}</div>
-    ${done ? `<div style="display:grid;gap:8px"><button class="btn" id="chagain">Go again</button><button class="btn ghost" id="chswap">Swap: ${esc(bowl)} bats</button><button class="btn ghost" id="chnew">New chase</button></div>`
-    : `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${big(0, "Dot", "var(--s2)")}${big(1, "1", "var(--s2)")}${big(2, "2", "var(--s2)")}${big(3, "3", "var(--s2)")}${big(4, "4", "var(--sky)")}${big(6, "6", "var(--lime)")}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">${big(0, "Wide", "var(--gold)", "wd")}${big(0, "No ball", "var(--gold)", "nb")}${big(0, "OUT", "var(--coral)", "out")}</div>
-      <button class="link" id="chundo" style="margin-top:10px" ${st.log.length ? "" : "disabled"}>↶ Undo last ball</button>`}`);
+    const slot = (b) => b ? `<span style="background:${b.out ? "var(--coral)" : b.x ? "#3a3216" : b.r === 6 ? "var(--lime)" : b.r === 4 ? "var(--sky)" : "var(--s2)"};color:${b.x ? "var(--gold)" : b.out || b.r >= 4 ? "#000" : "var(--ink)"}">${b.out ? "W" : b.x === "wd" ? "wd" : b.x === "nb" ? "nb" : b.r || "•"}</span>` : `<span style="border:2px dashed var(--line)"></span>`;
+    const legalLeft = Math.max(0, t.left), slots = st.log.map(slot).join("") + (done ? "" : Array.from({ length: legalLeft }, () => slot(null)).join(""));
+    const rr = t.left > 0 && t.need > 0 ? ((t.need / t.left) * 6).toFixed(1) : "";
+    openSheet(`${CSS}<div class="chs"><div class="sheet-head" style="margin-bottom:10px"><h2 id="sheet-title" style="font-size:17px;color:var(--mut)">🏏 Nets chase</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <div class="board ${st.fx}"><div class="vs"><span>🏏 ${esc(bat)}</span><span style="background:none;color:var(--mut)">v</span><span>🎯 ${esc(bowl)}</span></div>
+    ${done ? `<div class="win" aria-hidden="true">${done === "bat" ? "🎉" : "🎯"}</div><h2 style="font-size:30px;margin:6px 0 4px">${esc(done === "bat" ? bat : bowl)} wins!</h2>
+      <p class="soft" style="margin:0">${done === "bat" ? `Chased ${st.need} with ${t.left} ball${t.left === 1 ? "" : "s"} to spare.` : t.out >= st.wk ? `Bowled out with ${t.need} still needed.` : `Defended it. ${t.need} run${t.need === 1 ? "" : "s"} short.`}</p>`
+      : `<div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.14em;margin-top:6px">NEED</div><div class="need" aria-live="polite">${t.need}</div><div class="off">off ${t.left} ball${t.left === 1 ? "" : "s"}</div>
+      <div class="meta"><b>${t.runs} scored</b><b>${st.wk - t.out} wkt${st.wk - t.out === 1 ? "" : "s"} left</b>${rr ? `<b>RRR ${rr}</b>` : ""}<b>${esc((SCENARIOS.find((x) => x.id === st.sc) || {}).name || "")}</b></div>`}
+    <div class="balls">${slots}</div></div>
+    ${done ? `<div style="display:grid;gap:8px;margin-top:14px"><button class="btn" id="chagain">🔁 Go again</button><button class="btn ghost" id="chswap">⇄ Swap: ${esc(bowl)} bats</button><button class="btn ghost" id="chnew">New chase</button></div>`
+    : `<div class="pad"><button data-chr="0">•<small>Dot</small></button><button data-chr="1">1<small>Run</small></button><button data-chr="2">2<small>Runs</small></button><button data-chr="3">3<small>Runs</small></button><button class="b4" data-chr="4">4<small>Four</small></button><button class="b6" data-chr="6">6<small>Six</small></button>
+      <button class="ex" data-chr="0" data-chx="wd">Wide</button><button class="ex" data-chr="0" data-chx="nb">No ball</button><button class="out" data-chr="0" data-chx="out">OUT</button></div>
+      <button class="link" id="chundo" style="margin-top:12px;display:block;margin-inline:auto" ${st.log.length ? "" : "disabled"}>↶ Undo last ball</button>`}</div>`);
+    st.fx = "";
     const sb = $("sheet-body");
     sb.querySelectorAll("[data-chr]").forEach((b) => (b.onclick = () => {
       const x = b.dataset.chx, r = +b.dataset.chr;
       st.log.push(x === "out" ? { r: 0, out: true } : x ? { r: 1, x } : { r });
-      if (navigator.vibrate) try { navigator.vibrate(x === "out" ? [60, 40, 60] : 25); } catch (e) {}
+      st.fx = x === "out" ? "fxW" : r === 6 ? "fx6" : r === 4 ? "fx4" : "";
+      if (navigator.vibrate) try { navigator.vibrate(x === "out" ? [60, 40, 60] : r >= 4 ? [30, 30, 30] : 20); } catch (e) {}
       const t2 = tally(), end = t2.need <= 0 ? "bat" : t2.left <= 0 || t2.out >= st.wk ? "bowl" : "";
       if (end) setPref("chases", JSON.stringify([{ need: st.need, balls: st.balls, wk: st.wk, sc: st.sc, bat: st.bat, bowl: st.bowl, won: end, runs: t2.runs, day: today() }, ...chaseHist()].slice(0, 30)));
       draw();
@@ -3567,20 +3583,65 @@ function closeSheet() { if (S.csRec) { try { S.csRec.abort(); } catch (x) {} S.c
 const scale = (id, n, v) => `<div class="scale${n === 10 ? " ten" : ""}" id="${id}">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${v === i + 1}">${i + 1}</button>`).join("")}</div>`;
 function wireScale(id, set) { document.querySelectorAll(`#${id} .chip`).forEach((b) => (b.onclick = () => { set(Number(b.dataset.v)); document.querySelectorAll(`#${id} .chip`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); })); }
 
+// Step-by-step sheets: one question per screen, a progress bar, big tiles, Back and Next.
+const WIZ_CSS = `<style>
+  .wz .mpbar{display:flex;gap:6px;margin:2px 0 18px}.wz .mpbar i{flex:1;height:5px;border-radius:9px;background:var(--s2)}.wz .mpbar i.on{background:var(--lime)}
+  .wz .mpk{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--lime);margin:0 0 6px}.wz .mpq{font-size:26px;line-height:1.15;margin:0 0 6px}.wz .mps{color:var(--mut);margin:0 0 18px;font-size:15px}
+  .wz section[hidden]{display:none}.wz section{min-height:min(52vh,430px)}
+  .wz .chips .chip{min-height:54px;border-radius:16px;font-size:16px;padding:0 16px}
+  .wz .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wz .tiles .chip{min-height:76px;font-size:17px;font-weight:800;justify-content:flex-start;text-align:left;padding:0 16px;width:100%}
+  .wz .scale{gap:8px}.wz .scale .chip{min-height:58px;font-size:20px;font-weight:800;border-radius:16px}
+  .wz .stepper{transform:scale(1.15);transform-origin:left center;margin:6px 0 10px}
+  .wz input,.wz textarea,.wz select{font-size:17px}
+  .wz .tiles .chip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:96px}.wz .tiles .chip .e{font-size:28px;line-height:1}.wz .tiles .chip small{font-size:12px;font-weight:600;color:var(--mut)}
+  .wz .tiles .chip[aria-pressed=true]{background:rgba(200,240,49,.1);border:2px solid var(--lime);color:var(--ink)}.wz .tiles .chip[aria-pressed=true] small{color:var(--soft)}
+  .wz .mood{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.wz .mood .chip{flex-direction:column;min-height:80px;font-size:28px;padding:0;border-radius:16px}.wz .mood .chip small{font-size:11px;margin-top:4px}
+  .wz .bigstep{display:flex;align-items:center;justify-content:center;gap:22px;margin:26px 0 8px}.wz .bigstep button{width:68px;height:68px;border-radius:50%;border:0;background:var(--s2);color:var(--ink);font-size:34px;font-weight:700}.wz .bigstep button:active{transform:scale(.94)}
+  .wz .bigstep output{font-size:64px;font-weight:800;min-width:140px;text-align:center;color:var(--lime);font-variant-numeric:tabular-nums}
+  .wz .elabel{text-align:center;font-size:22px;font-weight:800;margin:18px 0 0;min-height:30px}
+  .wz .mpnav{display:flex;gap:10px;padding-top:16px;position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%)}.wz .mpnav .btn{flex:1}.wz .mpnav .ghost{flex:0 0 auto;width:auto;padding:0 20px}
+</style>`;
+// steps: [{ key, html }] each html starts with its own question. Returns the markup; call wizWire(steps, opts) after openSheet.
+const wizHTML = (title, steps, saveBtn) => `${WIZ_CSS}<div class="wz"><div class="sheet-head" style="margin-bottom:8px"><h2 id="sheet-title" style="font-size:17px;color:var(--mut)">${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <div class="mpbar" id="wzbar" aria-hidden="true"></div>${steps.map((x, i) => `<section data-st="${x.key}" ${i ? "hidden" : ""}>${x.html}</section>`).join("")}
+  <div class="mpnav"><button class="btn ghost" id="wzback" hidden>Back</button><button class="btn" id="wznext">Next</button>${saveBtn}</div></div>`;
+function wizWire(keys, { skip = () => false, check = () => "", onStep = () => {} } = {}) {
+  let cur = 0;
+  const live = () => keys.filter((k) => !skip(k));
+  const show = () => {
+    const L = live(), k = L[Math.min(cur, L.length - 1)], last = cur >= L.length - 1;
+    document.querySelectorAll(".wz section[data-st]").forEach((x) => (x.hidden = x.dataset.st !== k));
+    $("wzbar").innerHTML = L.map((_, i) => `<i class="${i <= cur ? "on" : ""}"></i>`).join("");
+    const kk = document.querySelector(`.wz section[data-st="${k}"] .mpk`); if (kk) kk.textContent = `STEP ${cur + 1} OF ${L.length}`;
+    $("wzback").hidden = cur === 0; $("wznext").hidden = last;
+    document.querySelectorAll(".wz [data-wzsave]").forEach((b) => (b.hidden = !last));
+    $("sheet-body").scrollTop = 0; onStep(k);
+  };
+  $("wznext").onclick = () => { const L = live(), err = check(L[cur]); if (err) return toast(err); cur = Math.min(cur + 1, L.length - 1); show(); };
+  $("wzback").onclick = () => { cur = Math.max(0, cur - 1); show(); };
+  show();
+  return { next: () => $("wznext").click() };
+}
+
 function checkinSheet() {
   const t = today(), c = S.checkins.find((x) => x.day === t) || {};
   const v = { sleep_hours: num(c.sleep_hours) ?? 8, soreness: c.soreness || null, energy: c.energy || null, mood: c.mood || null };
-  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Daily check-in</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <p class="muted" style="margin:0 0 16px">Private to you. Got it wrong? Just change it and save again.</p>
-  <div class="f"><span>Sleep last night</span><div class="stepper"><button type="button" id="sm" aria-label="Less sleep">−</button><output id="sv">${fmt(v.sleep_hours)} h</output><button type="button" id="sp" aria-label="More sleep">+</button></div></div>
-  <div class="f"><span>How sore are you?</span>${scale("cs", 5, v.soreness)}<div class="scale-l"><span>Not at all</span><span>Very sore</span></div></div>
-  <div class="f"><span>Energy</span>${scale("ce", 5, v.energy)}<div class="scale-l"><span>Flat</span><span>Buzzing</span></div></div>
-  <div class="f"><span>Mood</span>${scale("cm", 5, v.mood)}<div class="scale-l"><span>Rough</span><span>Great</span></div></div>
-  <p class="err" id="cerr" role="alert"></p><button class="btn" id="csave">Save check-in</button>`);
-  const upd = () => ($("sv").textContent = fmt(v.sleep_hours) + " h");
+  const q = (h, sub) => `<p class="mpk"></p><h2 class="mpq">${h}</h2><p class="mps">${sub}</p>`;
+  const steps = [
+    { key: "sleep", html: `${q("How much did you sleep?", "Private to you. Got it wrong? Change it and save again.")}<div class="bigstep"><button type="button" id="sm" aria-label="Less sleep">−</button><output id="sv">${fmt(v.sleep_hours)} h</output><button type="button" id="sp" aria-label="More sleep">+</button></div>
+      <p style="text-align:center;font-size:30px;margin:6px 0 0" id="smoon" aria-hidden="true"></p><p class="muted" style="text-align:center;margin-top:10px">Teens need about 8 to 10 hours.</p>` },
+    { key: "sore", html: `${q("How sore are you?", "1 is not at all, 5 is very sore.")}${scale("cs", 5, v.soreness)}<div class="scale-l"><span>Not at all</span><span>Very sore</span></div>` },
+    { key: "energy", html: `${q("How's your energy?", "1 is flat, 5 is buzzing.")}${scale("ce", 5, v.energy)}<div class="scale-l"><span>Flat</span><span>Buzzing</span></div>` },
+    { key: "mood", html: `${q("And your mood?", "1 is rough, 5 is great.")}${scale("cm", 5, v.mood)}<div class="scale-l"><span>Rough</span><span>Great</span></div><p class="err" id="cerr" role="alert"></p>` },
+  ];
+  openSheet(wizHTML("Daily check-in", steps, '<button class="btn" id="csave" data-wzsave hidden>Save check-in</button>'));
+  const upd = () => { $("sv").textContent = fmt(v.sleep_hours) + " h"; $("smoon").textContent = v.sleep_hours >= 8 ? "😴 Nice, well rested" : v.sleep_hours >= 6.5 ? "🙂 Not bad" : "🥱 Short night"; $("smoon").style.fontSize = "18px"; };
+  upd();
   $("sm").onclick = () => { v.sleep_hours = Math.max(0, v.sleep_hours - 0.5); upd(); };
   $("sp").onclick = () => { v.sleep_hours = Math.min(16, v.sleep_hours + 0.5); upd(); };
-  wireScale("cs", (n) => (v.soreness = n)); wireScale("ce", (n) => (v.energy = n)); wireScale("cm", (n) => (v.mood = n));
+  const w = wizWire(steps.map((x) => x.key), { check: (k) => (k === "sore" && !v.soreness ? "Pick a number" : k === "energy" && !v.energy ? "Pick a number" : "") });
+  // tapping a number moves straight on
+  wireScale("cs", (n) => { v.soreness = n; setTimeout(w.next, 180); }); wireScale("ce", (n) => { v.energy = n; setTimeout(w.next, 180); }); wireScale("cm", (n) => (v.mood = n));
   $("csave").onclick = async () => {
     if (!v.soreness || !v.energy || !v.mood) return ($("cerr").textContent = "Pick a number for soreness, energy and mood.");
     const row = { day: t, ...v }; row.readiness = readinessOf(row);
@@ -3589,10 +3650,47 @@ function checkinSheet() {
   };
 }
 
+const KIND_TILE = { nets: ["🏏", "Bowling or batting"], match: ["🏆", "A real game"], gym: ["🏋️", "Weights or fitness"], fielding: ["🧤", "Catches and throws"], other: ["✨", "Anything else"] };
+const EFFORT_L = ["", "😌 Super easy", "🙂 Easy", "🙂 Light", "💪 Steady", "💪 Solid", "🔥 Hard", "🔥 Hard", "🥵 Very hard", "🥵 Brutal", "💀 Flat out"];
 function logSheet(edit, preset) {
   const v = edit ? { ...edit } : { day: (preset && preset.day) || today(), kind: (preset && preset.kind) || "nets", extra: preset && preset.extra ? preset.extra : undefined, minutes: "", overs: "", effort: null, went_well: "", work_on: "" };
   if (!edit && preset && preset.overs !== undefined) v.overs = preset.overs;
   const ex = { ...(v.extra || {}) };
+  const q = (h, sub) => `<p class="mpk"></p><h2 class="mpq">${h}</h2>${sub ? `<p class="mps">${sub}</p>` : ""}`;
+  const H = {
+    kind: `<div class="chips tiles" id="lk">${Object.entries(KINDS).map(([k, [l]]) => { const [e, d] = KIND_TILE[k] || ["•", ""]; return `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === v.kind}"><span class="e" aria-hidden="true">${e}</span><b style="display:block">${l}</b><small style="display:block">${d}</small></button>`; }).join("")}</div>`,
+    when: `<div class="row2"><label class="f">Day<input id="ld" type="date" value="${v.day}" max="${today()}"></label><label class="f">Minutes<input id="lm" type="number" inputmode="numeric" min="0" max="600" placeholder="60" value="${esc(v.minutes ?? "")}"></label></div>
+      <label class="f" id="low">Overs bowled<input id="lo" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0" value="${esc(v.overs ?? "")}"></label>`,
+    effort: `${scale("lf", 10, v.effort)}<div class="scale-l"><span>Easy</span><span>Flat out</span></div><p class="elabel" id="lfl"></p>`,
+    feel: `<div class="f"><span>How did you feel about it?</span><div class="chips mood" id="lmood">${MOODS.map(([e, l], i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${ex.mood === i + 1}" aria-label="${l}">${e}<small>${l}</small></button>`).join("")}</div></div>
+      <div class="f"><span>Anything sore? (tap any)</span><div class="chips" id="lsore">${SORE.map((x) => `<button type="button" class="chip" aria-pressed="${(ex.sore || []).includes(x)}" data-v="${x}">${x}</button>`).join("")}</div></div>`,
+    notes: `<label class="f">Best moment<input id="lbest" maxlength="200" placeholder="e.g. Bowled their opener with a yorker" value="${esc(ex.best || "")}"></label>
+      <label class="f">What went well?<textarea id="lw" maxlength="1000" placeholder="e.g. Hit my yorker 4 out of 6">${esc(v.went_well || "")}</textarea></label>
+      <label class="f">What do you want to work on?<textarea id="lx" maxlength="1000" placeholder="e.g. Front foot landing, kept overstepping">${esc(v.work_on || "")}</textarea></label>`,
+  };
+  const matchHTML = `
+    <div class="mb-h">🏏 Batting</div>
+    <div class="row3"><label class="f">Runs<input id="mr" type="number" inputmode="numeric" min="0" max="400" value="${esc(ex.runs ?? "")}"></label><label class="f">Balls<input id="mb" type="number" inputmode="numeric" min="0" max="500" value="${esc(ex.balls ?? "")}"></label><label class="f">Out?<select id="mo"><option value="">-</option><option value="0" ${ex.out === false ? "selected" : ""}>Not out</option><option value="1" ${ex.out === true ? "selected" : ""}>Out</option></select></label></div>
+    <div class="mb-h">🎯 Bowling</div>
+    <div class="row2"><label class="f">Wickets<input id="mw" type="number" inputmode="numeric" min="0" max="10" value="${esc(ex.wkts ?? "")}"></label><label class="f">Runs given<input id="mc" type="number" inputmode="numeric" min="0" max="300" value="${esc(ex.conceded ?? "")}"></label></div>
+    <label class="f">Catches<input id="mk" type="number" inputmode="numeric" min="0" max="10" value="${esc(ex.catches ?? "")}"></label>
+    <div class="mb-h">🧠 How did you go?</div>
+    <div class="f"><span>Did you bowl your lines and lengths?</span><div class="chips" id="mll">${["Spot on", "Mostly", "Patchy", "Struggled", "Didn't bowl"].map((x) => `<button type="button" class="chip" data-v="${x}" aria-pressed="${ex.ll === x}">${x}</button>`).join("")}</div></div>
+    <div class="f"><span>Where did it go wrong?</span><div class="chips" id="merr">${["Dropped a catch", "Misfield", "Bad shot", "Run out", "Too short", "Too full", "Too wide", "No-balls", "Lost focus"].map((x) => `<button type="button" class="chip" data-v="${x}" aria-pressed="${(ex.errs || []).includes(x)}">${x}</button>`).join("")}</div></div>
+    <label class="f">What would you do differently?<input id="mdiff" maxlength="200" placeholder="e.g. Leave more outside off early on" value="${esc(ex.diff || "")}"></label>
+  `;
+  if (!edit) {
+    const steps = [
+      { key: "kind", html: q("What did you do?", "Tap one.") + H.kind },
+      { key: "when", html: q("When, and how long?", "Overs only count for nets and games.") + H.when },
+      { key: "effort", html: q("How hard was it?", "1 is easy, 10 is flat out.") + H.effort },
+      { key: "feel", html: q("How did you feel?", "Optional. Sore spots help Crease spot a niggle early.") + H.feel },
+      { key: "match", html: q("How did the game go?", "Fill in what you remember.") + `<div id="lmatch" class="matchbox" style="margin:0">${matchHTML}</div>` },
+      { key: "notes", html: q("Any notes?", "Optional, but future you will thank you.") + H.notes + '<p class="err" id="lerr" role="alert"></p>' },
+    ];
+    openSheet(wizHTML("Log a session", steps, '<button class="btn" id="lsave" data-wzsave hidden>Save to diary</button>'));
+    S.logWiz = wizWire(steps.map((x) => x.key), { skip: (k) => k === "match" && v.kind !== "match" });
+  } else {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">${edit ? "Edit entry" : "Log a session"}</h2><button class="close" data-close aria-label="Close">×</button></div>
   <div class="f"><span>What was it?</span><div class="chips" id="lk">${Object.entries(KINDS).map(([k, [l]]) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === v.kind}">${l}</button>`).join("")}</div></div>
   <div class="row2"><label class="f">Day<input id="ld" type="date" value="${v.day}" max="${today()}"></label><label class="f">Minutes<input id="lm" type="number" inputmode="numeric" min="0" max="600" placeholder="60" value="${esc(v.minutes ?? "")}"></label></div>
@@ -3620,6 +3718,7 @@ function logSheet(edit, preset) {
   </details>
   <p class="err" id="lerr" role="alert"></p><button class="btn" id="lsave">${edit ? "Save changes" : "Save to diary"}</button>
   ${edit ? '<button class="btn danger" id="ldel" style="margin-top:8px">Delete this entry</button>' : ""}`);
+  }
   if (edit) $("ldel").onclick = async () => {
     const b = $("ldel"); if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to delete"; return; }
     try { await Store.deleteSession(edit.id); S.sessions = S.sessions.filter((x) => x.id !== edit.id); closeSheet(); render(); toast("Entry deleted"); } catch (x) { $("lerr").textContent = "Could not delete. Try again."; }
@@ -3630,7 +3729,7 @@ function logSheet(edit, preset) {
   $("lsore").onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); };
   document.querySelectorAll("#lmood .chip").forEach((b) => (b.onclick = () => { const n = Number(b.dataset.v); ex.mood = ex.mood === n ? null : n; document.querySelectorAll("#lmood .chip").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.v) === ex.mood))); }));
   document.querySelectorAll("#lk .chip").forEach((b) => (b.onclick = () => { v.kind = b.dataset.v; document.querySelectorAll("#lk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); showOvers(); }));
-  wireScale("lf", (n) => (v.effort = n)); showOvers();
+  wireScale("lf", (n) => { v.effort = n; if ($("lfl")) $("lfl").textContent = EFFORT_L[n] || ""; }); if ($("lfl") && v.effort) $("lfl").textContent = EFFORT_L[v.effort]; showOvers();
   $("lsave").onclick = async () => {
     const day = $("ld").value || today();
     if (day > today()) return ($("lerr").textContent = "That day hasn't happened yet.");
