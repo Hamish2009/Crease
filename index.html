@@ -35,6 +35,13 @@ nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px
 .hero h1{font-size:clamp(46px,7vw,88px);margin:22px 0 20px}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px}.cta .btn{min-height:56px;padding:0 26px;font-size:17px}.btn.alt{background:transparent;color:var(--ink)!important;border:1px solid var(--line)}
 .trust{list-style:none;padding:0;margin:0 0 30px;display:grid;gap:8px;font-size:15px;color:var(--mut)}.trust li{display:flex;gap:10px;align-items:flex-start}.trust li:before{content:"✓";color:var(--lime);font-weight:900}
+.deal{max-width:640px;margin:0 auto 26px;text-align:center;background:linear-gradient(180deg,#141a12,#0d110f);border:2px solid var(--lime);border-radius:28px;padding:30px 22px;box-shadow:0 20px 60px #c8f03122}
+.dtag{display:inline-block;background:#FF7A59;color:#000;font-weight:900;font-size:14px;border-radius:999px;padding:7px 14px}
+.dprice{display:flex;justify-content:center;align-items:baseline;gap:12px;flex-wrap:wrap}.dprice .was{color:var(--mut);text-decoration:line-through;font-size:26px;font-weight:700}.dprice .now{font-size:64px;font-weight:900;color:var(--lime);letter-spacing:-.03em}.dprice .per{color:var(--mut);font-weight:700}
+.dweek{margin:4px 0 18px;color:var(--ink);font-weight:700}
+.cd{display:flex;justify-content:center;gap:10px;margin:0 0 20px}.cd div{background:#000;border:1px solid var(--line);border-radius:16px;min-width:78px;padding:10px 8px}.cd b{display:block;font-size:30px;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums}.cd span{font-size:12px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.dbtn{width:100%;max-width:420px;min-height:60px;font-size:19px;justify-content:center}
+.allplans{margin:0 0 10px}.allplans summary{cursor:pointer;text-align:center;color:var(--mut);font-weight:700;padding:12px;list-style:none}.allplans summary::-webkit-details-marker{display:none}.allplans summary:after{content:" ▾"}.allplans[open] summary:after{content:" ▴"}
 .joinh{font-size:15px;font-weight:700;color:var(--ink);margin:0 0 10px}
 #sticky{position:fixed;left:12px;right:12px;bottom:12px;z-index:19;display:none;align-items:center;justify-content:space-between;gap:12px;background:var(--lime);color:#000;border-radius:999px;padding:8px 8px 8px 20px;font-weight:800;font-size:15px;box-shadow:0 12px 40px #000a;text-decoration:none}#sticky span:last-child{background:#000;color:var(--lime);border-radius:999px;padding:10px 16px}
 @media(max-width:860px){#sticky.show{display:flex}}
@@ -130,10 +137,10 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <main id="top">
 <section class="wrap hero">
 <div>
-<span class="tag" id="c-launch">Out now · 20% off with FOUNDING20</span>
+<span class="tag" id="c-launch">⏳ Founding 20% off ends 31 January</span>
 <h1 id="c-headline">How fast does your kid bowl?</h1>
 <p class="lede" id="c-lede">Check their speed with just a phone. Crease counts every over against Cricket Australia's junior guidelines and tells you when they need a rest.</p>
-<div class="cta"><a class="btn" href="#pricing" id="hero-plans">See plans · from A$9.99 a month</a><a class="btn alt" href="app/" id="hero-free">Start free</a></div>
+<div class="cta"><a class="btn" href="#deal" id="hero-plans">Get Premium · A$119.20 first year</a><a class="btn alt" href="app/" id="hero-free">Start free</a></div>
 <ul class="trust"><li>Built on Cricket Australia's junior pace bowling guidelines</li><li>Videos are checked on the phone, never uploaded</li><li>Coaches never see sleep, check-ins or diary notes</li></ul>
 <div id="join">
 <p class="joinh">Not ready yet? Leave your email and keep your 20% off.</p>
@@ -172,10 +179,19 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 </div></section>
 
 <section class="band pr" id="pricing"><div class="wrap">
-<h2 class="h2">Simple pricing.</h2>
-<p class="sub">Start free. Go Pro for the training plans, or Premium for the full AI coach.</p>
-<div class="grid" id="pg"></div>
-<div class="offer"><h3>Founding offer: 20% off Pro or Premium for your first year. Enter code FOUNDING20 at checkout. Not ready to pay? Start on the Free plan and upgrade any time.</h3><a class="btn" href="app/">Start free</a></div>
+<div class="deal" id="deal">
+<span class="dtag" data-urg>⏳ Founding price ends 31 January</span>
+<h2 class="h2" style="margin:10px 0 6px">Crease Premium</h2>
+<p class="sub" style="margin:0 0 18px">The full AI coach: speed checks, technique analysis, workload and gym plans. One price for the whole year.</p>
+<div class="dprice"><span class="was" data-urg>A$<span id="d-was">149</span></span><span class="now">A$<span id="d-now">119.20</span></span><span class="per">first year</span></div>
+<p class="dweek"><span data-urg>Save A$<span id="d-save">29.80</span> · </span>about A$<span id="d-week">2.29</span> a week</p>
+<div class="cd" data-urg aria-live="off"><div><b id="cd-d">0</b><span>days</span></div><div><b id="cd-h">0</b><span>hours</span></div><div><b id="cd-m">0</b><span>mins</span></div></div>
+<a class="btn dbtn" id="deal-buy" href="https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03?prefilled_promo_code=FOUNDING20" target="_blank" rel="noopener">Get Premium for A$<span id="d-now2">119.20</span></a>
+<p class="note" style="margin:12px 0 0"><span data-urg>Code FOUNDING20 is added for you at checkout. After 31 January it's A$149 a year. </span>Secure checkout by Stripe. Cancel any time.</p>
+</div>
+<details class="allplans"><summary>See all plans, including Free, monthly and Club</summary>
+<div class="grid" id="pg"></div></details>
+<div class="offer"><h3>Not ready to pay? Start on the Free plan and upgrade any time.<span data-urg> FOUNDING20 also takes 20% off Pro until 31 January.</span></h3><a class="btn" href="app/">Start free</a></div>
 <p class="note" style="margin-top:18px">Payments are handled by Stripe. Pay with the email you'll use in the Crease app and your plan switches on within a day. Under 18? Ask a parent to pay. Cancel any time.</p>
 <p class="note" style="margin-top:18px">Club plans for your whole club, per season: <b>A$400</b> for up to 10 teams, <b>A$<span class="c-cprice">700</span></b> for 11 to 30 teams, <b>A$1,200</b> for 31+ teams. Founding clubs get their first month free and 20% off. Family: Premium for up to 4 players in one family, <b>A$<span class="c-famprice">249</span> a year</b>. Prices in Australian dollars.</p>
 </div></section>
@@ -211,6 +227,7 @@ document.getElementById('rg').innerHTML=R.map(([c,w,t,p])=>`<div class="r"><div 
 const BUY={Pro:['https://buy.stripe.com/00weVces552p0PHdzT57W00','https://buy.stripe.com/9B6bJ01FjeCZ41T3Zj57W01'],Premium:['https://buy.stripe.com/4gM9AS0BfdyV1TLbrL57W02','https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03']};
 const money=v=>{const n=Number(v);return Number.isFinite(n)?(n%1?n.toFixed(2):String(n)):esc(v)};
 function render(c){
+{const y=Number(c.yearly_price);if(y>0&&Date.now()<Date.parse('2027-01-31T23:59:59+10:00')){const now=Math.round(y*80)/100,f=v=>v.toFixed(2).replace(/\.00$/,'');document.getElementById('d-was').textContent=f(y);['d-now','d-now2'].forEach(i=>document.getElementById(i).textContent=f(now));document.getElementById('d-save').textContent=f(y-now);document.getElementById('d-week').textContent=(now/52).toFixed(2);const hp=document.getElementById('hero-plans');if(hp&&/A\$/.test(hp.textContent))hp.textContent='Get Premium · A$'+f(now)+' first year'}}
 const yr=(m,y)=>{const s=Math.round((1-Number(y)/(Number(m)*12))*100);return 'or A$'+money(y)+' a year'+(s>0?' (save '+s+'%)':'')};
 const P=[
 ['Free','A$0','forever','',['Training diary and daily check-ins','Bowling load and overs limit','Injury-risk warnings','Parent view link for mum or dad','Streaks and coach messages','3 free AI clips'],0,''],
@@ -223,7 +240,7 @@ const FIX=[[/pay now/i,'You don\'t have to. The Free plan stays free forever. If
 const Q=(Array.isArray(c.faq)&&c.faq.length?c.faq:Qd).map(([q,a])=>/when does crease launch/i.test(q)?['Can we use it now?','Yes. Crease works today in your phone\'s browser: sign up free, then add it to your Home Screen and it works like an app. Get Pro or Premium and it switches on within a day. App Store versions are coming.']:[q,a]).map(([q,a])=>{const f=FIX.find(([re])=>re.test(q));return f?[q,f[1]]:[q,a]});
 document.getElementById('fq').innerHTML=Q.map(([q,a],i)=>`<details${i===0?' open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
 const set=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.textContent=v);
-const OLD=/free for founding|pre-orders open|20% off for founding|Bowl faster\. Stay on the park|Film one ball\. The AI clocks/i;if(c.launch_text&&!OLD.test(c.launch_text))document.getElementById('c-launch').textContent=c.launch_text;if(c.headline&&!OLD.test(c.headline))document.getElementById('c-headline').textContent=c.headline;if(c.lede&&!OLD.test(c.lede))document.getElementById('c-lede').textContent=c.lede;
+const OLD=/free for founding|pre-orders open|out now|20% off for founding|Bowl faster\. Stay on the park|Film one ball\. The AI clocks/i;if(c.launch_text&&!OLD.test(c.launch_text))document.getElementById('c-launch').textContent=c.launch_text;if(c.headline&&!OLD.test(c.headline))document.getElementById('c-headline').textContent=c.headline;if(c.lede&&!OLD.test(c.lede))document.getElementById('c-lede').textContent=c.lede;
 set('.c-limit',c.founding_limit);set('.c-fprice',money(c.founding_price));set('.c-yprice',money(c.yearly_price));set('.c-cprice',money(c.club_price));set('.c-famprice',money(c.family_price));
 const ce=document.getElementById('c-email');ce.textContent=c.contact_email;ce.href='mailto:'+String(c.contact_email).replace(/[^\w.@+-]/g,'');
 }
@@ -235,6 +252,11 @@ if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.fo
 const PL={};Object.entries(BUY).forEach(([n,[m,y]])=>{PL[m]=n+' monthly';PL[y]=n+' yearly'});
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="https://buy.stripe.com/"]');if(a)st('plan_click',PL[a.href.split('?')[0]]||'other')});
 window.creaseStep=st;
+(()=>{const END=Date.parse('2027-01-31T23:59:59+10:00');const $$=id=>document.getElementById(id);
+const tick=()=>{const left=END-Date.now();if(left<=0){document.querySelectorAll('[data-urg]').forEach(e=>e.hidden=true);['d-now','d-now2'].forEach(i=>$$(i)&&($$(i).textContent=$$('d-was').textContent));const b=$$('deal-buy');if(b)b.href=b.href.split('?')[0];const l=$$('c-launch');if(l)l.textContent='Out now';const h=$$('hero-plans');if(h)h.textContent='Get Premium';const k=$$('sk-t');if(k)k.textContent='Crease Premium';return false}
+const d=Math.floor(left/864e5),h=Math.floor(left/36e5)%24,m=Math.floor(left/6e4)%60;$$('cd-d').textContent=d;$$('cd-h').textContent=h;$$('cd-m').textContent=m;const k=$$('sk-t');if(k)k.textContent=d>0?`Founding price ends in ${d} day${d==1?'':'s'}`:'Founding price ends today';return true};
+if(tick())setInterval(tick,30000)})();
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#deal-buy');if(a)st('plan_click','Premium yearly (deal)')});
 const upd=()=>{const sk=document.getElementById('sticky'),hero=document.querySelector('.hero'),pr=document.getElementById('pricing'),ab=document.getElementById('adbar');if(!sk||!hero||!pr)return;const h=hero.getBoundingClientRect().bottom<0,r=pr.getBoundingClientRect(),inPr=r.top<innerHeight&&r.bottom>0;sk.classList.toggle('show',h&&!inPr&&(!ab||ab.hidden))};addEventListener('scroll',upd,{passive:true});setInterval(upd,1500);
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#hero-free');if(a)st('join','start_free')})})();Crease.getContent().then(render).catch(()=>{});
 Crease.waitlistCount().then(n=>{const c=document.querySelector('.c-limit');const lim=Number(c&&c.textContent)||500;const left=Math.max(0,lim-n);document.getElementById('spots').textContent=n>=20?n+' players already on the list.':''}).catch(()=>{});}
@@ -262,7 +284,7 @@ const rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').match
 if(!rm&&kv)setInterval(()=>{n=(n+1)%SP.length;if(n===0)best=0;const v=SP[n],isPb=v>best;best=Math.max(best,v);kv.textContent=v;kb.textContent=n+1;pb.style.display=isPb&&n>0?'block':'none';kmh.classList.remove('anim');void kmh.offsetWidth;kmh.classList.add('anim')},2200);
 }
 </script>
-<a id="sticky" href="#pricing" aria-label="See plans"><span>20% off with FOUNDING20</span><span>See plans</span></a>
+<a id="sticky" href="#deal" aria-label="Get Premium"><span id="sk-t">Founding price ends 31 Jan</span><span>Get Premium</span></a>
 <section id="adbar" aria-label="Ad choices" hidden>
 <p><strong>Can we use Meta Pixel to measure our ads?</strong> It uses cookies and shares your visit with Meta. Only accept if you're 18 or over. <a href="privacy.html">Privacy</a></p>
 <div><button type="button" class="btn" id="adno">No thanks</button><button type="button" class="btn" id="adyes">I'm 18+, accept</button></div>
