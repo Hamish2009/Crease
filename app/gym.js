@@ -279,5 +279,26 @@ window.GYM = (() => {
     const best = Math.min(hi, Math.max(...reps, 0) + 1);
     return { text: `Last time ${reps.join(", ")}${kg ? " at " + kg + " kg" : ""}. Beat it: aim for ${best} ${unitShort(unit)} a set.`, target: best };
   }
-  return { PLANS, PHASES, COND, adjust, weekPlan, suggest, unitShort, isTime, isDist };
+  // No gym? Swap anything that needs gym kit for a version you can do at home or at the park. Sets and reps stay the same.
+  const HOME = {
+    "Goblet squat": ["Bodyweight squat (3 seconds down)", "No weights: slow on the way down, drive up fast. Hold a full backpack to make it harder."],
+    "Dumbbell Romanian deadlift": ["Single-leg Romanian deadlift", "Bodyweight or hold a backpack. Hips back, flat back, reach for the floor."],
+    "Med-ball rotational throw": ["Rotational throw at a wall (footy or ball)", "No med-ball? Throw a footy or old ball hard into a wall from your back hip."],
+    "One-arm dumbbell row": ["Backpack row", "Fill a backpack with books. Elbow to hip, don't twist."],
+    "Pallof press": ["Plank shoulder taps", "No band? High plank, tap opposite shoulder, keep your hips still."],
+    "Band external rotation": ["Side-lying external rotation (water bottle)", "Lie on your side, elbow tucked, rotate a full water bottle up slowly."],
+    "Med-ball slam": ["Squat thrust", "Drop to a plank, jump your feet back in, stand up tall. Fast and sharp."],
+    "Half-kneeling band chop": ["Half-kneeling woodchop (water bottle)", "Hold a water bottle in both hands, high to low across your body."],
+    "Farmer carry": ["Suitcase carry (heavy backpack or bags)", "Carry something heavy in one hand, walk tall, don't lean. Swap hands."],
+    "Band pull-apart": ["Prone Y-T-W raises", "Lie face down, lift your arms into a Y, T then W. Squeeze the shoulder blades."],
+    "Wrist roller or plate pinch": ["Towel wring and squeeze", "Wring a wet towel hard both ways, then squeeze a tennis ball."],
+    "Assisted Nordic curl": ["Nordic curl (feet under the couch)", "Hook your heels under a couch or get someone to hold them. Lower slowly."],
+    "Copenhagen plank (knee)": ["Copenhagen plank (knee on a chair)", "Top knee on a chair or couch, lift your hips."],
+    "Push-up, then straight into a med-ball chest pass": ["Push-up, then straight into a clap push-up", "No med-ball? Normal push-up, then explode up off the floor."],
+    "Med-ball overhead slam": ["Squat thrust to jump", "Drop, kick back, jump in, jump up. Fast."],
+    "Goblet squat, then straight into squat jumps": ["Squat, then straight into squat jumps", "Slow bodyweight squat, then explode up. Land softly."],
+  };
+  const atHome = (ex) => { const h = HOME[ex[0]]; return h ? [h[0], ex[1], ex[2], ex[3], ex[4], h[1]] : ex; };
+  const needsGym = (name) => !!HOME[name];
+  return { PLANS, PHASES, COND, adjust, weekPlan, suggest, unitShort, isTime, isDist, atHome, needsGym };
 })();

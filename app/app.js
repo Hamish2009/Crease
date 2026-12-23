@@ -841,6 +841,9 @@ function me() {
 // Players can pick more than one plan (e.g. Bowl faster + Fitness). Saved as "faster,fitness".
 const planKeys = () => String(S.profile.gym_plan || "").split(",").filter((k) => GYM.PLANS[k]);
 const P = (k) => GYM.PLANS[k || planKeys()[0]];
+const noGym = () => pref("gymWhere", "gym") === "home";
+const placeExs = (exs) => (noGym() && GYM.atHome ? exs.map(GYM.atHome) : exs);
+const whereChips = () => `<div class="chips" role="group" aria-label="Where are you training?" style="margin:0 0 12px"><button type="button" class="chip" data-act="gymwhere" data-v="gym" aria-pressed="${!noGym()}">🏋️ At the gym</button><button type="button" class="chip" data-act="gymwhere" data-v="home" aria-pressed="${noGym()}">🏠 No gym</button></div>`;
 async function savePlans(keys) {
   const v = keys.join(",");
   try { await Store.setPlan(S.user.id, v); S.profile = { ...S.profile, gym_plan: v }; S.pickPlan = false; S.planDraft = null; render(); toast(keys.length > 1 ? `${keys.length} plans picked. They take turns.` : GYM.PLANS[keys[0]].name + " plan picked"); }
@@ -1125,6 +1128,7 @@ function gymView() {
   return `<div class="top"><h1 style="font-size:28px">Gym</h1><button class="link" data-act="changeplan">Change plans</button></div>
   ${dr}
   ${phaseCard()}
+  <div class="card"><h2 style="margin:0 0 4px">Where are you training?</h2><p class="soft" style="margin:0 0 10px;font-size:14px">No gym? Every session switches to a home or park version, same sets and reps.</p>${whereChips().replace('margin:0 0 12px', 'margin:0')}</div>
   ${weekCard()}
   <div class="card" style="border:2px solid ${P(nk).color}"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR PLAN${ks.length > 1 ? "S" : ""}</div>
   <h2 style="font-size:22px;margin:4px 0 6px">${ks.map((k) => `<span style="color:${GYM.PLANS[k].color}">${esc(GYM.PLANS[k].name)}</span>`).join(' <span class="muted">+</span> ')}</h2>
@@ -1135,7 +1139,7 @@ function gymView() {
   ${Object.entries(p.workouts).map(([w, [title, exs]]) => { const up = k === nk && w === nw; return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
     <div><div class="muted" style="font-size:13px;font-weight:700">SESSION ${w}${up ? ' · <span style="color:var(--lime)">UP NEXT</span>' : ""}</div><h2 style="margin:2px 0 0">${esc(title)}</h2></div>
     <button class="btn" style="width:auto;${up ? "" : "background:var(--s2);color:var(--ink)"}" data-act="workout" data-v="${k}:${w}">Start</button></div>
-    <p class="muted" style="margin:10px 0 0;font-size:14px">${exs.map((e) => esc(e[0])).join(" · ")}</p></div>`; }).join("")}`; }).join("")}
+    <p class="muted" style="margin:10px 0 0;font-size:14px">${placeExs(exs).map((e) => esc(e[0])).join(" · ")}</p></div>`; }).join("")}`; }).join("")}
   <div class="daytitle">Recent workouts</div>
   <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const p = GYM.PLANS[w.plan], wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${ks.length > 1 ? esc(p.name) + " · " : ""}${esc(nice(w.day))} · ${(w.sets || []).length} exercises${(w.sets || []).some((e) => e.was || e.added) ? ` · <span style="color:var(--lime)">changed: ${esc((w.sets || []).filter((e) => e.was || e.added).map((e) => e.was ? `${e.was} → ${e.ex}` : `+ ${e.ex}`).join(", "))}</span>` : ""}</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start what\'s up next.</p>'}</div>
   <p class="note">Learn each exercise from a coach or trained adult first. Stop if anything hurts sharply, and tell an adult.</p>`;
@@ -1198,9 +1202,10 @@ function drillsCard() {
     <button class="x" data-act="drilldel" data-v="${i}" aria-label="Remove ${esc(d.name)}">×</button></div></div>`).join("")}</div>`;
 }
 function workoutSheet(v) {
+  S.openWorkout = v;
   const [pk, key] = String(v).includes(":") ? String(v).split(":") : [planKeys()[0], v];
   const p = GYM.PLANS[pk]; if (!p || !p.workouts[key]) return;
-  const [title, rawExs] = p.workouts[key], ph = GYM.PHASES[phase()], exs = pk === "primer" ? rawExs : rawExs.map((ex) => GYM.adjust(ex, phase()));
+  const [title, rawExs0] = p.workouts[key], rawExs = placeExs(rawExs0), ph = GYM.PHASES[phase()], exs = pk === "primer" ? rawExs : rawExs.map((ex) => GYM.adjust(ex, phase()));
   const rows = exs.map((ex, i) => {
     const [name, sets, lo, hi, unit, cue] = ex, last = lastFor(name), sg = GYM.suggest(ex, last);
     const weighted = !GYM.isTime(unit) && !GYM.isDist(unit) && !/^Flexibility/.test(cue);
@@ -1216,7 +1221,7 @@ function workoutSheet(v) {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
   ${pk === "primer" ? `<div class="card" style="background:linear-gradient(135deg,#2b2408,#121a10);border:1px solid #FFD23F55;margin-bottom:12px"><div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#FFD23F">⚡ ${["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"][(gameDay() + 6) % 7]} · PRIMER DAY · GAME TOMORROW (${["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][gameDay()]})</div>
     <h2 style="margin:6px 0 4px">Prime like a pro.</h2><p class="soft" style="margin:0">Elite athletes don't rest the day before a game. They prime: loosen up, switch the fast muscles on, then stop while they feel electric. About 20 to 25 minutes. Pro-style mobility first, then fast and sharp. Low reps, full rest, never tired.</p></div>`
-  : `<p class="muted" style="margin:0 0 8px">${esc(p.name)} · Session ${key}. Warm up for 5 minutes first. Type what you actually did.</p>
+  : `${whereChips()}${noGym() ? `<p class="note" style="margin:0 0 10px">🏠 No-gym version: anything that needs gym gear is swapped for a home or park version. Same sets and reps.</p>` : ""}<p class="muted" style="margin:0 0 8px">${esc(p.name)} · Session ${key}. Warm up for 5 minutes first. Type what you actually did.</p>
   <p class="note" style="margin:0 0 12px;color:${ph.color}"><b>${esc(ph.name)} phase:</b> ${esc(ph.tip)}</p>`}${rows}
   <div id="wextra"></div>
   <button class="btn ghost" id="wadd" style="margin-bottom:12px">+ Add an exercise you did</button>
@@ -3516,6 +3521,7 @@ document.addEventListener("click", async (e) => {
     catch (x) { toast(/plan/.test(x.message || "") ? "Game plans are still being switched on. Try again soon." : "Could not save. Try again."); }
   }
   else if (a === "caage") { setPref("caAge", t.dataset.v); render(); }
+  else if (a === "gymwhere") { setPref("gymWhere", t.dataset.v); const inSheet = !!document.getElementById("wsave"); render(); if (inSheet && S.openWorkout) workoutSheet(S.openWorkout); toast(t.dataset.v === "home" ? "No-gym versions on" : "Gym versions on"); }
   else if (a === "calimits") caLimitsSheet();
   else if (a === "newcs") newCoachSessionSheet();
   else if (a === "csnote") csNoteSheet(t.dataset.v);
