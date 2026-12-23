@@ -1805,7 +1805,7 @@ function csNoteSheet(id) {
   const x = (S.cs || []).find((y) => y.id === id); if (!x) return;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Session note</h2><button class="close" data-close aria-label="Close">×</button></div>
   <p class="soft" style="margin:0 0 10px">${esc(x.title)} · ${esc(csWho(x))} · ${esc(csTime(x.starts_at))}</p>
-  <button type="button" class="btn ghost" id="cnmic" style="min-height:56px;margin:0 0 12px;font-size:17px">🎤 Summarise session by voice</button>
+  <button type="button" class="btn" id="cnmic" style="min-height:76px;margin:0 0 12px;font-size:19px;border-radius:22px;box-shadow:0 0 0 6px rgba(200,240,49,.15)"><span style="font-size:30px;vertical-align:middle;margin-right:8px" aria-hidden="true">🎤</span>Summarise session by voice</button>
   <label class="f">What went well, and what to work on<textarea id="csn" maxlength="600" rows="5" placeholder="Tap the mic and talk, or type. e.g. Great rhythm today. Next time: front arm up longer and hit the top of off.">${esc(x.coach_note || "")}</textarea></label>
   <p class="note" style="margin:0 0 12px">Your words become text, not a voice note. Everyone in this session sees your note (players with notifications on get it straight away), and so do their parents on the parent page. Read it over before you send.</p>
   <p class="err" id="cnerr" role="alert"></p><button class="btn" id="cnsave">${x.coach_note ? "Save and send update" : "Send to players"}</button>`);
@@ -1822,7 +1822,7 @@ function csMic(btn, box) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { btn.onclick = () => { box.focus(); toast("Tap the 🎤 on your keyboard and start talking"); }; return; }
   let rec = null, base = "";
-  const idle = () => { btn.textContent = "🎤 Summarise session by voice"; btn.style.borderColor = ""; btn.style.color = ""; S.csRec = null; rec = null; };
+  const label = btn.innerHTML, idle = () => { btn.innerHTML = label; btn.style.background = ""; btn.style.color = ""; S.csRec = null; rec = null; };
   btn.onclick = () => {
     if (rec) { rec.stop(); return; }
     try { rec = new SR(); } catch (e) { box.focus(); return toast("Tap the 🎤 on your keyboard and start talking"); }
@@ -1832,7 +1832,7 @@ function csMic(btn, box) {
       const txt = (fin + tmp).trim(); box.value = (base + (txt ? txt.charAt(0).toUpperCase() + txt.slice(1) : "")).slice(0, 600); };
     rec.onerror = (ev) => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { box.focus(); toast("Mic is off for Crease. Use the 🎤 on your keyboard instead."); } };
     rec.onend = idle;
-    try { rec.start(); btn.textContent = "● Listening… tap when you're done"; btn.style.borderColor = "var(--coral)"; btn.style.color = "var(--coral)"; } catch (e) { idle(); box.focus(); toast("Tap the 🎤 on your keyboard and start talking"); }
+    try { rec.start(); btn.innerHTML = '<span style="font-size:24px;vertical-align:middle;margin-right:8px" aria-hidden="true">●</span>Listening… tap when you\'re done'; btn.style.background = "var(--coral)"; btn.style.color = "#000"; } catch (e) { idle(); box.focus(); toast("Tap the 🎤 on your keyboard and start talking"); }
   };
 }
 // Player side: upcoming coach sessions, "how did it go?" after, and the coach's notes.
@@ -1954,7 +1954,72 @@ function matchView() {
       <div style="display:flex;flex-wrap:wrap;gap:6px">${tb.map((b, i) => `<button class="chip" data-mdrs="${i}" style="min-height:38px;padding:0 12px;font-size:14px"><span style="width:10px;height:10px;border-radius:50%;background:${b.color};display:inline-block;margin-right:6px"></span>Ball ${i + 1}</button>`).join("")}</div>`
     : `<p class="soft" style="margin:0 0 10px">Bowl with the pitch map and every ball can be reviewed here, TV style: pitching, impact, wickets and the call.</p>`}
     <button class="btn ${tb.length ? "ghost" : ""}" data-act="drsvideo" style="margin-top:10px">🎥 Review from a video</button></div>
+  ${chaseCard()}
   <div class="card"><h2>🎯 Bowling plans and fields</h2><div id="mplans"></div></div>`;
+}
+// ---------- Nets chase: a match scenario in the nets. Set a target ("10 off 6"), set the field, the umpire scores every ball. ----------
+const chaseHist = () => { try { const h = JSON.parse(pref("chases", "[]")); return Array.isArray(h) ? h : []; } catch (x) { return []; } };
+function chaseCard() {
+  const h = chaseHist(), bat = h.filter((c) => c.won === "bat").length, bowl = h.length - bat;
+  return `<div class="card"><h2>🏏 Nets chase</h2><p class="soft" style="margin:0 0 10px">Play a real finish in the nets. "Need 10 off 6", set the field, and the umpire calls every ball: dot, 1, 2, 4, 6 or out.</p>
+    ${h.length ? `<p style="margin:0 0 10px">Last ${h.length}: <b style="color:var(--lime)">bowlers ${bowl}</b> · <b style="color:var(--sky)">batters ${bat}</b></p>` : ""}
+    <button class="btn" data-act="chase">Start a chase</button></div>`;
+}
+function chaseSheet() {
+  const last = chaseHist()[0] || {};
+  const st = { need: last.need || 10, balls: last.balls || 6, wk: last.wk || 1, sc: last.sc || "death", bat: last.bat || "", bowl: last.bowl || "", log: [], on: false };
+  const fieldOf = (id) => { let c = {}; try { c = JSON.parse(pref("fields", "{}")) || {}; } catch (x) {} const S0 = SCENARIOS.find((x) => x.id === id) || SCENARIOS[2]; return (c[id] && c[id].length ? c[id].map((q) => q.n) : S0.field); };
+  const chips = (attr, vals, cur, fmt) => `<div class="chips">${vals.map((v) => `<button type="button" class="chip" ${attr}="${v}" aria-pressed="${v === cur}" style="min-height:42px">${fmt ? fmt(v) : v}</button>`).join("")}</div>`;
+  const tally = () => { let runs = 0, legal = 0, out = 0; for (const b of st.log) { runs += b.r; if (b.x !== "wd" && b.x !== "nb") legal++; if (b.out) out++; } return { runs, legal, out, left: st.balls - legal, need: st.need - runs }; };
+  const ballTxt = (b) => (b.out ? "W" : b.x === "wd" ? "Wd" : b.x === "nb" ? "Nb" : b.r === 0 ? "•" : String(b.r));
+  const ballCol = (b) => (b.out ? "var(--coral)" : b.r >= 4 && !b.x ? "var(--sky)" : b.x ? "var(--gold)" : "var(--s2)");
+  const draw = () => {
+    if (!st.on) {
+      openSheet(`<div class="sheet-head"><h2 id="sheet-title">🏏 Nets chase</h2><button class="close" data-close aria-label="Close">×</button></div>
+      <div class="f"><span>Runs needed</span>${chips("data-chn", [4, 6, 8, 10, 12, 15, 20], st.need)}</div>
+      <div class="f"><span>Off how many balls?</span>${chips("data-chb", [6, 12, 18, 24], st.balls, (v) => `${v} (${v / 6} over${v > 6 ? "s" : ""})`)}</div>
+      <div class="f"><span>Wickets in hand</span>${chips("data-chw", [1, 2, 3], st.wk)}</div>
+      <div class="f"><span>Field</span>${chips("data-chf", SCENARIOS.map((x) => x.id), st.sc, (id) => esc(SCENARIOS.find((x) => x.id === id).name))}
+        <p class="muted" style="margin:6px 0 0;font-size:14px">${esc(fieldOf(st.sc).join(" · "))}</p><p class="note" style="margin:4px 0 0">Set your own field in Bowling plans and it's used here.</p></div>
+      <div class="row2"><label class="f">Batter<input id="chbat" maxlength="20" placeholder="First name" value="${esc(st.bat)}"></label><label class="f">Bowler<input id="chbowl" maxlength="20" placeholder="First name" value="${esc(st.bowl)}"></label></div>
+      <div class="card" style="background:var(--s1)"><b>📱 Umpire's view</b><p class="soft" style="margin:4px 0 0;font-size:14px">Put the phone on a tripod where the umpire stands, or the umpire holds it. Picture the field, and the umpire taps what each ball would have been in a game.</p></div>
+      <button class="btn" id="chgo">Need ${st.need} off ${st.balls}: start</button>`);
+      const sb = $("sheet-body"), keep = () => { st.bat = $("chbat").value.trim(); st.bowl = $("chbowl").value.trim(); };
+      sb.querySelectorAll("[data-chn]").forEach((b) => (b.onclick = () => { keep(); st.need = +b.dataset.chn; draw(); }));
+      sb.querySelectorAll("[data-chb]").forEach((b) => (b.onclick = () => { keep(); st.balls = +b.dataset.chb; draw(); }));
+      sb.querySelectorAll("[data-chw]").forEach((b) => (b.onclick = () => { keep(); st.wk = +b.dataset.chw; draw(); }));
+      sb.querySelectorAll("[data-chf]").forEach((b) => (b.onclick = () => { keep(); st.sc = b.dataset.chf; draw(); }));
+      $("chgo").onclick = () => { keep(); st.on = true; st.log = []; draw(); };
+      return;
+    }
+    const t = tally(), done = t.need <= 0 ? "bat" : t.left <= 0 || t.out >= st.wk ? "bowl" : "";
+    const bat = st.bat || "Batter", bowl = st.bowl || "Bowler";
+    const big = (r, l, col, x) => `<button type="button" class="btn" data-chr="${r}" ${x ? `data-chx="${x}"` : ""} style="min-height:${x ? 54 : 74}px;font-size:${x ? 17 : 28}px;font-weight:800;background:${col};color:${col === "var(--s2)" ? "var(--ink)" : "#000"}" ${done ? "disabled" : ""}>${l}</button>`;
+    openSheet(`<div class="sheet-head"><h2 id="sheet-title" style="font-size:17px;color:var(--mut)">${esc(bat)} v ${esc(bowl)}</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <div style="text-align:center;margin:4px 0 14px">${done ? `<div style="font-size:44px" aria-hidden="true">${done === "bat" ? "🎉" : "🎯"}</div><h2 style="font-size:28px;margin:4px 0">${esc(done === "bat" ? bat : bowl)} wins!</h2>
+      <p class="soft" style="margin:0">${done === "bat" ? `Chased it with ${t.left} ball${t.left === 1 ? "" : "s"} to spare.` : t.out >= st.wk ? `${t.out === 1 ? "Got them out" : "All out"} with ${t.need} still needed.` : `Defended it. ${t.need} short.`}</p>`
+      : `<div class="muted" style="font-size:13px;font-weight:800;letter-spacing:.1em">NEED</div><div style="font-size:64px;font-weight:800;line-height:1;color:var(--lime)" aria-live="polite">${t.need}</div><div style="font-size:20px;font-weight:700">off ${t.left} ball${t.left === 1 ? "" : "s"}</div>
+      <p class="muted" style="margin:6px 0 0">${t.runs} scored · ${st.wk - t.out} wicket${st.wk - t.out === 1 ? "" : "s"} left · ${esc((SCENARIOS.find((x) => x.id === st.sc) || {}).name || "")} field</p>`}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 14px;min-height:34px">${st.log.map((b) => `<span style="min-width:34px;height:34px;border-radius:17px;display:grid;place-items:center;font-weight:800;font-size:14px;padding:0 6px;background:${ballCol(b)};color:${ballCol(b) === "var(--s2)" ? "var(--ink)" : "#000"}">${ballTxt(b)}</span>`).join("")}</div>
+    ${done ? `<div style="display:grid;gap:8px"><button class="btn" id="chagain">Go again</button><button class="btn ghost" id="chswap">Swap: ${esc(bowl)} bats</button><button class="btn ghost" id="chnew">New chase</button></div>`
+    : `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${big(0, "Dot", "var(--s2)")}${big(1, "1", "var(--s2)")}${big(2, "2", "var(--s2)")}${big(3, "3", "var(--s2)")}${big(4, "4", "var(--sky)")}${big(6, "6", "var(--lime)")}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">${big(0, "Wide", "var(--gold)", "wd")}${big(0, "No ball", "var(--gold)", "nb")}${big(0, "OUT", "var(--coral)", "out")}</div>
+      <button class="link" id="chundo" style="margin-top:10px" ${st.log.length ? "" : "disabled"}>↶ Undo last ball</button>`}`);
+    const sb = $("sheet-body");
+    sb.querySelectorAll("[data-chr]").forEach((b) => (b.onclick = () => {
+      const x = b.dataset.chx, r = +b.dataset.chr;
+      st.log.push(x === "out" ? { r: 0, out: true } : x ? { r: 1, x } : { r });
+      if (navigator.vibrate) try { navigator.vibrate(x === "out" ? [60, 40, 60] : 25); } catch (e) {}
+      const t2 = tally(), end = t2.need <= 0 ? "bat" : t2.left <= 0 || t2.out >= st.wk ? "bowl" : "";
+      if (end) setPref("chases", JSON.stringify([{ need: st.need, balls: st.balls, wk: st.wk, sc: st.sc, bat: st.bat, bowl: st.bowl, won: end, runs: t2.runs, day: today() }, ...chaseHist()].slice(0, 30)));
+      draw();
+    }));
+    if ($("chundo")) $("chundo").onclick = () => { st.log.pop(); draw(); };
+    if ($("chagain")) $("chagain").onclick = () => { st.log = []; draw(); };
+    if ($("chswap")) $("chswap").onclick = () => { [st.bat, st.bowl] = [st.bowl, st.bat]; st.log = []; draw(); };
+    if ($("chnew")) $("chnew").onclick = () => { st.on = false; draw(); };
+  };
+  draw();
 }
 // ---------- Bowling plans: pick a match scenario, see the field and where to bowl, drag fielders to set your own ----------
 // Field spots for a right-hander, seen from behind the bowler: x < 0 is the off side (bowler's left), y > 0 is behind the batter.
@@ -3651,6 +3716,7 @@ document.addEventListener("click", async (e) => {
     else S.planDraft = d.concat(k);
     render();
   }
+  else if (a === "chase") chaseSheet();
   else if (a === "myplan") myPlanSheet();
   else if (a === "mpcheck") myPlanCheck(t.dataset.v);
   else if (a === "saveplans") { if ((S.planDraft || []).length) await savePlans(S.planDraft); }
