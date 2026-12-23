@@ -300,5 +300,51 @@ window.GYM = (() => {
   };
   const atHome = (ex) => { const h = HOME[ex[0]]; return h ? [h[0], ex[1], ex[2], ex[3], ex[4], h[1]] : ex; };
   const needsGym = (name) => !!HOME[name];
-  return { PLANS, PHASES, COND, adjust, weekPlan, suggest, unitShort, isTime, isDist, atHome, needsGym };
+  // Sore spots (personalised plans): swap moves that load that area for gentler ones. Sets and reps stay the same.
+  const GB = ["Glute bridge (explosive up)", "Drive your hips up fast, lower slowly."];
+  const SORE = {
+    back: { name: "Back", map: {
+      "Dumbbell Romanian deadlift": ["Glute bridge", "Feet flat, squeeze your glutes, keep your ribs down."],
+      "Med-ball rotational throw": ["Pallof press", "Resist the twist. Keep your back still and strong."],
+      "Med-ball slam": ["Dead bug", "Lower back stays on the floor the whole time."],
+      "Med-ball overhead slam": ["Dead bug", "Lower back stays on the floor the whole time."],
+      "Burpees": ["Mountain climbers (slow)", "Hips level, no sagging."],
+      "Half-kneeling band chop": ["Pallof press", "Resist the twist. Keep your back still."],
+    } },
+    shoulder: { name: "Shoulder", map: {
+      "Push-up": ["Incline push-up (hands on a bench)", "Easier on the shoulder. Body in one line."],
+      "Push-up, then straight into a med-ball chest pass": ["Incline push-up (hands on a bench)", "Easier on the shoulder. Body in one line."],
+      "Med-ball slam": ["Squat jump", "Land softly and quietly."],
+      "Med-ball overhead slam": ["Squat jump", "Land softly and quietly."],
+      "Burpees": ["Fast step-ups", "Drive up tall, step down under control."],
+      "Bear crawl": ["Dead bug", "Lower back stays on the floor."],
+      "Mountain climbers": ["High knees", "Tall chest, quick feet."],
+    } },
+    knee: { name: "Knee", map: {
+      "Squat jump": GB, "Broad jump": GB, "Broad jump (stick the landing)": GB, "Lateral bound (stick it)": GB, "Single-leg hop and hold": ["Single-leg balance", "Stand tall on one leg. Eyes closed to make it harder."],
+      "Goblet squat": ["Box squat (sit to a bench)", "Sit back to the bench, stand up. Only go as low as feels fine."],
+      "Goblet squat, then straight into squat jumps": ["Box squat (sit to a bench)", "Controlled down, stand up fast."],
+      "Reverse lunge": ["Single-leg glute bridge", "Squeeze at the top for a second."], "Split squat": ["Single-leg glute bridge", "Squeeze at the top for a second."],
+      "Lateral lunge": ["Side-lying leg raise", "Slow up, slow down."], "Pogo hops": ["Seated calf raise", "Full range, pause at the top."], "Burpees": ["Plank shoulder taps", "Hips still."],
+    } },
+    ankle: { name: "Ankle", map: {
+      "Pogo hops": ["Seated calf raise", "Full range, pause at the top."], "Skipping (rope or pretend)": ["Easy bike", "Steady, no pain."],
+      "Squat jump": GB, "Broad jump": GB, "Broad jump (stick the landing)": GB, "Lateral bound (stick it)": GB,
+      "Single-leg hop and hold": ["Single-leg balance", "Stand tall on one leg. Eyes closed to make it harder."],
+      "Lateral shuffle": ["Side-lying leg raise", "Slow up, slow down."], "A-skips": ["Tall marching", "Slow and tall, no bouncing."],
+      "Sprint starts (20 m)": ["Bike sprints (10 seconds)", "Hard for 10, easy to recover."], "Run-up sprints (full run-up length)": ["Bike sprints (10 seconds)", "Hard for 10, easy to recover."],
+      "Hill or stair sprints (10 seconds)": ["Bike sprints (10 seconds)", "Hard for 10, easy to recover."], "Flying 10 m sprints at 90%": ["Bike sprints (10 seconds)", "Hard for 10, easy to recover."],
+      "Shuttle 5-10-5": ["Bike sprints (10 seconds)", "Hard for 10, easy to recover."], "Reaction sprint (partner points, you go)": ["Bike sprints (10 seconds)", "Hard for 10, easy to recover."],
+      "Burpees": ["Plank shoulder taps", "Hips still."],
+    } },
+    hammy: { name: "Hamstring or groin", map: {
+      "Assisted Nordic curl": ["Glute bridge", "Feet flat, squeeze your glutes."], "Dumbbell Romanian deadlift": ["Glute bridge", "Feet flat, squeeze your glutes."],
+      "Copenhagen plank (knee)": ["Side plank", "Straight line from head to heels."], "Lateral lunge": ["Glute bridge", "Feet flat, squeeze your glutes."],
+      "Sprint starts (20 m)": ["Strides at 70%", "Smooth and relaxed, nowhere near flat out."], "Flying 10 m sprints at 90%": ["Strides at 70%", "Smooth and relaxed."],
+      "Run-up sprints (full run-up length)": ["Strides at 70%", "Smooth and relaxed."], "Hill or stair sprints (10 seconds)": ["Strides at 70%", "Smooth and relaxed."],
+      "Reaction sprint (partner points, you go)": ["Strides at 70%", "Smooth and relaxed."], "Shuttle 5-10-5": ["Strides at 70%", "Smooth and relaxed."],
+    } },
+  };
+  const easeSore = (ex, areas) => { for (const a of areas || []) { const m = SORE[a] && SORE[a].map[ex[0]]; if (m) return [m[0], ex[1], ex[2], ex[3], ex[4], m[1]]; } return ex; };
+  return { PLANS, PHASES, COND, SORE, easeSore, adjust, weekPlan, suggest, unitShort, isTime, isDist, atHome, needsGym };
 })();

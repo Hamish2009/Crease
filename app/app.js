@@ -842,7 +842,17 @@ function me() {
 const planKeys = () => String(S.profile.gym_plan || "").split(",").filter((k) => GYM.PLANS[k]);
 const P = (k) => GYM.PLANS[k || planKeys()[0]];
 const noGym = () => pref("gymWhere", "gym") === "home";
-const placeExs = (exs) => (noGym() && GYM.atHome ? exs.map(GYM.atHome) : exs);
+// Personalised plan (Premium): the player's quiz answers, saved on this phone only. {goals, top, days, sore, made}
+const MP_GOALS = [["faster", "⚡ Bowl faster"], ["durable", "🛡️ Stay injury-free"], ["sixes", "💥 Hit sixes"], ["fitness", "🏃 Fitness"], ["aero", "🫁 Running engine"], ["ana", "🔁 Repeat sprints"], ["power", "🚀 Explosive power"]];
+function myPlan() {
+  let m = null; try { m = JSON.parse(pref("myplan", "null")); } catch (x) {}
+  if (!m || !Array.isArray(m.goals) || !m.goals.length) return null;
+  const ks = planKeys(); // only counts while the picked plans still match the quiz
+  if (ks.length !== m.goals.length || m.goals.some((g) => !ks.includes(g))) return null;
+  return m;
+}
+const soreAreas = () => { const m = myPlan(); return m && Array.isArray(m.sore) ? m.sore.filter((a) => GYM.SORE[a]) : []; };
+const placeExs = (exs) => { const sa = soreAreas(), out = sa.length && GYM.easeSore ? exs.map((e) => GYM.easeSore(e, sa)) : exs; return noGym() && GYM.atHome ? out.map(GYM.atHome) : out; };
 const whereChips = () => `<div class="chips" role="group" aria-label="Where are you training?" style="margin:0 0 12px"><button type="button" class="chip" data-act="gymwhere" data-v="gym" aria-pressed="${!noGym()}">🏋️ At the gym</button><button type="button" class="chip" data-act="gymwhere" data-v="home" aria-pressed="${noGym()}">🏠 No gym</button></div>`;
 async function savePlans(keys) {
   const v = keys.join(",");
@@ -854,9 +864,19 @@ function lastFor(name) {
   return null;
 }
 // One rotation across all your plans: faster A, fitness A, faster B, fitness B, ...
-function rotation() { const ks = planKeys(), out = []; for (const w of ["A", "B", "C"]) for (const k of ks) out.push([k, w]); return out; }
+function rotation() {
+  const ks = planKeys(), out = [], m = myPlan();
+  if (m && ks.length > 1 && ks.includes(m.top)) { // personalised: the top goal comes up more often
+    const others = []; for (const w of ["A", "B", "C"]) for (const k of ks) if (k !== m.top) others.push([k, w]);
+    const per = ks.length === 2 ? 2 : 1; let ti = 0;
+    for (const o of others) { for (let j = 0; j < per; j++) out.push([m.top, "ABC"[ti++ % 3]]); out.push(o); }
+    return out;
+  }
+  for (const w of ["A", "B", "C"]) for (const k of ks) out.push([k, w]); return out;
+}
 function nextUp() {
-  const rot = rotation(), ks = planKeys();
+  const rot = rotation(), ks = planKeys(), m = myPlan();
+  if (m && ks.length > 1) { const n = S.workouts.filter((w) => ks.includes(w.plan) && w.day >= (m.start || m.made)).length; return rot[n % rot.length]; }
   const last = S.workouts.find((w) => ks.includes(w.plan));
   if (!last) return rot[0];
   const i = rot.findIndex(([k, w]) => k === last.plan && w === last.workout);
@@ -1083,7 +1103,7 @@ function moveSheet(v) {
   document.querySelectorAll("[data-mvto]").forEach((b) => (b.onclick = () => { const to = +b.dataset.mvto; saveMoves([...list.filter(([f, t]) => f !== from && t !== from), [from, to]]); closeSheet(); render(); toast(`Moved to ${names[to]}`); }));
   $("mvskip").onclick = () => { saveMoves([...list.filter(([f]) => f !== from), [from, -1]]); closeSheet(); render(); toast("Skipped. Fresh start next week."); };
 }
-function weekTarget() { const ph = GYM.PHASES[phase()]; return ph.perWeek === 3 ? Math.min(5, planKeys().length > 1 ? 4 : 3) : ph.perWeek; }
+function weekTarget() { const ph = GYM.PHASES[phase()], m = myPlan(); if (m && m.days) return ph.perWeek === 3 ? m.days : Math.min(ph.perWeek, m.days); return ph.perWeek === 3 ? Math.min(5, planKeys().length > 1 ? 4 : 3) : ph.perWeek; }
 function phaseCard() {
   const cur = phase(), ph = GYM.PHASES[cur];
   return `<div class="card"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">SEASON PHASE</div>
@@ -1112,6 +1132,7 @@ function gymView() {
     S.planDraft = draft;
     return `<div class="top"><h1 style="font-size:28px">Gym plans</h1>${ks.length ? '<button class="link" data-act="cancelplan">Cancel</button>' : ""}</div>
     ${ks.length ? "" : drillsCard()}
+    ${S.isAdmin === false ? "" : myPlanPromo()}
     <p class="soft" style="margin:0 0 14px">${S.isAdmin === false ? 'Pick one goal. <button class="link" data-act="gympremium" style="display:inline;padding:0;min-height:0">Premium</button> lets you put a few together (like Bowl faster + Fitness) and shows exactly what to beat each time.' : "Pick one goal, or put a few together (like Bowl faster + Fitness). They take turns, and Crease tells you exactly what to beat each time."}</p>
     ${Object.entries(GYM.PLANS).filter(([, p]) => !p.hidden).map(([k, p]) => { const on = draft.includes(k); return `<button class="card" data-act="plan" data-v="${k}" aria-pressed="${on}" style="display:block;width:100%;text-align:left;border:2px solid ${on ? p.color : "transparent"}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="color:${p.color};margin:0">${esc(p.name)}${p.premium ? ' <span style="font-size:12px;color:var(--gold);vertical-align:middle">★ PREMIUM</span>' : ""}</h2><span aria-hidden="true" style="flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;${on ? `background:${p.color};color:#000` : "border:2px solid var(--line)"}">${on ? "✓" : ""}</span></div>
@@ -1129,6 +1150,7 @@ function gymView() {
   ${dr}
   ${phaseCard()}
   <div class="card"><h2 style="margin:0 0 4px">Where are you training?</h2><p class="soft" style="margin:0 0 10px;font-size:14px">No gym? Every session switches to a home or park version, same sets and reps.</p>${whereChips().replace('margin:0 0 12px', 'margin:0')}</div>
+  ${myPlanCard()}
   ${weekCard()}
   <div class="card" style="border:2px solid ${P(nk).color}"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR PLAN${ks.length > 1 ? "S" : ""}</div>
   <h2 style="font-size:22px;margin:4px 0 6px">${ks.map((k) => `<span style="color:${GYM.PLANS[k].color}">${esc(GYM.PLANS[k].name)}</span>`).join(' <span class="muted">+</span> ')}</h2>
@@ -1143,6 +1165,69 @@ function gymView() {
   <div class="daytitle">Recent workouts</div>
   <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const p = GYM.PLANS[w.plan], wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${ks.length > 1 ? esc(p.name) + " · " : ""}${esc(nice(w.day))} · ${(w.sets || []).length} exercises${(w.sets || []).some((e) => e.was || e.added) ? ` · <span style="color:var(--lime)">changed: ${esc((w.sets || []).filter((e) => e.was || e.added).map((e) => e.was ? `${e.was} → ${e.ex}` : `+ ${e.ex}`).join(", "))}</span>` : ""}</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start what\'s up next.</p>'}</div>
   <p class="note">Learn each exercise from a coach or trained adult first. Stop if anything hurts sharply, and tell an adult.</p>`;
+}
+// ---------- personalised plan (Premium) ----------
+const goalName = (k) => (MP_GOALS.find(([g]) => g === k) || [k, GYM.PLANS[k] ? GYM.PLANS[k].name : k])[1];
+function myPlanPromo() {
+  return `<button class="card" data-act="myplan" style="display:block;width:100%;text-align:left;border:2px solid var(--gold)">
+    <div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--gold)">★ PREMIUM · MADE FOR YOU</div>
+    <h2 style="margin:6px 0 4px">✨ Build my plan</h2>
+    <p class="soft" style="margin:0">Answer 5 quick questions: what you want to get better at, how many days you've got, gym or home, and anything sore. Crease builds the plan around you.</p></button>`;
+}
+function myPlanCard() {
+  if (S.isAdmin === false) return "";
+  const m = myPlan();
+  if (!m) return `<div class="card"><h2 style="margin:0 0 4px">✨ Make it yours</h2><p class="soft" style="margin:0 0 10px;font-size:14px">5 quick questions and Crease builds your plan around your goals, your week and anything sore.</p><button class="btn ghost" style="min-height:44px" data-act="myplan">Build my plan</button></div>`;
+  const age = Math.round((new Date(today()) - new Date(m.made)) / 864e5), due = age >= 28, sa = soreAreas();
+  return `<div class="card" style="border:2px solid ${due ? "var(--lime)" : "var(--line)"}">
+    <div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--gold)">★ BUILT FOR YOU</div>
+    <h2 style="margin:6px 0 4px">Main goal: ${esc(goalName(m.top))}</h2>
+    <p class="soft" style="margin:0;font-size:14px">${m.goals.length > 1 ? `Also working on ${esc(m.goals.filter((g) => g !== m.top).map(goalName).join(" and "))}. Your main goal comes up most. ` : ""}${m.days} gym day${m.days === 1 ? "" : "s"} a week.${sa.length ? ` Going easy on: ${esc(sa.map((a) => GYM.SORE[a].name.toLowerCase()).join(", "))}.` : ""}</p>
+    ${sa.length ? '<p class="note" style="margin:8px 0 0">Moves that load a sore area are swapped for gentler ones. This isn\'t medical advice: if it hurts, stop and see a physio.</p>' : ""}
+    ${due ? `<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><b>4-week check-in.</b> How's the plan going?
+      <div style="display:grid;gap:8px;margin-top:8px"><button class="btn" style="min-height:44px" data-act="mpcheck" data-v="good">💪 Going well, keep it</button>
+      <button class="btn ghost" style="min-height:44px" data-act="mpcheck" data-v="less">😮‍💨 Too much, ease it back</button>
+      <button class="btn ghost" style="min-height:44px" data-act="mpcheck" data-v="more">🔥 Too easy, add a day</button>
+      <button class="btn ghost" style="min-height:44px" data-act="myplan">🎯 New goals</button></div></div>`
+    : `<button class="link" data-act="myplan" style="margin-top:8px;padding:0;min-height:32px">Redo my plan · check-in in ${Math.max(1, 28 - age)} day${28 - age === 1 ? "" : "s"}</button>`}</div>`;
+}
+function myPlanSheet() {
+  if (S.isAdmin === false) return premiumSheet("Personalised plans are Premium: tell Crease what you want to get better at, and it builds your gym plan around you.");
+  const old = myPlan() || {};
+  const st = { goals: (old.goals || []).slice(), top: old.top || "", days: old.days || 3, where: pref("gymWhere", "gym"), sore: (old.sore || []).slice() };
+  const chip = (attr, v, on, label) => `<button type="button" class="chip" ${attr}="${v}" aria-pressed="${on}" style="min-height:40px">${label}</button>`;
+  const draw = () => {
+    if (st.goals.length && !st.goals.includes(st.top)) st.top = st.goals[0];
+    openSheet(`<div class="sheet-head"><h2 id="sheet-title">Build my plan</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <div class="f"><span><b>1.</b> What do you want to get better at? Pick up to 3.</span><div class="chips">${MP_GOALS.map(([k, l]) => chip("data-mpg", k, st.goals.includes(k), l)).join("")}</div></div>
+    ${st.goals.length > 1 ? `<div class="f"><span><b>2.</b> Which matters most?</span><div class="chips">${st.goals.map((k) => chip("data-mpt", k, st.top === k, goalName(k))).join("")}</div></div>` : ""}
+    <div class="f"><span><b>${st.goals.length > 1 ? 3 : 2}.</b> How many gym days a week can you do, on top of cricket?</span><div class="chips">${[1, 2, 3, 4].map((n) => chip("data-mpd", n, st.days === n, n + (n === 4 ? " (max)" : ""))).join("")}</div></div>
+    <div class="f"><span><b>${st.goals.length > 1 ? 4 : 3}.</b> Where will you train?</span><div class="chips">${chip("data-mpw", "gym", st.where !== "home", "🏋️ At a gym")}${chip("data-mpw", "home", st.where === "home", "🏠 Home or park")}</div></div>
+    <div class="f"><span><b>${st.goals.length > 1 ? 5 : 4}.</b> Anything sore at the moment? Crease will go easy on it.</span><div class="chips">${Object.entries(GYM.SORE).map(([k, a]) => chip("data-mps", k, st.sore.includes(k), a.name)).join("")}${chip("data-mps", "none", !st.sore.length, "Nothing")}</div></div>
+    ${st.sore.length ? '<p class="note" style="margin:0 0 10px">Sore for more than a few days, or sharp pain? See a physio or doctor before you train it. This plan isn\'t medical advice.</p>' : ""}
+    ${st.goals.length === 3 && st.days < 3 ? '<p class="note" style="margin:0 0 10px;color:var(--gold)">Three goals on ' + st.days + ' day' + (st.days === 1 ? "" : "s") + ' a week is a lot. Your main goal will still come up most.</p>' : ""}
+    <button class="btn" id="mpsave" ${st.goals.length ? "" : "disabled"}>${st.goals.length ? "Build my plan" : "Pick at least one goal"}</button>`);
+    const sb = $("sheet-body");
+    sb.querySelectorAll("[data-mpg]").forEach((b) => (b.onclick = () => { const k = b.dataset.mpg; if (st.goals.includes(k)) st.goals = st.goals.filter((x) => x !== k); else if (st.goals.length < 3) st.goals.push(k); else return toast("Up to 3 goals. Untick one first."); draw(); }));
+    sb.querySelectorAll("[data-mpt]").forEach((b) => (b.onclick = () => { st.top = b.dataset.mpt; draw(); }));
+    sb.querySelectorAll("[data-mpd]").forEach((b) => (b.onclick = () => { st.days = +b.dataset.mpd; draw(); }));
+    sb.querySelectorAll("[data-mpw]").forEach((b) => (b.onclick = () => { st.where = b.dataset.mpw; draw(); }));
+    sb.querySelectorAll("[data-mps]").forEach((b) => (b.onclick = () => { const k = b.dataset.mps; st.sore = k === "none" ? [] : st.sore.includes(k) ? st.sore.filter((x) => x !== k) : st.sore.concat(k); draw(); }));
+    $("mpsave").onclick = async () => {
+      const goals = [st.top].concat(st.goals.filter((g) => g !== st.top));
+      setPref("gymWhere", st.where);
+      setPref("myplan", JSON.stringify({ goals, top: st.top, days: st.days, sore: st.sore, made: today(), start: today() }));
+      closeSheet(); await savePlans(goals); toast("Your plan's ready. " + goalName(st.top).replace(/^\S+\s/, "") + " comes up most.");
+    };
+  };
+  draw();
+}
+function myPlanCheck(v) {
+  const m = myPlan(); if (!m) return;
+  if (v === "less") m.days = Math.max(1, m.days - 1);
+  if (v === "more") m.days = Math.min(4, m.days + 1);
+  m.made = today(); setPref("myplan", JSON.stringify(m)); render();
+  toast(v === "less" ? `Eased back to ${m.days} day${m.days === 1 ? "" : "s"} a week` : v === "more" ? `Bumped up to ${m.days} days a week` : "Nice. Next check-in in 4 weeks.");
 }
 // ---------- add training to Apple Calendar (or any calendar) ----------
 // Makes a standard .ics file with a weekly repeating event. iPhone opens it in Calendar with "Add".
@@ -3501,6 +3586,8 @@ document.addEventListener("click", async (e) => {
     else S.planDraft = d.concat(k);
     render();
   }
+  else if (a === "myplan") myPlanSheet();
+  else if (a === "mpcheck") myPlanCheck(t.dataset.v);
   else if (a === "saveplans") { if ((S.planDraft || []).length) await savePlans(S.planDraft); }
   else if (a === "changeplan") { S.pickPlan = true; S.planDraft = planKeys(); render(); }
   else if (a === "cancelplan") { S.pickPlan = false; S.planDraft = null; render(); }
