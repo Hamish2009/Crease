@@ -6,9 +6,9 @@ window.Crease = (() => {
   const sb = live ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 
   const DEFAULT_CONTENT = {
-    launch_text: "20% off for founding members",
-    headline: "Bowl faster. Stay on the park.",
-    lede: "Film one ball. The AI clocks your speed, checks your action and warns you before you overbowl.",
+    launch_text: "Pre-orders open · 20% off with FOUNDING20",
+    headline: "How fast does your kid bowl?",
+    lede: "Check their speed with just a phone. Crease counts every over against Cricket Australia's junior guidelines and tells you when they need a rest.",
     founding_price: 59,
     founding_limit: 500,
     pro_price: 9.99,
