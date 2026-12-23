@@ -3108,6 +3108,26 @@ function shareSpeedSheet(kmh, isPb, clip) {
   };
 }
 
+// My speeds: every saved speed, with delete (e.g. a mate's ball saved by mistake). The PB is the fastest one left.
+async function mySpeedsSheet() {
+  let list = []; try { list = await Store.speeds("2000-01-01"); } catch (x) {}
+  const pb = Math.round(num(S.profile.speed_pb) || 0);
+  const src = (x) => x.source === "ai" ? "AI analysis" : "Speed check";
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">My speeds</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 10px">${pb ? `Your PB: <b style="color:var(--lime)">${pb} km/h</b>. ` : ""}Saved one by mistake, like a mate's ball? Delete it and your PB updates to the fastest one left.</p>
+  ${list.length ? list.map((x) => `<div class="entry" style="align-items:center"><div style="flex:1"><div class="t">${Math.round(x.kmh)} km/h${pb && Math.round(x.kmh) === pb ? ' <span class="muted" style="font-size:13px">PB</span>' : ""}</div><div class="m">${esc(nice(x.day))} · ${esc(src(x))}</div></div><button class="x" data-spdel="${esc(x.id)}" aria-label="Delete ${Math.round(x.kmh)} km/h">×</button></div>`).join("")
+    : `<p class="muted" style="margin:6px 0">No saved speeds yet.</p>`}
+  ${pb && !list.some((x) => Math.round(x.kmh) === pb) ? `<p class="note" style="margin:12px 0 8px">Your PB of ${pb} km/h isn't in this list (it was saved before Crease kept every speed).</p><button class="btn ghost" id="spclearpb">Clear my PB</button>` : ""}`);
+  const setPb = async (left) => { const v = left.length ? Math.max(...left.map((x) => Math.round(x.kmh))) : null; if (v !== (Math.round(num(S.profile.speed_pb)) || null)) { await Store.saveSpeedPb(S.user.id, v); S.profile.speed_pb = v; } };
+  document.querySelectorAll("[data-spdel]").forEach((b) => b.onclick = async () => {
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Delete?"; b.style.color = "var(--coral)"; b.style.fontSize = "13px"; setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "×"; b.style.color = ""; b.style.fontSize = ""; } }, 3000); return; }
+    try { await Store.deleteSpeed(b.dataset.spdel); await setPb(list.filter((x) => x.id !== b.dataset.spdel)); render(); toast("Speed deleted"); mySpeedsSheet(); } catch (x) { toast("Could not delete. Try again."); }
+  });
+  if ($("spclearpb")) $("spclearpb").onclick = async () => {
+    const b = $("spclearpb"); if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to clear your PB"; return; }
+    try { await setPb(list); if (!list.length) { await Store.saveSpeedPb(S.user.id, null); S.profile.speed_pb = null; } render(); toast("PB updated"); mySpeedsSheet(); } catch (x) { toast("Could not save. Try again."); }
+  };
+}
 // ---------- speed check: time the ball over a known distance ----------
 const FREE_SPEED = 1;
 async function speedSheet() {
@@ -3117,13 +3137,14 @@ async function speedSheet() {
     const pb = Math.round(num(S.profile.speed_pb) || 0);
     $("sheet-body").insertAdjacentHTML("beforeend", `<button class="btn ghost" id="spfast2" style="margin-top:8px">Want to bowl faster? Get drills</button>`); $("spfast2").onclick = () => fasterSheet(pb);
     if (pb) { $("sheet-body").insertAdjacentHTML("beforeend", `<button class="btn ghost" id="sppb2" style="margin-top:8px">Share my PB (${pb} km/h)</button>`); $("sppb2").onclick = () => shareSpeedSheet(pb, false); }
+    $("sheet-body").insertAdjacentHTML("beforeend", `<button class="btn ghost" id="spmine2" style="margin-top:8px">My speeds</button>`); $("spmine2").onclick = () => mySpeedsSheet();
     return;
   }
   const freeNote = S.isAdmin ? "" : `<p class="note" style="margin:0 0 12px">Your free speed check. If a reading looks wrong, it won't count, so you can re-mark the clip.</p>`;
   let pitch = Number(pref("pitch", "20.12")), slow = Number(pref("slowmo", "1"));
   const PITCHES = [[20.12, "Full pitch (22 yards)"], [19, "19 m"], [18, "18 m (U13s)"], [17, "17 m"], [16, "16 m (U10 to U12)"]];
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">How fast do I bowl?</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <div id="sp-body">${num(S.profile.speed_pb) ? `<button class="btn ghost" id="sppbshare" style="margin-bottom:12px">Share my PB (${Math.round(num(S.profile.speed_pb))} km/h)</button>` : ""}<button class="btn ghost" id="spfast0" style="margin-bottom:12px">Want to bowl faster? Get drills</button>${freeNote}
+  <div id="sp-body">${num(S.profile.speed_pb) ? `<button class="btn ghost" id="sppbshare" style="margin-bottom:12px">Share my PB (${Math.round(num(S.profile.speed_pb))} km/h)</button>` : ""}<button class="btn ghost" id="spfast0" style="margin-bottom:12px">Want to bowl faster? Get drills</button><button class="btn ghost" id="spmine" style="margin-bottom:12px">My speeds</button>${freeNote}
   <div class="card" style="background:var(--s1)"><h2>How it works</h2>
   <p class="soft" style="margin:0 0 6px">• Film side-on from about square leg so you can see the bowler and the batter's stumps.</p>
   <p class="soft" style="margin:0 0 6px">• The AI finds the release and follows the ball by itself. If it can't, you can step through and tap the release and when it reaches the stumps.</p>
@@ -3133,6 +3154,7 @@ async function speedSheet() {
   <label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choose or film a clip<input id="spf" type="file" accept="video/*" style="position:absolute;left:-9999px"></label>
   <p class="note" style="margin-top:12px">Your video stays on this phone. It's an estimate: phone timing is less precise than a speed gun.</p></div>`);
   $("spfast0").onclick = () => fasterSheet(Math.round(num(S.profile.speed_pb) || 0));
+  $("spmine").onclick = () => mySpeedsSheet();
   if ($("sppbshare")) $("sppbshare").onclick = () => shareSpeedSheet(Math.round(num(S.profile.speed_pb)), false);
   $("spp").onchange = () => { pitch = Number($("spp").value); setPref("pitch", String(pitch)); };
   $("spf").onchange = (e) => {

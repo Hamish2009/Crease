@@ -277,9 +277,13 @@ window.Store = (() => {
     if (!live) { const d = demo(); d.speeds = (d.speeds || []).concat({ day: localDay(), kmh, source }); save(d); return; }
     const { error } = await sb.from("speeds").insert({ day: localDay(), kmh, source }); fail(error);
   }
+  async function deleteSpeed(id) {
+    if (!live) { const d = demo(); d.speeds = (d.speeds || []).filter((x, i) => (x.id || "d" + i) !== id); save(d); return; }
+    const { error } = await sb.from("speeds").delete().eq("id", id); fail(error);
+  }
   async function speeds(since) {
-    if (!live) return (demo().speeds || []).filter((x) => x.day >= since);
-    const { data, error } = await sb.from("speeds").select("day,kmh,source").gte("day", since).order("day", { ascending: false }).limit(200); fail(error); return data || [];
+    if (!live) return (demo().speeds || []).map((x, i) => ({ id: x.id || "d" + i, ...x })).filter((x) => x.day >= since);
+    const { data, error } = await sb.from("speeds").select("id,day,kmh,source").gte("day", since).order("day", { ascending: false }).limit(200); fail(error); return data || [];
   }
   async function logAnalysis(mode, style, data) {
     if (!live) { const d = demo(); d.analyses = (d.analyses || []).concat({ day: localDay(), mode, style, data, created_at: new Date().toISOString() }); save(d); return; }
@@ -342,5 +346,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad, coachSessions, saveCoachSession, deleteCoachSession, sessionFeedback, saveFeedback };
+  return { live, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, deleteSpeed, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad, coachSessions, saveCoachSession, deleteCoachSession, sessionFeedback, saveFeedback };
 })();
