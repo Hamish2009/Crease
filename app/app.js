@@ -1191,33 +1191,77 @@ function myPlanCard() {
       <button class="btn ghost" style="min-height:44px" data-act="myplan">🎯 New goals</button></div></div>`
     : `<button class="link" data-act="myplan" style="margin-top:8px;padding:0;min-height:32px">Redo my plan · check-in in ${Math.max(1, 28 - age)} day${28 - age === 1 ? "" : "s"}</button>`}</div>`;
 }
+const MP_SUB = { faster: "More pace off the same run-up", durable: "Strong body, fewer niggles", sixes: "Clear the rope more often", fitness: "Last the whole day", aero: "Run all day in the field", ana: "Sprint, recover, go again", power: "Jumps, throws and sprints" };
+const MP_DAYS = { 1: ["Ticking over", "Busy week, keep it going"], 2: ["Solid", "Good with lots of cricket"], 3: ["Serious", "Most players' sweet spot"], 4: ["All in", "Only with light cricket weeks"] };
+const MP_SORE = { back: "🦴", shoulder: "💪", knee: "🦵", ankle: "🦶", hammy: "🏃" };
 function myPlanSheet() {
   if (S.isAdmin === false) return premiumSheet("Personalised plans are Premium: tell Crease what you want to get better at, and it builds your gym plan around you.");
   const old = myPlan() || {};
-  const st = { goals: (old.goals || []).slice(), top: old.top || "", days: old.days || 3, where: pref("gymWhere", "gym"), sore: (old.sore || []).slice() };
-  const chip = (attr, v, on, label) => `<button type="button" class="chip" ${attr}="${v}" aria-pressed="${on}" style="min-height:40px">${label}</button>`;
+  const st = { step: 0, goals: (old.goals || []).slice(), days: old.days || 3, where: pref("gymWhere", "gym"), sore: (old.sore || []).slice() };
+  const css = `<style>
+    .mpw{display:flex;flex-direction:column;min-height:min(78vh,640px)}
+    .mpbar{display:flex;gap:6px;margin:2px 0 18px}.mpbar i{flex:1;height:5px;border-radius:9px;background:var(--s2)}.mpbar i.on{background:var(--lime)}
+    .mpk{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--lime);margin:0 0 6px}
+    .mpq{font-size:26px;line-height:1.15;margin:0 0 6px}.mps{color:var(--mut);margin:0 0 18px;font-size:15px}
+    .mpg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mpg.one{grid-template-columns:1fr}
+    .mpt{position:relative;text-align:left;background:var(--s1);border:2px solid var(--line);border-radius:18px;padding:14px;color:var(--ink);min-height:96px;display:flex;flex-direction:column;gap:4px;transition:transform .12s,border-color .12s,background .12s}
+    .mpt:active{transform:scale(.97)}.mpt .e{font-size:28px;line-height:1}.mpt b{font-size:16px}.mpt small{color:var(--mut);font-size:13px;line-height:1.3}
+    .mpt[aria-pressed=true]{border-color:var(--lime);background:rgba(200,240,49,.08)}
+    .mpt .n{position:absolute;top:10px;right:10px;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--lime);color:#000;font-weight:800;font-size:12px;display:grid;place-items:center}
+    .mpt.row{flex-direction:row;align-items:center;gap:14px;min-height:72px}.mpt.row .big{font-size:30px;font-weight:800;width:44px;text-align:center;color:var(--lime)}
+    .mpnav{display:flex;gap:10px;margin-top:auto;padding-top:18px;position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%)}
+    .mpnav .btn{flex:1}.mpnav .ghost{flex:0 0 auto;width:auto;padding:0 20px}
+    .mpsum{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:4px 16px}.mpsum div{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.mpsum div:last-child{border:0}.mpsum span{color:var(--mut)}.mpsum b{text-align:right}
+  </style>`;
+  const steps = ["goals", ...(st.goals.length > 1 ? ["top"] : []), "days", "where", "sore", "sum"];
   const draw = () => {
-    if (st.goals.length && !st.goals.includes(st.top)) st.top = st.goals[0];
-    openSheet(`<div class="sheet-head"><h2 id="sheet-title">Build my plan</h2><button class="close" data-close aria-label="Close">×</button></div>
-    <div class="f"><span><b>1.</b> What do you want to get better at? Pick up to 3.</span><div class="chips">${MP_GOALS.map(([k, l]) => chip("data-mpg", k, st.goals.includes(k), l)).join("")}</div></div>
-    ${st.goals.length > 1 ? `<div class="f"><span><b>2.</b> Which matters most?</span><div class="chips">${st.goals.map((k) => chip("data-mpt", k, st.top === k, goalName(k))).join("")}</div></div>` : ""}
-    <div class="f"><span><b>${st.goals.length > 1 ? 3 : 2}.</b> How many gym days a week can you do, on top of cricket?</span><div class="chips">${[1, 2, 3, 4].map((n) => chip("data-mpd", n, st.days === n, n + (n === 4 ? " (max)" : ""))).join("")}</div></div>
-    <div class="f"><span><b>${st.goals.length > 1 ? 4 : 3}.</b> Where will you train?</span><div class="chips">${chip("data-mpw", "gym", st.where !== "home", "🏋️ At a gym")}${chip("data-mpw", "home", st.where === "home", "🏠 Home or park")}</div></div>
-    <div class="f"><span><b>${st.goals.length > 1 ? 5 : 4}.</b> Anything sore at the moment? Crease will go easy on it.</span><div class="chips">${Object.entries(GYM.SORE).map(([k, a]) => chip("data-mps", k, st.sore.includes(k), a.name)).join("")}${chip("data-mps", "none", !st.sore.length, "Nothing")}</div></div>
-    ${st.sore.length ? '<p class="note" style="margin:0 0 10px">Sore for more than a few days, or sharp pain? See a physio or doctor before you train it. This plan isn\'t medical advice.</p>' : ""}
-    ${st.goals.length === 3 && st.days < 3 ? '<p class="note" style="margin:0 0 10px;color:var(--gold)">Three goals on ' + st.days + ' day' + (st.days === 1 ? "" : "s") + ' a week is a lot. Your main goal will still come up most.</p>' : ""}
-    <button class="btn" id="mpsave" ${st.goals.length ? "" : "disabled"}>${st.goals.length ? "Build my plan" : "Pick at least one goal"}</button>`);
+    const steps = ["goals", ...(st.goals.length > 1 ? ["top"] : []), "days", "where", "sore", "sum"];
+    if (st.step >= steps.length) st.step = steps.length - 1;
+    const k = steps[st.step], qn = steps.length - 1;
+    let body = "", can = true;
+    if (k === "goals") {
+      can = st.goals.length > 0;
+      body = `<p class="mpk">STEP 1 OF ${qn}</p><h2 class="mpq">What do you want to get better at?</h2><p class="mps">Pick up to 3. The first one you pick is your main goal.</p>
+      <div class="mpg">${MP_GOALS.map(([g, l]) => { const i = st.goals.indexOf(g), [e, ...w] = l.split(" "); return `<button type="button" class="mpt" data-mpg="${g}" aria-pressed="${i >= 0}">${i >= 0 ? `<span class="n">${i === 0 ? "MAIN" : i + 1}</span>` : ""}<span class="e" aria-hidden="true">${e}</span><b>${esc(w.join(" "))}</b><small>${esc(MP_SUB[g])}</small></button>`; }).join("")}</div>`;
+    } else if (k === "top") {
+      body = `<p class="mpk">STEP ${st.step + 1} OF ${qn}</p><h2 class="mpq">Which one matters most?</h2><p class="mps">Your main goal comes up most often in your week.</p>
+      <div class="mpg one">${st.goals.map((g, i) => { const [e, ...w] = goalName(g).split(" "); return `<button type="button" class="mpt row" data-mpt="${g}" aria-pressed="${i === 0}"><span class="e" aria-hidden="true">${e}</span><span style="flex:1"><b>${esc(w.join(" "))}</b><br><small>${esc(MP_SUB[g])}</small></span>${i === 0 ? '<span class="n" style="position:static">MAIN</span>' : ""}</button>`; }).join("")}</div>`;
+    } else if (k === "days") {
+      body = `<p class="mpk">STEP ${st.step + 1} OF ${qn}</p><h2 class="mpq">How many gym days a week?</h2><p class="mps">On top of cricket. Be honest, you can change it at your check-in.</p>
+      <div class="mpg one">${[1, 2, 3, 4].map((n) => `<button type="button" class="mpt row" data-mpd="${n}" aria-pressed="${st.days === n}"><span class="big">${n}</span><span><b>${MP_DAYS[n][0]}</b><br><small>${MP_DAYS[n][1]}</small></span></button>`).join("")}</div>`;
+    } else if (k === "where") {
+      body = `<p class="mpk">STEP ${st.step + 1} OF ${qn}</p><h2 class="mpq">Where will you train?</h2><p class="mps">No gym is fine. Every move gets a home or park version.</p>
+      <div class="mpg">${[["gym", "🏋️", "At a gym", "Weights and kit"], ["home", "🏠", "Home or park", "Bodyweight and a backpack"]].map(([v, e, t, d]) => `<button type="button" class="mpt" data-mpw="${v}" aria-pressed="${(st.where === "home") === (v === "home")}" style="min-height:130px"><span class="e" aria-hidden="true" style="font-size:36px">${e}</span><b>${t}</b><small>${d}</small></button>`).join("")}</div>`;
+    } else if (k === "sore") {
+      body = `<p class="mpk">STEP ${st.step + 1} OF ${qn}</p><h2 class="mpq">Anything sore right now?</h2><p class="mps">Crease swaps out moves that load that area. Tap all that apply.</p>
+      <div class="mpg">${Object.entries(GYM.SORE).map(([a, o]) => `<button type="button" class="mpt" data-mps="${a}" aria-pressed="${st.sore.includes(a)}" style="min-height:76px"><span class="e" aria-hidden="true">${MP_SORE[a] || "•"}</span><b>${esc(o.name)}</b></button>`).join("")}
+      <button type="button" class="mpt" data-mps="none" aria-pressed="${!st.sore.length}" style="min-height:76px"><span class="e" aria-hidden="true">👍</span><b>All good</b></button></div>
+      ${st.sore.length ? '<p class="note" style="margin:14px 0 0">Sore for more than a few days, or sharp pain? See a physio or doctor first. This isn\'t medical advice.</p>' : ""}`;
+    } else {
+      const main = st.goals[0], also = st.goals.slice(1);
+      body = `<p class="mpk">YOUR PLAN</p><h2 class="mpq">Built around ${esc(goalName(main).replace(/^\S+\s/, "").toLowerCase())}.</h2><p class="mps">Here's what Crease will do. Check-in in 4 weeks.</p>
+      <div class="mpsum"><div><span>Main goal</span><b>${esc(goalName(main))}</b></div>${also.length ? `<div><span>Also</span><b>${esc(also.map(goalName).join(", "))}</b></div>` : ""}
+      <div><span>Gym days</span><b>${st.days} a week</b></div><div><span>Where</span><b>${st.where === "home" ? "🏠 Home or park" : "🏋️ Gym"}</b></div>
+      <div><span>Going easy on</span><b>${st.sore.length ? esc(st.sore.map((a) => GYM.SORE[a].name).join(", ")) : "Nothing"}</b></div></div>
+      ${st.goals.length === 3 && st.days < 3 ? `<p class="note" style="margin:12px 0 0;color:var(--gold)">Three goals on ${st.days} day${st.days === 1 ? "" : "s"} is a lot. Your main goal still comes up most.</p>` : ""}`;
+    }
+    openSheet(`${css}<div class="mpw"><div class="sheet-head" style="margin-bottom:8px"><h2 id="sheet-title" style="font-size:17px;color:var(--mut)">Build my plan</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <div class="mpbar" aria-hidden="true">${steps.map((_, i) => `<i class="${i <= st.step ? "on" : ""}"></i>`).join("")}</div>
+    ${body}
+    <div class="mpnav">${st.step ? '<button class="btn ghost" id="mpback">Back</button>' : ""}<button class="btn" id="mpnext" ${can ? "" : "disabled"}>${k === "sum" ? "✨ Build my plan" : k === "goals" && !can ? "Pick a goal" : "Next"}</button></div></div>`);
     const sb = $("sheet-body");
-    sb.querySelectorAll("[data-mpg]").forEach((b) => (b.onclick = () => { const k = b.dataset.mpg; if (st.goals.includes(k)) st.goals = st.goals.filter((x) => x !== k); else if (st.goals.length < 3) st.goals.push(k); else return toast("Up to 3 goals. Untick one first."); draw(); }));
-    sb.querySelectorAll("[data-mpt]").forEach((b) => (b.onclick = () => { st.top = b.dataset.mpt; draw(); }));
+    sb.querySelectorAll("[data-mpg]").forEach((b) => (b.onclick = () => { const g = b.dataset.mpg; if (st.goals.includes(g)) st.goals = st.goals.filter((x) => x !== g); else if (st.goals.length < 3) st.goals.push(g); else return toast("Up to 3. Untick one first."); draw(); }));
+    sb.querySelectorAll("[data-mpt]").forEach((b) => (b.onclick = () => { const g = b.dataset.mpt; st.goals = [g].concat(st.goals.filter((x) => x !== g)); draw(); }));
     sb.querySelectorAll("[data-mpd]").forEach((b) => (b.onclick = () => { st.days = +b.dataset.mpd; draw(); }));
     sb.querySelectorAll("[data-mpw]").forEach((b) => (b.onclick = () => { st.where = b.dataset.mpw; draw(); }));
-    sb.querySelectorAll("[data-mps]").forEach((b) => (b.onclick = () => { const k = b.dataset.mps; st.sore = k === "none" ? [] : st.sore.includes(k) ? st.sore.filter((x) => x !== k) : st.sore.concat(k); draw(); }));
-    $("mpsave").onclick = async () => {
-      const goals = [st.top].concat(st.goals.filter((g) => g !== st.top));
+    sb.querySelectorAll("[data-mps]").forEach((b) => (b.onclick = () => { const a = b.dataset.mps; st.sore = a === "none" ? [] : st.sore.includes(a) ? st.sore.filter((x) => x !== a) : st.sore.concat(a); draw(); }));
+    if ($("mpback")) $("mpback").onclick = () => { st.step--; draw(); };
+    $("mpnext").onclick = async () => {
+      if (k !== "sum") { st.step++; draw(); return; }
+      const goals = st.goals.slice(), top = goals[0];
       setPref("gymWhere", st.where);
-      setPref("myplan", JSON.stringify({ goals, top: st.top, days: st.days, sore: st.sore, made: today(), start: today() }));
-      closeSheet(); await savePlans(goals); toast("Your plan's ready. " + goalName(st.top).replace(/^\S+\s/, "") + " comes up most.");
+      setPref("myplan", JSON.stringify({ goals, top, days: st.days, sore: st.sore, made: today(), start: today() }));
+      closeSheet(); await savePlans(goals); toast("Your plan's ready. " + goalName(top).replace(/^\S+\s/, "") + " comes up most.");
     };
   };
   draw();
