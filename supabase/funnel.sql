@@ -17,9 +17,12 @@ create policy "anyone can log a step" on public.site_events for insert to anon, 
 -- Funnel totals for the admin page (admins only): unique visitors at each step.
 create or replace function public.funnel_stats(p_days integer default 30) returns json
 language plpgsql stable security definer set search_path = public as $$
-declare since timestamptz := now() - make_interval(days => greatest(1, least(coalesce(p_days, 30), 365))); result json;
+declare since timestamptz := now() - make_interval(days => greatest(1, least(coalesce(p_days, 30), 365))); started timestamptz; result json;
 begin
   if not public.is_admin() then raise exception 'admins only' using errcode = '42501'; end if;
+  -- Only compare visitors from when step tracking began, so older visits don't show up as drop-offs.
+  started := coalesce((select min(created_at) from public.site_events), now());
+  since := greatest(since, started);
   select json_build_object(
     'visitors', (select count(distinct visitor) from public.page_views where created_at >= since and (path is null or path in ('/', '/index.html'))),
     'steps', coalesce((select json_object_agg(step, n) from (select step, count(distinct visitor) n from public.site_events where created_at >= since group by step) s), '{}'::json),
@@ -31,7 +34,7 @@ begin
                count(distinct e.visitor) filter (where e.step = 'paid') paid
         from public.page_views v left join public.site_events e on e.visitor = v.visitor and e.created_at >= since
         where v.created_at >= since group by 1 order by 2 desc limit 8) x), '[]'::json)
-  ) into result;
+  , 'since', since) into result;
   return result;
 end; $$;
 revoke all on function public.funnel_stats(integer) from public, anon;
