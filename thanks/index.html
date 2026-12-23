@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Thanks for pre-ordering | Crease</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="icon" href="../logo.svg">
+<style>
+html,body{margin:0;background:#000;color:#F2F5F3;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:520px;margin:0 auto;padding:56px 22px;text-align:center}
+h1{font-size:34px;letter-spacing:-.03em;margin:18px 0 8px}h1 b{color:#C8F031}
+p{color:#B4BDB8;margin:0 0 14px}
+ol{text-align:left;color:#D5DBD8;padding-left:22px;margin:22px 0}li{margin:8px 0}
+a.btn{display:inline-block;background:#C8F031;color:#000;font-weight:800;text-decoration:none;padding:14px 26px;border-radius:999px;margin-top:8px}
+.m{font-size:14px;color:#8A948F;margin-top:22px}
+</style></head>
+<body><main>
+<svg width="64" height="64" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/></svg>
+<h1>You're in<b>.</b> Thanks for pre-ordering.</h1>
+<p>Stripe has emailed you a receipt. Here's what happens next:</p>
+<ol>
+<li>Open the Crease app and make an account with <b>the same email you paid with</b>.</li>
+<li>We'll switch your plan on within a day (usually much sooner) and email you when it's done.</li>
+<li>Questions? Just reply to your receipt or email hello@creasecricket.app.</li>
+</ol>
+<a class="btn" href="../app/">Open the Crease app</a>
+<p class="m">Under 18? Make sure a parent or guardian knows about the purchase.</p>
+</main>
+<script>
+// Counts the pre-order as a Purchase in Meta Pixel, only if this visitor accepted Meta Pixel on our home page.
+(function(){
+let ok=false;try{ok=localStorage.getItem('crease-ad-choice')==='yes'}catch(e){}
+if(!ok)return;
+const PRICES={pro_monthly:9.99,pro_yearly:79,premium_monthly:19.99,premium_yearly:149};
+const plan=new URLSearchParams(location.search).get('plan')||'';
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('set','autoConfig',false,'4491733517637799');fbq('init','4491733517637799');fbq('track','PageView');
+let once=false;try{const k='crease-purchase-'+(new URLSearchParams(location.search).get('session_id')||plan);once=!!sessionStorage.getItem(k);sessionStorage.setItem(k,'1')}catch(e){}
+if(!once)fbq('track','Purchase',{currency:'AUD',value:PRICES[plan]||0,content_name:plan||'pre-order'});
+})();
+</script>
+</body></html>
