@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Crease – cricket coaching app</title>
+<title>Crease – keep your young quick on the park</title>
+<meta name="description" content="Crease counts every over your kid bowls against Cricket Australia's junior guidelines, warns you before a big week, and checks their speed with just a phone.">
 <link rel="icon" href="logo.svg">
 <meta name="claude:search" content="Waitlist website for Crease, an AI cricket coaching app for players, coaches and parents. Visitors read about AI technique analysis, live bowling speed, injury risk and gym plans, see a phone preview of the app, compare pricing and join a waitlist. Dark, sporty landing page in black and lime, like a fitness wearable's product site.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,6 +36,8 @@ nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px
 .hero h1{font-size:clamp(46px,7vw,88px);margin:22px 0 20px}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px}.cta .btn{min-height:56px;padding:0 26px;font-size:17px}.btn.alt{background:transparent;color:var(--ink)!important;border:1px solid var(--line)}
 .trust{list-style:none;padding:0;margin:0 0 30px;display:grid;gap:8px;font-size:15px;color:var(--mut)}.trust li{display:flex;gap:10px;align-items:flex-start}.trust li:before{content:"✓";color:var(--lime);font-weight:900}
+.stepn{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--lime);color:#000;font-weight:900;font-size:20px;margin-bottom:12px}
+.founder{margin-top:28px;border-left:4px solid var(--lime);padding:6px 0 6px 22px;max-width:44em}.founder .fq{font-size:clamp(20px,2.4vw,26px);font-weight:700;line-height:1.4;margin:0 0 8px}.founder .fn{color:var(--mut);margin:0;font-weight:700}
 .deal{max-width:640px;margin:0 auto 26px;text-align:center;background:linear-gradient(180deg,#141a12,#0d110f);border:2px solid var(--lime);border-radius:28px;padding:30px 22px;box-shadow:0 20px 60px #c8f03122}
 .dtag{display:inline-block;background:#FF7A59;color:#000;font-weight:900;font-size:14px;border-radius:999px;padding:7px 14px}
 .dprice{display:flex;justify-content:center;align-items:baseline;gap:12px;flex-wrap:wrap}.dprice .was{color:var(--mut);text-decoration:line-through;font-size:26px;font-weight:700}.dprice .now{font-size:64px;font-weight:900;color:var(--lime);letter-spacing:-.03em}.dprice .per{color:var(--mut);font-weight:700}
@@ -131,17 +134,17 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <body>
 <nav><div class="wrap">
 <a class="logo" href="#top" aria-label="Crease home"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg><span>crease<b>.</b></span></a>
-<div class="links"><a href="#features">Features</a><a href="#who">Who it's for</a><a href="#pricing">Pricing</a><a class="btn" href="#pricing">Get Crease</a></div>
+<div class="links"><a href="#how">How it works</a><a href="#features">Features</a><a href="#who">Who it's for</a><a href="#pricing">Pricing</a><a class="btn" href="#pricing">Get Crease</a></div>
 </div></nav>
 
 <main id="top">
 <section class="wrap hero">
 <div>
 <span class="tag" id="c-launch">⏳ Founding 20% off ends 31 January</span>
-<h1 id="c-headline">How fast does your kid bowl?</h1>
-<p class="lede" id="c-lede">Check their speed with just a phone. Crease counts every over against Cricket Australia's junior guidelines and tells you when they need a rest.</p>
+<h1 id="c-headline">Keep your young quick on the park.</h1>
+<p class="lede" id="c-lede">Crease counts every over your kid bowls against Cricket Australia's junior guidelines, warns you before a big week, and checks their speed with just a phone.</p>
 <div class="cta"><a class="btn" href="#deal" id="hero-plans">Get Premium · A$119.20 first year</a><a class="btn alt" href="app/" id="hero-free">Start free</a></div>
-<ul class="trust"><li>Built on Cricket Australia's junior pace bowling guidelines</li><li>Videos are checked on the phone, never uploaded</li><li>Coaches never see sleep, check-ins or diary notes</li></ul>
+<ul class="trust"><li>Built on Cricket Australia's junior pace bowling guidelines</li><li>Just a phone. No radar gun, no setup</li><li>Videos are checked on the phone, never uploaded</li><li>Mum or dad get their own view, and coaches never see sleep or diary notes</li></ul>
 <div id="join">
 <p class="joinh">Not ready yet? Leave your email and keep your 20% off.</p>
 <form id="wf" novalidate>
@@ -166,11 +169,28 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 </figure>
 </section>
 
-<div class="strip"><div class="wrap"><span>AI technique analysis</span><span>Ball speed from video</span><span>Injury risk</span><span>Streaks &amp; leaderboards</span><span>Coach squads</span></div></div>
+<div class="strip"><div class="wrap"><span>Overs vs CA guidelines</span><span>Injury warnings</span><span>Speed from video</span><span>Parent view</span><span>Coach squads</span></div></div>
+
+<section class="band" id="why"><div class="wrap">
+<h2 class="h2">Fast bowling is the hardest job on the field.</h2>
+<p class="sub">That's why Cricket Australia sets limits on how much junior quicks should bowl: per spell, per match day and days a week, different for every age. Most families have no easy way to keep count.</p>
+<div class="grid">
+<div class="f"><h3>Nets count too</h3><p>Saturday's game, Tuesday's school match and two nights of nets all add up. Crease counts every over, not just the ones in a scorebook.</p></div>
+<div class="f"><h3>Big weeks sneak up</h3><p>A rep carnival, a two-day game, a keen coach. Crease warns you when a week is heading over the guideline, before it gets there.</p></div>
+<div class="f"><h3>Every age is different</h3><p>An under-13 and an under-17 have very different limits. Pick their age group and Crease checks them against the right numbers.</p></div>
+</div></div></section>
+
+<section class="band" id="how" style="padding-top:0"><div class="wrap">
+<h2 class="h2">How it works</h2>
+<div class="grid steps">
+<div class="f"><span class="stepn">1</span><h3>Log it in seconds</h3><p>After a game or nets, tap in the overs. Want the speed? Prop the phone side-on and film a ball.</p></div>
+<div class="f"><span class="stepn">2</span><h3>Crease checks it</h3><p>Every over is checked against Cricket Australia's guidelines for their age, plus a 30-second daily check-in on sleep, soreness and energy.</p></div>
+<div class="f"><span class="stepn">3</span><h3>You get the heads-up</h3><p>A ready score each morning and a warning before a big week, so you know when to push and when to back off.</p></div>
+</div></div></section>
 
 <section class="band" id="features"><div class="wrap">
-<h2 class="h2">Film it. Fix it. Stay on the park.</h2>
-<p class="sub">Everything a serious club cricketer gets from a full-time coach, in your pocket.</p>
+<h2 class="h2">Everything a young quick needs, in one app.</h2>
+<p class="sub">Workload first, so they stay fit. Then speed, technique and training that makes them better.</p>
 <div class="grid" id="fg"></div>
 </div></section>
 
@@ -178,11 +198,21 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <div class="grid" id="rg" style="margin-top:0"></div>
 </div></section>
 
+<section class="band" id="diff" style="padding-top:0"><div class="wrap">
+<h2 class="h2">Built for junior quicks, not just speed readings.</h2>
+<div class="grid">
+<div class="f"><h3>The whole week, not one ball</h3><p>Most cricket apps stop at a speed reading. Crease keeps every spell, game and net session in view.</p></div>
+<div class="f"><h3>Private by design</h3><p>Videos are checked on the phone and never uploaded. Coaches see overs and load, never sleep, check-ins or diary notes.</p></div>
+<div class="f"><h3>No fiddly setup</h3><p>No radar gun, no tripod rig, no sensors. If you've got a phone, you've got Crease.</p></div>
+</div>
+<div class="founder"><p class="fq">"I'm Hamish, a 17-year-old fast bowler from Brisbane. I've had rotator cuff, knee and ankle injuries. I built Crease so young quicks and their parents can see how much they're really bowling."</p><p class="fn">Hamish, founder of Crease</p></div>
+</div></section>
+
 <section class="band pr" id="pricing"><div class="wrap">
 <div class="deal" id="deal">
 <span class="dtag" data-urg>⏳ Founding price ends 31 January</span>
 <h2 class="h2" style="margin:10px 0 6px">Crease Premium</h2>
-<p class="sub" style="margin:0 0 18px">The full AI coach: speed checks, technique analysis, workload and gym plans. One price for the whole year.</p>
+<p class="sub" style="margin:0 0 18px">Workload tracking against Cricket Australia's guidelines, injury warnings, unlimited speed checks, technique analysis and gym plans. One price for the whole year.</p>
 <div class="dprice"><span class="was" data-urg>A$<span id="d-was">149</span></span><span class="now">A$<span id="d-now">119.20</span></span><span class="per">first year</span></div>
 <p class="dweek"><span data-urg>Save A$<span id="d-save">29.80</span> · </span>about A$<span id="d-week">2.29</span> a week</p>
 <div class="cd" data-urg aria-live="off"><div><b id="cd-d">0</b><span>days</span></div><div><b id="cd-h">0</b><span>hours</span></div><div><b id="cd-m">0</b><span>mins</span></div></div>
@@ -212,17 +242,17 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tick='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C8F031" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
 const F=[
-['#C8F031','M23 7l-7 5 7 5zM1 5h15v14H1z','AI technique analysis','Film one ball side-on. See your front-leg brace, release height, run-up rhythm and ball speed, plus the drills to fix it. Your video never leaves your phone.'],
-['#FF7A59','M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4','How fast do you bowl?','Film a ball and the AI finds it and works out your speed. Chase a new PB, then share it to your story.'],
-['#F5C451','M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z','Injury risk','A 30-second daily check-in plus your bowling load. Crease warns you before a spike, so you stay on the park.'],
-['#6EA8FF','M6.5 6.5h11M6.5 17.5h11M3 9v6M21 9v6M6.5 6.5v11M17.5 6.5v11','Gym plans built for cricket','Bowl faster, hit sixes, injury-proof, aerobic and anaerobic. Track every set and beat last time.'],
-['#A9C8FF','M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3','Streaks and leaderboards','Keep your streak alive every day, and race your squad on the weekly speed leaderboard.'],
-['#C8F031','M21 12a9 9 0 1 1-6.2-8.6M21 4v5h-5','Mindset','Breathing, a pre-game routine, match prep and reflection. How the pros get their head right.']];
+['#F5C451','M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z','Overs and injury warnings','Every spell, game and net session counted against Cricket Australia\'s junior guidelines. A heads-up before a big week, not after.'],
+['#C8F031','M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4','Daily ready score','A 30-second check-in on sleep, soreness and energy, plus yesterday\'s overs, turned into one number: push today or go easy.'],
+['#FF7A59','M23 7l-7 5 7 5zM1 5h15v14H1z','Speed from one video','Prop the phone side-on and film a ball. Crease finds it and works out the speed. Chase a new PB and share it.'],
+['#A9C8FF','M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0 0.01M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75','A view for mum or dad','Parents get their own link to see overs, sessions and coach messages. Nothing private, nothing one-to-one.'],
+['#6EA8FF','M6.5 6.5h11M6.5 17.5h11M3 9v6M21 9v6M6.5 6.5v11M17.5 6.5v11','Gym plans built for cricket','Bowl faster, injury-proof, fitness and power. At the gym or at home, with every set tracked.'],
+['#C8F031','M21 12a9 9 0 1 1-6.2-8.6M21 4v5h-5','Technique analysis','Front-leg brace, release and run-up rhythm from one clip, with drills to fix it. The video never leaves the phone.']];
 document.getElementById('fg').innerHTML=F.map(([c,i,t,d])=>`<div class="f"><div class="ic" style="background:${c}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${i}"/></svg></div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('');
 const R=[
-['#C8F031','For players','Get better, faster.',['AI feedback and drills from one clip','A "today\'s training" reminder every morning','A diary with goals, match stats and your season numbers']],
-['#6EA8FF','For coaches','Run the whole squad from your phone.',['Bring the team in with one squad code','See every player\'s overs and load: who to rest, who\'s ready','Message the whole squad, straight to their phones']],
-['#F5C451','For parents','Keep young bowlers safe.',['Bowling load limits based on age','Sleep and check-ins stay private, never shown to coaches','Coach messages go to the whole squad, never one-to-one']]];
+['#F5C451','For parents','Peace of mind.',['Overs checked against the guidelines for their age','Your own view link, no app needed','Coach messages go to the whole squad, never one-to-one']],
+['#C8F031','For players','Bowl faster, stay fit.',['Speed checks and technique tips from one clip','A ready score every morning','Streaks, PBs and a weekly squad leaderboard (opt-in)']],
+['#6EA8FF','For coaches','Know who to rest.',['Bring the whole squad in with one code','Every bowler\'s overs and load at a glance','Plan sessions and send notes to the squad']]];
 document.getElementById('rg').innerHTML=R.map(([c,w,t,p])=>`<div class="r"><div class="who" style="color:${c}">${esc(w)}</div><h3>${esc(t)}</h3><ul>${p.map(x=>`<li>${tick}<span>${esc(x)}</span></li>`).join('')}</ul></div>`).join('');
 const BUY={Pro:['https://buy.stripe.com/00weVces552p0PHdzT57W00','https://buy.stripe.com/9B6bJ01FjeCZ41T3Zj57W01'],Premium:['https://buy.stripe.com/4gM9AS0BfdyV1TLbrL57W02','https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03']};
 const money=v=>{const n=Number(v);return Number.isFinite(n)?(n%1?n.toFixed(2):String(n)):esc(v)};
@@ -235,12 +265,18 @@ const P=[
 ['Premium','A$'+money(c.monthly_price),'per month',yr(c.monthly_price,c.yearly_price),['Everything in Pro','Unlimited AI analysis and speed checks','Biomechanics at release','3D replay of your action','DRS-style LBW reviews','Then vs now and Season Wrapped'],1,'Most popular'],
 ['Club','A$400+','per season','A$400 to A$1,200 by club size',['Premium for every player','Squads, team sheets and scorecards','Weekly game plans','Squad load at a glance','Messages to players and parents','Founding clubs: first month free + 20% off'],0,'For coaches']];
 document.getElementById('pg').innerHTML=P.map(([n,p,per,y,f,hi,tag])=>`<div class="plan${hi?' hi':''}">${tag?`<span class="tagp">${esc(tag)}</span>`:''}<span class="n">${esc(n)}</span><span class="p">${esc(p)}</span><span class="per">${esc(per)}</span>${y?`<span class="yr">${esc(y)}</span>`:''}<ul>${f.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${BUY[n]?`<div class="buy"><a class="btn" href="${BUY[n][0]}" target="_blank" rel="noopener">Get monthly</a><a class="btn ghost" href="${BUY[n][1]}" target="_blank" rel="noopener">Get yearly</a></div>`:''}</div>`).join('');
-const Qd=[['When does Crease launch?','We are starting with clubs in Brisbane. Everyone on the waitlist hears first, with a launch date as soon as it is locked in.'],['Do I pay now?','You don\'t have to. The Free plan stays free forever. If you want Pro or Premium, use code FOUNDING20 at checkout for 20% off your first year.'],['Is it safe for juniors?','Parents approve every coach, see every coach message and control video and recognition settings. Sleep and health data stay private to the player.'],['Does it work for whole clubs?','Yes. Coaches bring a whole team in with one code, and club plans start from A$400 a season.'],['Which phones does it run on?','Crease is being built for iPhone and Android, and syncs with Apple Health, Google Health Connect and Garmin.']];
+const Qd=[['Can we use it now?','Yes. Crease works today in your phone\'s browser. Sign up free, add it to your Home Screen and it works like an app. Get Premium and it switches on within a day. App Store versions are coming.'],
+['How does it know how much is too much?','Crease uses Cricket Australia\'s Junior Pace Bowling Workload Guidelines for your child\'s age group: overs per spell, overs per match day and bowling days per week. It\'s general guidance, not medical advice, and you can set lower limits if a coach or physio wants them to bowl less.'],
+['Do I need a radar gun or any gear?','No. Logging overs needs nothing but the app. For speed, prop the phone side-on at the nets and film a ball.'],
+['Is it safe for juniors?','Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded.'],
+['What does it cost?','The Free plan stays free forever. Premium is A$149 a year, and founding members get 20% off their first year until 31 January. There\'s also Pro from A$9.99 a month. Cancel any time.'],
+['My child is under 18. Who pays?','A parent pays and approves the account. Under-18s need a parent\'s OK to sign up.'],
+['Does it work for whole clubs?','Yes. Coaches bring a whole team in with one code, and club plans start from A$400 a season.']];
 const FIX=[[/pay now/i,'You don\'t have to. The Free plan stays free forever. If you want Pro or Premium, use code FOUNDING20 at checkout for 20% off your first year.'],[/phones/i,'Any iPhone or Android. Crease runs in your phone\'s browser: add it to your Home Screen and it works like an app, with notifications. App Store versions are coming.'],[/safe for juniors/i,'Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded.']];
-const Q=(Array.isArray(c.faq)&&c.faq.length?c.faq:Qd).map(([q,a])=>/when does crease launch/i.test(q)?['Can we use it now?','Yes. Crease works today in your phone\'s browser: sign up free, then add it to your Home Screen and it works like an app. Get Pro or Premium and it switches on within a day. App Store versions are coming.']:[q,a]).map(([q,a])=>{const f=FIX.find(([re])=>re.test(q));return f?[q,f[1]]:[q,a]});
+const Q=Qd.map(([q,a])=>/when does crease launch/i.test(q)?['Can we use it now?','Yes. Crease works today in your phone\'s browser: sign up free, then add it to your Home Screen and it works like an app. Get Pro or Premium and it switches on within a day. App Store versions are coming.']:[q,a]).map(([q,a])=>{const f=FIX.find(([re])=>re.test(q));return f?[q,f[1]]:[q,a]});
 document.getElementById('fq').innerHTML=Q.map(([q,a],i)=>`<details${i===0?' open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
 const set=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.textContent=v);
-const OLD=/free for founding|pre-orders open|out now|20% off for founding|Bowl faster\. Stay on the park|Film one ball\. The AI clocks/i;if(c.launch_text&&!OLD.test(c.launch_text))document.getElementById('c-launch').textContent=c.launch_text;if(c.headline&&!OLD.test(c.headline))document.getElementById('c-headline').textContent=c.headline;if(c.lede&&!OLD.test(c.lede))document.getElementById('c-lede').textContent=c.lede;
+const OLD=/free for founding|pre-orders open|out now|how fast does your kid bowl|check their speed with just a phone|20% off for founding|Bowl faster\. Stay on the park|Film one ball\. The AI clocks/i;if(c.launch_text&&!OLD.test(c.launch_text))document.getElementById('c-launch').textContent=c.launch_text;if(c.headline&&!OLD.test(c.headline))document.getElementById('c-headline').textContent=c.headline;if(c.lede&&!OLD.test(c.lede))document.getElementById('c-lede').textContent=c.lede;
 set('.c-limit',c.founding_limit);set('.c-fprice',money(c.founding_price));set('.c-yprice',money(c.yearly_price));set('.c-cprice',money(c.club_price));set('.c-famprice',money(c.family_price));
 const ce=document.getElementById('c-email');ce.textContent=c.contact_email;ce.href='mailto:'+String(c.contact_email).replace(/[^\w.@+-]/g,'');
 }

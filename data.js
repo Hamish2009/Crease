@@ -7,7 +7,7 @@ window.Crease = (() => {
 
   const DEFAULT_CONTENT = {
     launch_text: "Out now · 20% off with FOUNDING20",
-    headline: "How fast does your kid bowl?",
+    headline: "Keep your young quick on the park.",
     lede: "Check their speed with just a phone. Crease counts every over against Cricket Australia's junior guidelines and tells you when they need a rest.",
     founding_price: 59,
     founding_limit: 500,
