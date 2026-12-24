@@ -294,7 +294,7 @@ const d=Math.floor(left/864e5),h=Math.floor(left/36e5)%24,m=Math.floor(left/6e4)
 if(tick())setInterval(tick,30000)})();
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#deal-buy');if(a)st('plan_click','Premium yearly (deal)')});
 const upd=()=>{const sk=document.getElementById('sticky'),hero=document.querySelector('.hero'),pr=document.getElementById('pricing'),ab=document.getElementById('adbar');if(!sk||!hero||!pr)return;const h=hero.getBoundingClientRect().bottom<0,r=pr.getBoundingClientRect(),inPr=r.top<innerHeight&&r.bottom>0;sk.classList.toggle('show',h&&!inPr&&(!ab||ab.hidden))};addEventListener('scroll',upd,{passive:true});setInterval(upd,1500);
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#hero-free');if(a)st('join','start_free')})})();Crease.getContent().then(render).catch(()=>{});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href="app/"]');if(a){if(a.id==='hero-free')st('join','start_free');if(window.creaseAdEvent)creaseAdEvent('Lead')}})})();Crease.getContent().then(render).catch(()=>{});
 Crease.waitlistCount().then(n=>{const c=document.querySelector('.c-limit');const lim=Number(c&&c.textContent)||500;const left=Math.max(0,lim-n);document.getElementById('spots').textContent=n>=20?n+' players already on the list.':''}).catch(()=>{});}
 const wf=document.getElementById('wf'),em=document.getElementById('em'),ok=document.getElementById('ok'),er=document.getElementById('err');
 const wb=document.getElementById('wbtn');
