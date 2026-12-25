@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Meet Crease Premium: bowling workload tracking, readiness check-ins, speed checks, technique analysis and gym plans for young cricketers.">
+<meta name="theme-color" content="#000000">
+<title>Crease Premium · Product</title>
+<link rel="icon" href="../logo.svg">
+<style>
+:root{color-scheme:dark;--bg:#000;--panel:#101413;--line:#2C3631;--ink:#F2F5F3;--mut:#B4BDB8;--lime:#C8F031;--sky:#A9C8FF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(100% - 36px,760px);margin:0 auto;padding:40px 0 64px}
+.brand{display:inline-block;color:var(--ink);font-size:24px;font-weight:900;letter-spacing:-.05em;text-decoration:none}.brand b{color:var(--lime)}
+.hero{text-align:center;padding:clamp(48px,10vw,88px) 0 44px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:7px 14px;color:var(--lime);font-size:14px;font-weight:800}
+h1{max-width:680px;margin:22px auto 16px;font-size:clamp(42px,9vw,76px);line-height:.98;letter-spacing:-.055em}
+.lede{max-width:580px;margin:0 auto;color:var(--mut);font-size:clamp(18px,3vw,21px)}
+.offer{margin:0 auto 28px;background:linear-gradient(180deg,#141a12,#0d110f);border:2px solid var(--lime);border-radius:28px;padding:clamp(22px,6vw,38px);text-align:center;box-shadow:0 20px 60px #c8f03122}
+.offer-label{margin:0;color:var(--mut);font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.price{margin:8px 0 0;color:var(--lime);font-size:clamp(40px,9vw,64px);font-weight:900;line-height:1;letter-spacing:-.05em}
+.details{margin:12px 0 22px;color:var(--mut)}
+.timer{display:flex;justify-content:center;gap:10px;margin:0 0 24px}
+.timer div{min-width:76px;padding:10px 8px;background:#000;border:1px solid var(--line);border-radius:14px}
+.timer b{display:block;font-size:27px;font-variant-numeric:tabular-nums}.timer span{color:var(--mut);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.button{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 24px;border-radius:999px;background:var(--lime);color:#000;font-weight:900;text-decoration:none}
+.button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.button:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:4px}
+.fine{margin:14px 0 0;color:var(--mut);font-size:13px}
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.feature{padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.feature h2{margin:0 0 8px;font-size:19px}.feature p{margin:0;color:var(--mut);font-size:15px}
+.how{margin-top:28px;padding:24px;background:#0d110f;border-radius:20px}
+.how h2{margin:0 0 10px;font-size:22px}.how p{margin:0;color:var(--mut)}
+footer{padding-top:24px;margin-top:38px;border-top:1px solid var(--line);color:var(--mut);font-size:13px;text-align:center}
+footer a{color:var(--mut)}
+#adbar{position:fixed;left:16px;right:16px;bottom:16px;z-index:2;max-width:560px;margin:auto;padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 60px #000;font-size:14px}
+#adbar[hidden]{display:none}#adbar p{margin:0 0 12px}#adbar a{color:var(--lime)}#adbar div{display:flex;flex-wrap:wrap;gap:10px}
+#adbar button{flex:1 1 180px;min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--ink);color:#000;font:700 14px system-ui;cursor:pointer}
+@media(max-width:420px){main{width:min(100% - 28px,760px)}.timer{gap:6px}.timer div{min-width:66px}}
+</style>
+</head>
+<body>
+<main>
+<a class="brand" href="../" aria-label="Crease home">crease<b>.</b></a>
+<section class="hero">
+<span class="tag">Crease Premium · built for young cricketers</span>
+<h1>One place for their cricket progress.</h1>
+<p class="lede">Crease helps players and families understand bowling workload, check readiness and make training more useful through the season.</p>
+</section>
+<section class="offer" aria-labelledby="offer-title">
+<p class="offer-label" id="offer-title">Founding offer · 20% off your first year</p>
+<p class="price">Crease Premium</p>
+<p class="details">Use code FOUNDING20 at checkout until 31 January.</p>
+<div class="timer" role="timer" aria-label="Time left for the founding offer">
+<div><b id="cd-d">--</b><span>days</span></div>
+<div><b id="cd-h">--</b><span>hours</span></div>
+<div><b id="cd-m">--</b><span>mins</span></div>
+</div>
+<div class="actions">
+<a class="button" id="checkout-link" href="https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03?prefilled_promo_code=founding20" target="_blank" rel="noopener">Checkout with Stripe</a>
+<a class="button alt" id="deal-link" href="../?ref=meta#deal">See Premium details</a>
+</div>
+<p class="fine" id="deadline">Offer ends 31 January 2027. Secure checkout by Stripe. Cancel any time.</p>
+</section>
+<section class="features" aria-label="Crease Premium product features">
+<article class="feature"><h2>Bowling workload</h2><p>Log overs and training, compare load with junior guidelines, and spot when a week is stacking up.</p></article>
+<article class="feature"><h2>Readiness and progress</h2><p>Daily check-ins and progress views help players notice how they feel and see their training over time.</p></article>
+<article class="feature"><h2>Speed and technique</h2><p>Check bowling speed and get technique analysis from a clip, processed on the player's phone.</p></article>
+<article class="feature"><h2>Plans that support training</h2><p>Use gym plans and training tools made for the demands of a cricket season.</p></article>
+</section>
+<section class="how">
+<h2>Start at your own pace</h2>
+<p>Try Crease free, then choose Premium when you're ready. Under 18? Ask a parent or guardian to review the plan and make any purchase.</p>
+</section>
+<footer><a href="../privacy.html">Privacy</a> · <a href="#" id="adchoices">Ad choices</a> · <a href="mailto:hello@creasecricket.app">Contact</a></footer>
+</main>
+<section id="adbar" aria-label="Ad choices" hidden>
+<p><strong>Can we use Meta and TikTok Pixels to measure our ads?</strong> They use cookies and share your visit with Meta and TikTok. Only accept if you're 18 or over. <a href="../privacy.html">Privacy</a></p>
+<div><button type="button" id="adno">No thanks</button><button type="button" id="adyes">I'm 18+, accept</button></div>
+</section>
+<script>
+// Keep the offer deadline aligned with the main site.
+const END=Date.parse('2027-01-31T23:59:59+10:00');
+function tick(){
+const left=END-Date.now();
+if(left<=0){document.getElementById('cd-d').textContent='0';document.getElementById('cd-h').textContent='0';document.getElementById('cd-m').textContent='0';document.getElementById('deadline').textContent='The founding offer has ended. See current plans and pricing.';document.querySelector('.offer-label').textContent='Explore Crease plans';document.querySelector('.details').textContent='Start free, or choose a paid plan on the Crease website.';document.querySelector('.timer').hidden=true;document.getElementById('checkout-link').href='https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03';document.getElementById('checkout-link').textContent='Checkout with Stripe';return false}
+document.getElementById('cd-d').textContent=Math.floor(left/864e5);
+document.getElementById('cd-h').textContent=Math.floor(left/36e5)%24;
+document.getElementById('cd-m').textContent=Math.floor(left/6e4)%60;
+return true
+}
+if(tick())setInterval(tick,30000);
+</script>
+<script>
+// Load ad pixels only after an adult visitor accepts.
+(function(){
+const KEY='crease-ad-choice',TIKTOK_ID='DCN074RC77U2RQ0NLL4G',bar=document.getElementById('adbar');
+let loaded=false;
+const read=()=>{try{return localStorage.getItem(KEY)}catch(e){return null}};
+const save=v=>{try{localStorage.setItem(KEY,v)}catch(e){}};
+function start(){
+if(loaded){fbq('consent','grant');ttq.grantConsent();return}
+loaded=true;
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('set','autoConfig',false,'4491733517637799');fbq('init','4491733517637799');fbq('track','PageView');
+!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=r,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};n=d.createElement("script");n.type="text/javascript";n.async=!0;n.src=r+"?sdkid="+e+"&lib="+t;e=d.getElementsByTagName("script")[0];e.parentNode.insertBefore(n,e)};ttq.load(TIKTOK_ID);ttq.page()}(window,document,'ttq');
+}
+function stop(){
+if(loaded){fbq('consent','revoke');ttq.revokeConsent()}
+['_fbp','_fbc','_ttp'].forEach(n=>['','; domain=.'+location.hostname].forEach(d=>{document.cookie=n+'=; Max-Age=0; path=/'+d}));
+}
+document.getElementById('adyes').onclick=()=>{save('yes');bar.hidden=true;start()};
+document.getElementById('adno').onclick=()=>{save('no');bar.hidden=true;stop()};
+document.getElementById('adchoices').onclick=e=>{e.preventDefault();bar.hidden=false;document.getElementById('adno').focus()};
+document.getElementById('checkout-link').addEventListener('click',()=>{if(read()==='yes'){fbq('track','InitiateCheckout');ttq.track('InitiateCheckout')}});
+const choice=read();if(choice==='yes')start();else if(choice!=='no')bar.hidden=false;
+})();
+</script>
+</body>
+</html>
