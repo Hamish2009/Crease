@@ -24,7 +24,10 @@ select{width:100%;min-height:54px;padding:0 16px;border:1px solid var(--line);bo
 select:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
 .price{margin:20px 0 0;color:var(--lime);font-size:clamp(40px,9vw,64px);font-weight:900;line-height:1;letter-spacing:-.05em}
 .details{margin:12px 0 18px;color:var(--mut)}
-.plan-features{max-width:520px;margin:0 auto 22px;padding:0;list-style:none;text-align:left;display:grid;gap:8px}
+.product-info{margin:28px 0;padding:clamp(22px,5vw,32px);background:var(--panel);border:1px solid var(--line);border-radius:22px}
+.product-info h2{margin:0 0 10px;font-size:clamp(24px,5vw,32px)}
+.product-info p{margin:0 0 18px;color:var(--mut)}
+.plan-features{max-width:520px;margin:0;padding:0;list-style:none;text-align:left;display:grid;gap:8px}
 .plan-features li{display:flex;gap:10px}.plan-features li:before{content:"✓";color:var(--lime);font-weight:900}
 .timer{display:flex;justify-content:center;gap:10px;margin:0 0 24px}
 .timer div{min-width:76px;padding:10px 8px;background:#000;border:1px solid var(--line);border-radius:14px}
@@ -65,8 +68,7 @@ footer a{color:var(--mut)}
 <option value="club">Club</option>
 </select>
 <h2 class="price" id="plan-price">A$119.20</h2>
-<p class="details" id="plan-details">Premium · first year with FOUNDING20 (usually A$149/year)</p>
-<ul class="plan-features" id="plan-features" aria-live="polite"></ul>
+<p class="details" id="plan-price-note">Premium · first year with FOUNDING20 (usually A$149/year)</p>
 <div class="timer" role="timer" aria-label="Time left for the founding offer">
 <div><b id="cd-d">--</b><span>days</span></div>
 <div><b id="cd-h">--</b><span>hours</span></div>
@@ -74,6 +76,11 @@ footer a{color:var(--mut)}
 </div>
 <div class="actions" id="plan-actions"></div>
 <p class="fine" id="deadline">Premium founding offer ends 31 January 2027. Secure checkout by Stripe. Cancel any time.</p>
+</section>
+<section class="product-info" aria-labelledby="plan-info-title">
+<h2 id="plan-info-title">Premium</h2>
+<p id="plan-description">Advanced analysis and speed checks for a deeper view of progress.</p>
+<ul class="plan-features" id="plan-features" aria-live="polite"></ul>
 </section>
 <section class="how">
 <h2>Not sure which to choose?</h2>
@@ -108,11 +115,13 @@ document.getElementById('plan-actions').append(link);
 }
 function renderPlan(){
 const key=document.getElementById('plan-select').value,plan=PLANS[key],active=Date.now()<END,annualPremium=Math.round(Number(content.yearly_price)*80)/100;
-const price=document.getElementById('plan-price'),details=document.getElementById('plan-details'),actions=document.getElementById('plan-actions'),features=document.getElementById('plan-features');
+const price=document.getElementById('plan-price'),priceNote=document.getElementById('plan-price-note'),description=document.getElementById('plan-description'),actions=document.getElementById('plan-actions'),features=document.getElementById('plan-features');
 document.getElementById('offer-title').textContent=key==='premium'&&active?'Founding offer · 20% off your first year':'Your selected Crease plan';
 document.querySelector('.timer').hidden=key!=='premium'||!active;
+document.getElementById('plan-info-title').textContent=plan.name;
 price.textContent=key==='free'?'A$0':key==='pro'?'A$'+money(content.pro_price)+' / month':key==='premium'?'A$'+money(active?annualPremium:content.yearly_price)+' / year':'From A$400 / season';
-details.textContent=key==='premium'&&active?'Premium first year with FOUNDING20 (usually A$'+money(content.yearly_price)+' / year)':key==='pro'?'Also A$'+money(content.pro_yearly_price)+' / year':key==='club'?'A$400, A$'+money(content.club_price)+' or A$1,200, depending on club size. Founding clubs get their first month free and 20% off.':plan.description;
+priceNote.textContent=key==='premium'&&active?'Premium first year with FOUNDING20 (usually A$'+money(content.yearly_price)+' / year)':key==='pro'?'Also A$'+money(content.pro_yearly_price)+' / year':key==='club'?'A$400, A$'+money(content.club_price)+' or A$1,200, depending on club size. Founding clubs get their first month free and 20% off.':plan.description;
+description.textContent=plan.description;
 features.replaceChildren(...plan.features.map(text=>{const li=document.createElement('li');li.textContent=text;return li}));
 actions.replaceChildren();
 if(key==='free')addAction('Start free','../app/');
