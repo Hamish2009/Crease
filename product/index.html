@@ -22,6 +22,11 @@ h1{max-width:680px;margin:22px auto 16px;font-size:clamp(42px,9vw,76px);line-hei
 .select-label{display:block;margin:20px 0 8px;font-size:14px;font-weight:800;text-align:left}
 select{width:100%;min-height:54px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:#000;color:var(--ink);font:700 17px system-ui}
 select:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.billing-toggle{display:flex;width:100%;margin:14px 0 0;padding:4px;border:1px solid var(--line);border-radius:14px;background:#000}
+.billing-toggle[hidden]{display:none}
+.billing-toggle button{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--mut);font:700 15px system-ui;cursor:pointer}
+.billing-toggle button[aria-pressed="true"]{background:var(--lime);color:#000}
+.billing-toggle button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 .price{margin:20px 0 0;color:var(--lime);font-size:clamp(40px,9vw,64px);font-weight:900;line-height:1;letter-spacing:-.05em}
 .details{margin:12px 0 18px;color:var(--mut)}
 .product-info{margin:28px 0;padding:clamp(22px,5vw,32px);background:var(--panel);border:1px solid var(--line);border-radius:22px}
@@ -67,6 +72,10 @@ footer a{color:var(--mut)}
 <option value="premium" selected>Premium</option>
 <option value="club">Club</option>
 </select>
+<div class="billing-toggle" id="billing-toggle" role="group" aria-label="Billing frequency">
+<button type="button" data-period="monthly" aria-pressed="false">Monthly</button>
+<button type="button" data-period="yearly" aria-pressed="true">Yearly</button>
+</div>
 <h2 class="price" id="plan-price">A$119.20</h2>
 <p class="details" id="plan-price-note">Premium · first year with FOUNDING20 (usually A$149/year)</p>
 <div class="timer" role="timer" aria-label="Time left for the founding offer">
@@ -105,6 +114,7 @@ premium:{name:'Premium',description:'Advanced analysis and speed checks for a de
 club:{name:'Club',description:'Bring Premium tools to your teams, with coaches’ squad features.',features:['Premium for every player','Squads, team sheets and scorecards','Weekly game plans','Squad load at a glance','Messages to players and parents']}
 };
 let content=window.Crease?{...Crease.DEFAULT_CONTENT}:{pro_price:9.99,pro_yearly_price:79,monthly_price:19.99,yearly_price:149,club_price:700};
+let period='yearly';
 const money=value=>{const n=Number(value);if(!Number.isFinite(n))return '—';return n%1?n.toFixed(2):String(n)};
 function addAction(label,href,checkout=false){
 const link=document.createElement('a');
@@ -114,23 +124,26 @@ if(checkout){link.target='_blank';link.rel='noopener';link.dataset.checkout='tru
 document.getElementById('plan-actions').append(link);
 }
 function renderPlan(){
-const key=document.getElementById('plan-select').value,plan=PLANS[key],active=Date.now()<END,annualPremium=Math.round(Number(content.yearly_price)*80)/100;
+const key=document.getElementById('plan-select').value,plan=PLANS[key],active=(key==='pro'||key==='premium')&&period==='yearly'&&Date.now()<END,yearlyPrice=key==='pro'?Number(content.pro_yearly_price):Number(content.yearly_price),displayPrice=active?Math.round(yearlyPrice*80)/100:yearlyPrice;
 const price=document.getElementById('plan-price'),priceNote=document.getElementById('plan-price-note'),description=document.getElementById('plan-description'),actions=document.getElementById('plan-actions'),features=document.getElementById('plan-features');
-document.getElementById('offer-title').textContent=key==='premium'&&active?'Founding offer · 20% off your first year':'Your selected Crease plan';
-document.querySelector('.timer').hidden=key!=='premium'||!active;
+document.getElementById('offer-title').textContent=active?'Founding offer · 20% off your first year':'Your selected Crease plan';
+document.getElementById('billing-toggle').hidden=key==='free'||key==='club';
+document.querySelectorAll('.billing-toggle button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.period===period)));
+document.querySelector('.timer').hidden=!active;
 document.getElementById('plan-info-title').textContent=plan.name;
-price.textContent=key==='free'?'A$0':key==='pro'?'A$'+money(content.pro_price)+' / month':key==='premium'?'A$'+money(active?annualPremium:content.yearly_price)+' / year':'From A$400 / season';
-priceNote.textContent=key==='premium'&&active?'Premium first year with FOUNDING20 (usually A$'+money(content.yearly_price)+' / year)':key==='pro'?'Also A$'+money(content.pro_yearly_price)+' / year':key==='club'?'A$400, A$'+money(content.club_price)+' or A$1,200, depending on club size. Founding clubs get their first month free and 20% off.':plan.description;
+price.textContent=key==='free'?'A$0':key==='pro'?'A$'+money(period==='yearly'?displayPrice:content.pro_price)+(period==='yearly'?' / year':' / month'):key==='premium'?'A$'+money(period==='yearly'?displayPrice:content.monthly_price)+(period==='yearly'?' / year':' / month'):'From A$400 / season';
+priceNote.textContent=active?'First year with FOUNDING20 (usually A$'+money(yearlyPrice)+' / year)':key==='pro'&&period==='yearly'?'Billed yearly.':key==='pro'?'Also A$'+money(content.pro_yearly_price)+' / year':key==='premium'&&period==='yearly'?'Billed yearly.':key==='premium'?'Also A$'+money(content.yearly_price)+' / year':key==='club'?'A$400, A$'+money(content.club_price)+' or A$1,200, depending on club size. Founding clubs get their first month free and 20% off.':plan.description;
 description.textContent=plan.description;
 features.replaceChildren(...plan.features.map(text=>{const li=document.createElement('li');li.textContent=text;return li}));
 actions.replaceChildren();
 if(key==='free')addAction('Start free','../app/');
-if(key==='pro'){addAction('Checkout monthly',BUY.pro[0],true);addAction('Checkout yearly',BUY.pro[1],true)}
-if(key==='premium'){addAction('Checkout yearly',BUY.premium[1]+(active?'?prefilled_promo_code=founding20':''),true);addAction('Checkout monthly',BUY.premium[0],true)}
+if(key==='pro')addAction('Checkout '+period,BUY.pro[period==='monthly'?0:1]+(active?'?prefilled_promo_code=founding20':''),true);
+if(key==='premium')addAction('Checkout '+period,BUY.premium[period==='monthly'?0:1]+(active?'?prefilled_promo_code=founding20':''),true);
 if(key==='club')addAction('Enquire about Club','mailto:hello@creasecricket.app?subject=Crease%20Club%20plans');
-document.getElementById('deadline').textContent=key==='premium'&&active?'Offer ends 31 January 2027. Secure checkout by Stripe. Cancel any time.':key==='club'?'Contact us to find the right option for your club.':'Secure checkout by Stripe for paid plans. Cancel any time.';
+document.getElementById('deadline').textContent=active?'Offer ends 31 January 2027. Secure checkout by Stripe. Cancel any time.':key==='club'?'Contact us to find the right option for your club.':'Secure checkout by Stripe for paid plans. Cancel any time.';
 }
 document.getElementById('plan-select').addEventListener('change',renderPlan);
+document.getElementById('billing-toggle').addEventListener('click',event=>{const button=event.target.closest('[data-period]');if(button){period=button.dataset.period;renderPlan()}});
 renderPlan();
 if(window.Crease)Crease.getContent().then(value=>{content=value;renderPlan()}).catch(error=>console.error('Could not load current Crease plan prices.',error));
 function tick(){
