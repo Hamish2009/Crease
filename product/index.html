@@ -51,6 +51,20 @@ h1{max-width:680px;margin:22px auto 16px;font-size:clamp(42px,9vw,76px);line-hei
 .product-info p{margin:0 0 18px;color:var(--mut)}
 .plan-features{max-width:520px;margin:0;padding:0;list-style:none;text-align:left;display:grid;gap:8px}
 .plan-features li{display:flex;gap:10px}.plan-features li:before{content:"✓";color:var(--lime);font-weight:900}
+.comparison{margin:28px 0;padding:clamp(22px,5vw,32px);background:var(--panel);border:1px solid var(--line);border-radius:22px}
+.comparison h2{margin:0 0 8px;font-size:clamp(24px,5vw,32px)}
+.comparison>.comparison-sub{margin:0 0 18px;color:var(--mut)}
+.comparison-grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.comparison-grid>div{min-width:0;padding:18px}
+.comparison-grid>div+div{border-left:1px solid var(--line)}
+.comparison-grid h3{margin:0 0 14px;font-size:17px}
+.comparison-grid h3.creasename{color:var(--lime)}
+.comparison-row{display:grid;grid-template-columns:minmax(92px,.7fr) minmax(0,1.3fr);gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.comparison-row strong{color:var(--ink)}
+.comparison-row span{color:var(--mut)}
+.comparison-grid .column-header{margin:-18px -18px 14px;padding:14px 18px;border-bottom:1px solid var(--line);background:#090c0a}
+.comparison-grid>div:first-child .column-header{background:#171d12}
+.comparison-fine{margin:14px 0 0;color:var(--mut);font-size:12px}
 .timer{display:flex;justify-content:center;gap:10px;margin:0 0 24px}
 .timer div{min-width:76px;padding:10px 8px;background:#000;border:1px solid var(--line);border-radius:14px}
 .timer b{display:block;font-size:27px;font-variant-numeric:tabular-nums}.timer span{color:var(--mut);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
@@ -71,6 +85,7 @@ footer a{color:var(--mut)}
 #adbar button{flex:1 1 180px;min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--ink);color:#000;font:700 14px system-ui;cursor:pointer}
 @media(max-width:420px){main{width:min(100% - 28px,760px)}.timer{gap:6px}.timer div{min-width:66px}}
 @media(max-width:600px){.plan-picker{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.plan-option{min-height:72px}}
+@media(max-width:600px){.comparison-grid{grid-template-columns:1fr}.comparison-grid>div+div{border-left:0;border-top:1px solid var(--line)}}
 @media(max-width:600px){.links a:not(.btn){display:none}}
 </style>
 </head>
@@ -112,6 +127,27 @@ footer a{color:var(--mut)}
 <h2 id="plan-info-title">Premium</h2>
 <p id="plan-description">Advanced analysis and speed checks for a deeper view of progress.</p>
 <ul class="plan-features" id="plan-features" aria-live="polite"></ul>
+</section>
+<section class="comparison" aria-labelledby="comparison-title">
+<h2 id="comparison-title">Crease compared with other options</h2>
+<p class="comparison-sub">A clear view of price and feature coverage without brand-by-brand claims.</p>
+<div class="comparison-grid">
+<div>
+<div class="column-header"><h3 class="creasename" id="comparison-crease-name">Crease Premium</h3></div>
+<div class="comparison-row"><strong>Price</strong><span id="comparison-crease-price">A$119.20 for the first year</span></div>
+<div class="comparison-row"><strong>Analysis</strong><span id="comparison-crease-analysis">Unlimited AI analysis and speed checks</span></div>
+<div class="comparison-row"><strong>Workload</strong><span>Junior overs, workload limits and injury warnings</span></div>
+<div class="comparison-row"><strong>Team tools</strong><span id="comparison-crease-teams">Player features, family view and training plans</span></div>
+</div>
+<div>
+<div class="column-header"><h3>Typical specialist alternatives</h3></div>
+<div class="comparison-row"><strong>Price</strong><span id="comparison-other-price">Varies by service; often billed separately</span></div>
+<div class="comparison-row"><strong>Analysis</strong><span>May require a separate coaching, video or equipment service</span></div>
+<div class="comparison-row"><strong>Workload</strong><span>Often not combined with junior bowling workload guidance</span></div>
+<div class="comparison-row"><strong>Team tools</strong><span>Scoring, video or coaching tools are commonly offered in separate products</span></div>
+</div>
+</div>
+<p class="comparison-fine">Other-option details describe common product categories. Exact plans, hardware and pricing vary by provider.</p>
 </section>
 <section class="how">
 <h2>Not sure which to choose?</h2>
@@ -163,6 +199,33 @@ if(key==='pro')addAction('Checkout '+period,BUY.pro[period==='monthly'?0:1]+(dis
 if(key==='premium')addAction('Checkout '+period,BUY.premium[period==='monthly'?0:1]+(discounted?'?prefilled_promo_code=founding20':''),true);
 if(key==='club')addAction('Enquire about Club','mailto:hello@creasecricket.app?subject=Crease%20Club%20plans');
 document.getElementById('deadline').textContent=offerAvailable?'Offer ends 31 January 2027. Secure checkout by Stripe. Cancel any time.':key==='club'?'Contact us to find the right option for your club.':'Secure checkout by Stripe for paid plans. Cancel any time.';
+const comparisonName=document.getElementById('comparison-crease-name');
+const comparisonPrice=document.getElementById('comparison-crease-price');
+const comparisonAnalysis=document.getElementById('comparison-crease-analysis');
+const comparisonTeams=document.getElementById('comparison-crease-teams');
+const comparisonOtherPrice=document.getElementById('comparison-other-price');
+comparisonName.textContent='Crease '+plan.name;
+if(key==='free'){
+comparisonPrice.textContent='A$0 forever';
+comparisonAnalysis.textContent='Three free AI clips, then an upgrade is required';
+comparisonTeams.textContent='Training diary, parent view and coach messages';
+comparisonOtherPrice.textContent='A$0 for basic features; advanced tools usually cost extra';
+}else if(key==='pro'){
+comparisonPrice.textContent=period==='yearly'?(discounted?'A$'+money(displayPrice)+' for the first year':'A$'+money(yearlyPrice)+' / year'): 'A$'+money(content.pro_price)+' / month';
+comparisonAnalysis.textContent='Training plans and field tools; limited AI analysis';
+comparisonTeams.textContent='Coach messages and family view';
+comparisonOtherPrice.textContent='Monthly or yearly prices are usually set separately per tool';
+}else if(key==='premium'){
+comparisonPrice.textContent=period==='yearly'?(discounted?'A$'+money(displayPrice)+' for the first year':'A$'+money(yearlyPrice)+' / year'):'A$'+money(content.monthly_price)+' / month';
+comparisonAnalysis.textContent='Unlimited AI analysis and speed checks';
+comparisonTeams.textContent='Player, family and coach features in one plan';
+comparisonOtherPrice.textContent='Several separate subscriptions or hardware fees may apply';
+}else{
+comparisonPrice.textContent='A$400 to A$1,200 / season';
+comparisonAnalysis.textContent='Premium analysis for every player';
+comparisonTeams.textContent='Squads, team sheets, scorecards and squad load';
+comparisonOtherPrice.textContent='Team, scoring and coaching plans are usually priced separately';
+}
 }
 document.getElementById('plan-select').addEventListener('change',renderPlan);
 document.getElementById('billing-toggle').addEventListener('click',event=>{const button=event.target.closest('[data-period]');if(button){period=button.dataset.period;renderPlan()}});
