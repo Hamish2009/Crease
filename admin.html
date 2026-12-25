@@ -141,11 +141,13 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <div class="panel" id="vmissing" hidden><h2>Visitor stats aren't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/analytics.sql</code> in your GitHub repo, and press <strong>Run</strong>. Then refresh this page.</p></div>
 <div class="panel" id="fpanel"><h2 id="fhead">Where visitors go, last 30 days</h2><p class="msg" style="margin:0 0 12px">Unique visitors who reached each step. The red number is how many dropped off before the next step.</p><div id="funnel"></div><div class="two" style="margin-top:14px"><div><h3 style="margin:0 0 8px;font-size:15px">Plans clicked</h3><div id="fplans"></div></div><div><h3 style="margin:0 0 8px;font-size:15px">By source</h3><div id="fsrc"></div></div></div></div>
 <div class="panel" id="fmissing" hidden><h2>Funnel isn't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/funnel.sql</code>, and press <strong>Run</strong>.</p></div>
+<div class="panel" id="ppanel" hidden><h2>Product-page activity</h2><p class="msg" style="margin:0 0 12px">Unique visitors reaching each page element in the last 30 days; steps can be skipped or visited out of order.</p><div class="two"><div id="pjourney"></div><div><h3 style="margin:0 0 8px;font-size:15px">Plan choices</h3><div id="pplans"></div></div></div></div>
 <div class="panel" id="vpanel"><h2>Visitors per day, last 30 days</h2><div class="chart" id="vchart" aria-label="Visitors per day" role="img"></div><div class="axis" id="vaxis"></div></div>
 <div class="two" id="vtwo">
 <div class="panel"><h2>Where visitors come from</h2><div id="vsrc"></div><p class="msg" style="margin:10px 0 0">Tip: use <code>?ref=instagram</code> or <code>?ref=tiktok</code> on the end of your bio links to tell them apart.</p></div>
 <div class="panel"><h2>Phone or computer</h2><div id="vdev"></div></div>
 </div>
+<div class="panel" id="vpages"><h2>Pages people visit</h2><div id="pages"></div></div>
 <div class="panel"><h2>Sign-ups per day, last 30 days</h2><div class="chart" id="chart" aria-label="Sign-ups per day" role="img"></div><div class="axis" id="axis"></div></div>
 <div class="two">
 <div class="panel"><h2>Who's signing up</h2><div id="roles"></div></div>
@@ -235,7 +237,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="data.js?v=9"></script>
+<script src="data.js?v=10"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -330,11 +332,11 @@ $('clubs').innerHTML=bars(cnt('club').slice(0,8),()=> 'var(--sky)');
 const SRC_C={instagram:'#C8F031',tiktok:'#A9C8FF',facebook:'#6EA8FF',direct:'#9AA59F',google:'#F5C451'};
 function visitors(v){
 overviewData.visitors=v&&!v.missing?v:v?undefined:null;renderOverview();
-if(!v||v.missing){$('vmissing').hidden=false;for(const id of['vpanel','vtwo','vkpis'])$(id).hidden=true;return}
-$('vmissing').hidden=true;for(const id of['vpanel','vtwo','vkpis'])$(id).hidden=false;
+if(!v||v.missing){$('vmissing').hidden=false;for(const id of['vpanel','vtwo','vkpis','vpages'])$(id).hidden=true;return}
+$('vmissing').hidden=true;for(const id of['vpanel','vtwo','vkpis','vpages'])$(id).hidden=false;
 const day=864e5,now=new Date(),signed30=rows.filter(r=>now-new Date(r.created_at)<30*day).length;
 const rate=v.visitors?(signed30/v.visitors*100):0;
-$('vkpis').innerHTML=[[Number(v.visitors||0).toLocaleString('en-AU'),'Visitors, last 30 days',Number(v.views||0).toLocaleString('en-AU')+' page views'],[rate.toFixed(1)+'%','Sign-up rate',signed30+' sign-ups from '+Number(v.visitors||0).toLocaleString('en-AU')+' visitors'],[(v.sources&&v.sources[0]?v.sources[0].source:'—'),'Top source',v.sources&&v.sources[0]?v.sources[0].visitors+' visitors':'no visits yet']].map(([a,l,d])=>`<div class="kpi"><div class="v">${esc(a)}</div><div class="l">${esc(l)}</div><div class="d" style="color:var(--mut)">${esc(d)}</div></div>`).join('');
+$('vkpis').innerHTML=[[Number(v.visitors||0).toLocaleString('en-AU'),'Visitors, last 30 days',Number(v.views||0).toLocaleString('en-AU')+' page views'],[v.visitors?(Number(v.views||0)/Number(v.visitors)).toFixed(1):'0.0','Pages per visitor','Average in the last 30 days'],[rate.toFixed(1)+'%','Sign-up rate',signed30+' sign-ups from '+Number(v.visitors||0).toLocaleString('en-AU')+' visitors'],[(v.sources&&v.sources[0]?v.sources[0].source:'—'),'Top source',v.sources&&v.sources[0]?v.sources[0].visitors+' visitors':'no visits yet']].map(([a,l,d])=>`<div class="kpi"><div class="v">${esc(a)}</div><div class="l">${esc(l)}</div><div class="d" style="color:var(--mut)">${esc(d)}</div></div>`).join('');
 const by=Object.fromEntries((v.daily||[]).map(d=>[String(d.day).slice(0,10),d]));
 const days=[];for(let i=29;i>=0;i--){const d=new Date(now-i*day);const k=dayKey(d);days.push({d,n:by[k]?Number(by[k].visitors)||0:0})}
 const mx=Math.max(1,...days.map(x=>x.n));
@@ -343,9 +345,12 @@ $('vaxis').innerHTML=`<span>${esc(fmtDate(days[0].d))}</span><span>${esc(fmtDate
 const bar=(list,key,col)=>{const m=Math.max(1,...list.map(x=>Number(x.visitors)||0));return list.length?list.map(x=>`<div class="row"><span>${esc(x[key])}</span><span class="b"><i style="width:${(Number(x.visitors)||0)/m*100}%;background:${col(x[key])}"></i></span><span class="n">${Number(x.visitors)||0}</span></div>`).join(''):'<p class="empty">No visits yet.</p>'};
 $('vsrc').innerHTML=bar(v.sources||[],'source',k=>SRC_C[k]||'var(--sky)');
 $('vdev').innerHTML=bar(v.devices||[],'device',()=>'var(--sky)');
+const pages=v.pages;
+$('pages').innerHTML=!Array.isArray(pages)?'<p class="msg">Run the latest <code>supabase/analytics.sql</code> in Supabase to enable page breakdowns.</p>':pages.length?`<div class="scroll"><table><thead><tr><th>Page path</th><th class="num">Visitors</th><th class="num">Views</th></tr></thead><tbody>${pages.map(p=>`<tr><td style="overflow-wrap:anywhere">${esc(p.path||'/')}</td><td class="num">${Number(p.visitors)||0}</td><td class="num">${Number(p.views)||0}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">No page views yet.</p>';
 }
 function funnel(f){
-if(!f||f.missing){$('fpanel').hidden=true;$('fmissing').hidden=false;return}
+if(!f||f.missing){$('fpanel').hidden=true;$('ppanel').hidden=true;$('fmissing').hidden=false;return}
+$('ppanel').hidden=false;
 const S=f.steps||{},rows=[['Landed on the site',Number(f.visitors)||0],['Scrolled to features',S.features||0],['Saw the prices',S.pricing||0],['Read the FAQ',S.faq||0],['Clicked a plan (went to Stripe)',S.plan_click||0],['Paid (thank-you page)',S.paid||0]];
 const top=Math.max(1,rows[0][1]);if(f.since){const d=new Date(f.since);if(Date.now()-d<29*864e5)$('fhead').textContent='Where visitors go, since '+d.toLocaleString('en-AU',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}
 $('funnel').innerHTML=rows.map(([l,n],i)=>{const prev=i?rows[i-1][1]:n,drop=i&&i!==3&&i!==4?Math.max(0,prev-n):0,pc=Math.round(n/top*100);
@@ -354,9 +359,14 @@ const pl=f.plans||[],pm=Math.max(1,...pl.map(x=>+x.visitors||0));
 $('fplans').innerHTML=pl.length?pl.map(x=>`<div class="row"><span>${esc(x.plan)}</span><span class="b"><i style="width:${(+x.visitors||0)/pm*100}%;background:var(--lime)"></i></span><span class="n">${+x.visitors||0}</span></div>`).join(''):'<p class="empty">No plan clicks yet.</p>';
 const bs=f.by_source||[];
 $('fsrc').innerHTML=bs.length?`<table style="width:100%;font-size:14px;border-collapse:collapse"><tr style="color:var(--mut);text-align:left"><th>Source</th><th>Visitors</th><th>Prices</th><th>Stripe</th><th>Paid</th></tr>${bs.map(x=>`<tr><td>${esc(x.source)}</td><td>${+x.visitors||0}</td><td>${+x.pricing||0}</td><td>${+x.plan_click||0}</td><td>${+x.paid||0}</td></tr>`).join('')}</table>`:'<p class="empty">No visits yet.</p>';
+const productVisitors=Number(f.product_visitors)||0,productStages=[['Product page visitors',productVisitors],['Viewed player features',S.product_features||0],['Reached plan picker',S.product_plans||0],['Viewed feature comparison',S.product_compare||0],['Selected a plan',S.product_plan_select||0],['Selected billing cadence',S.product_billing_select||0],['Clicked paid checkout',S.product_checkout||0],['Started Free',S.product_start_free||0],['Enquired about Club',S.product_club_enquiry||0]];
+if(typeof f.product_visitors!=='number'||!Array.isArray(f.product_plans))$('pjourney').innerHTML='<p class="msg">Run the latest <code>supabase/funnel.sql</code> in Supabase to enable product-page activity.</p>';
+else $('pjourney').innerHTML=productStages.map(([label,count])=>{const pct=productVisitors?Math.round(count/productVisitors*100):0;return `<div class="row"><span>${esc(label)}</span><span class="b"><i style="width:${Math.min(100,pct)}%;background:var(--lime)"></i></span><span class="n">${count} <small style="color:var(--mut)">${pct}%</small></span></div>`}).join('')+(f.demo?'<p class="msg">Sample numbers (demo mode).</p>':'');
+const products=f.product_plans||[],productMax=Math.max(1,...products.map(x=>Number(x.visitors)||0));
+$('pplans').innerHTML=typeof f.product_visitors!=='number'?'<p class="msg">Waiting for the funnel SQL update.</p>':products.length?products.map(x=>`<div class="row"><span>${esc(x.plan)}</span><span class="b"><i style="width:${(Number(x.visitors)||0)/productMax*100}%;background:var(--lime)"></i></span><span class="n">${Number(x.visitors)||0}</span></div>`).join(''):'<p class="empty">No plan choices yet.</p>';
 }
-async function loadFunnel(){try{funnel(await Crease.funnelStats(30))}catch(x){$('fpanel').hidden=true;$('fmissing').hidden=false;$('fmissing').querySelector('h2').textContent='Could not load the funnel'}}
-async function loadVisitors(){try{visitors(await Crease.viewStats(30))}catch(x){overviewData.visitors=undefined;renderOverview();$('vmissing').hidden=false;$('vmissing').querySelector('h2').textContent='Could not load visitor stats';for(const id of['vpanel','vtwo','vkpis'])$(id).hidden=true}}
+async function loadFunnel(){try{funnel(await Crease.funnelStats(30))}catch(x){$('fpanel').hidden=true;$('ppanel').hidden=true;$('fmissing').hidden=false;$('fmissing').querySelector('h2').textContent='Could not load the funnel'}}
+async function loadVisitors(){try{visitors(await Crease.viewStats(30))}catch(x){overviewData.visitors=undefined;renderOverview();$('vmissing').hidden=false;$('vmissing').querySelector('h2').textContent='Could not load visitor stats';for(const id of['vpanel','vtwo','vkpis','vpages'])$(id).hidden=true}}
 
 // ---------- waitlist ----------
 function filtered(){const q=$('q').value.trim().toLowerCase(),rf=$('rf').value;return rows.filter(r=>(!rf||r.role===rf)&&(!q||(r.email+' '+(r.club||'')+' '+(r.ref_code||'')).toLowerCase().includes(q)))}

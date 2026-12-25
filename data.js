@@ -210,7 +210,8 @@ window.Crease = (() => {
   const sentSteps = new Set();
   async function trackStep(step, detail) {
     try {
-      if (!live || sentSteps.has(step)) return; sentSteps.add(step);
+      const key = step === "product_plan_select" || step === "product_billing_select" ? step + ":" + String(detail || "") : step;
+      if (!live || sentSteps.has(key)) return; sentSteps.add(key);
       if (localStorage.getItem(NO_TRACK) === "1") return;
       const { data } = await sb.auth.getSession();
       if (data && data.session) return;
@@ -218,7 +219,7 @@ window.Crease = (() => {
     } catch (e) { /* never let stats break the site */ }
   }
   async function funnelStats(days = 30) {
-    if (!live) return { demo: true, visitors: 15, steps: { features: 11, pricing: 6, faq: 3, plan_click: 2, join: 1, paid: 0 }, plans: [{ plan: "Premium monthly", visitors: 1 }, { plan: "Pro yearly", visitors: 1 }], by_source: [{ source: "facebook", visitors: 12, pricing: 5, plan_click: 2, paid: 0 }, { source: "direct", visitors: 3, pricing: 1, plan_click: 0, paid: 0 }] };
+    if (!live) return { demo: true, visitors: 15, product_visitors: 6, steps: { features: 11, pricing: 6, faq: 3, plan_click: 2, join: 1, paid: 0, product_features: 5, product_plans: 4, product_compare: 2, product_plan_select: 3, product_billing_select: 1, product_checkout: 1, product_start_free: 1, product_club_enquiry: 0 }, plans: [{ plan: "Premium monthly", visitors: 1 }, { plan: "Pro yearly", visitors: 1 }], product_plans: [{ plan: "premium", visitors: 2 }, { plan: "pro", visitors: 1 }], by_source: [{ source: "facebook", visitors: 12, pricing: 5, plan_click: 2, paid: 0 }, { source: "direct", visitors: 3, pricing: 1, plan_click: 0, paid: 0 }] };
     const { data, error } = await sb.rpc("funnel_stats", { p_days: days });
     if (error) { if (error.code === "PGRST202" || error.code === "42883" || /funnel_stats|site_events/.test(error.message || "")) return { missing: true }; throw error; }
     return data || { visitors: 0, steps: {}, plans: [], by_source: [] };
@@ -236,6 +237,7 @@ window.Crease = (() => {
       views += Math.round(v * 1.4); visitors += v;
     }
     return { demo: true, views, visitors, daily,
+      pages: [{ path: "/", views: Math.round(views * 0.72), visitors: Math.round(visitors * 0.78) }, { path: "/product/", views: Math.round(views * 0.28), visitors: Math.round(visitors * 0.34) }],
       sources: srcs.map(([source, f]) => ({ source, visitors: Math.round(visitors * f) })),
       devices: [{ device: "mobile", visitors: Math.round(visitors * 0.78) }, { device: "desktop", visitors: Math.round(visitors * 0.17) }, { device: "tablet", visitors: Math.round(visitors * 0.05) }] };
   }

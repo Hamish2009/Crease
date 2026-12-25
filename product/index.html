@@ -161,7 +161,7 @@ footer a{color:var(--mut)}
 </section>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../config.js"></script>
-<script src="../data.js?v=9"></script>
+<script src="../data.js?v=10"></script>
 <script>
 const END=Date.parse('2027-01-31T23:59:59+10:00');
 const BUY={pro:['https://buy.stripe.com/00weVces552p0PHdzT57W00','https://buy.stripe.com/9B6bJ01FjeCZ41T3Zj57W01'],premium:['https://buy.stripe.com/4gM9AS0BfdyV1TLbrL57W02','https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03']};
@@ -231,6 +231,21 @@ document.getElementById('plan-select').addEventListener('change',renderPlan);
 document.getElementById('billing-toggle').addEventListener('click',event=>{const button=event.target.closest('[data-period]');if(button){period=button.dataset.period;renderPlan()}});
 renderPlan();
 if(window.Crease)Crease.getContent().then(value=>{content=value;renderPlan()}).catch(error=>console.error('Could not load current Crease plan prices.',error));
+if(window.Crease){
+setTimeout(()=>Crease.trackView(),0);
+if('IntersectionObserver' in window){
+const io=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){Crease.trackStep(entry.target.dataset.trackStep);io.unobserve(entry.target)}}),{threshold:.35});
+[['plan-info-title','product_features'],['sale','product_plans'],['comparison-title','product_compare']].forEach(([id,step])=>{const el=document.getElementById(id);if(el){el.dataset.trackStep=step;io.observe(el)}});
+}
+}
+document.getElementById('plan-select').addEventListener('change',event=>{if(window.Crease)Crease.trackStep('product_plan_select',event.target.value)});
+document.getElementById('billing-toggle').addEventListener('click',event=>{const button=event.target.closest('[data-period]');if(button&&window.Crease)Crease.trackStep('product_billing_select',button.dataset.period)});
+document.getElementById('plan-actions').addEventListener('click',event=>{
+const link=event.target.closest('a');if(!link||!window.Crease)return;
+if(link.dataset.checkout)Crease.trackStep('product_checkout',document.querySelector('#plan-select input:checked').value+' '+period);
+else if(link.href.includes('/app/')){event.preventDefault();const href=link.href;let navigated=false;const go=()=>{if(!navigated){navigated=true;location.assign(href)}};setTimeout(go,700);Crease.trackStep('product_start_free','free').then(go)}
+else if(link.href.startsWith('mailto:'))Crease.trackStep('product_club_enquiry','club');
+});
 function tick(){
 const left=END-Date.now();
 if(left<=0){document.getElementById('cd-d').textContent='0';document.getElementById('cd-h').textContent='0';document.getElementById('cd-m').textContent='0';renderPlan();return false}

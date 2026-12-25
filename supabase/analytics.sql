@@ -38,6 +38,13 @@ begin
                count(*) as views, count(distinct visitor) as visitors
         from public.page_views where created_at >= since group by 1
       ) d), '[]'::json),
+    'pages', coalesce((
+      select json_agg(p order by p.views desc) from (
+        select coalesce(nullif(path, ''), '/') as path,
+               count(*) as views, count(distinct visitor) as visitors
+        from public.page_views where created_at >= since
+        group by 1 order by 2 desc limit 10
+      ) p), '[]'::json),
     'sources', coalesce((
       select json_agg(s) from (
         select coalesce(nullif(source, ''), 'direct') as source, count(distinct visitor) as visitors

@@ -4,11 +4,16 @@
 create table if not exists public.site_events (
   id bigint generated always as identity primary key,
   visitor text not null check (char_length(visitor) between 8 and 64),
-  step text not null check (step in ('features','pricing','faq','plan_click','join','paid')),
+  step text not null,
   detail text check (char_length(detail) <= 60),
   source text check (char_length(source) <= 60),
   created_at timestamptz not null default now()
 );
+alter table public.site_events drop constraint if exists site_events_step_check;
+alter table public.site_events add constraint site_events_step_check
+  check (step in ('features','pricing','faq','plan_click','join','paid',
+                  'product_features','product_plans','product_compare','product_plan_select',
+                  'product_billing_select','product_checkout','product_start_free','product_club_enquiry'));
 create index if not exists site_events_created_at_idx on public.site_events (created_at);
 alter table public.site_events enable row level security;
 drop policy if exists "anyone can log a step" on public.site_events;
@@ -25,8 +30,10 @@ begin
   since := greatest(since, started);
   select json_build_object(
     'visitors', (select count(distinct visitor) from public.page_views where created_at >= since and (path is null or path in ('/', '/index.html'))),
+    'product_visitors', (select count(distinct visitor) from public.page_views where created_at >= since and path like '/product%'),
     'steps', coalesce((select json_object_agg(step, n) from (select step, count(distinct visitor) n from public.site_events where created_at >= since group by step) s), '{}'::json),
     'plans', coalesce((select json_agg(p) from (select coalesce(detail, '?') plan, count(distinct visitor) visitors from public.site_events where created_at >= since and step = 'plan_click' group by 1 order by 2 desc) p), '[]'::json),
+    'product_plans', coalesce((select json_agg(p) from (select coalesce(detail, '?') plan, count(distinct visitor) visitors from public.site_events where created_at >= since and step = 'product_plan_select' group by 1 order by 2 desc) p), '[]'::json),
     'by_source', coalesce((select json_agg(x) from (
         select coalesce(nullif(v.source, ''), 'direct') source, count(distinct v.visitor) visitors,
                count(distinct e.visitor) filter (where e.step = 'pricing') pricing,
