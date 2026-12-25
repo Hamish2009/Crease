@@ -26,9 +26,19 @@ h1{max-width:680px;margin:22px auto 16px;font-size:clamp(42px,9vw,76px);line-hei
 .lede{max-width:580px;margin:0 auto;color:var(--mut);font-size:clamp(18px,3vw,21px)}
 .offer{scroll-margin-top:78px;margin:0 auto 28px;background:linear-gradient(180deg,#141a12,#0d110f);border:2px solid var(--lime);border-radius:28px;padding:clamp(22px,6vw,38px);text-align:center;box-shadow:0 20px 60px #c8f03122}
 .offer-label{margin:0;color:var(--mut);font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
-.select-label{display:block;margin:20px 0 8px;font-size:14px;font-weight:800;text-align:left}
-select{width:100%;min-height:54px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:#000;color:var(--ink);font:700 17px system-ui}
-select:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.plan-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:20px 0 0;padding:0;border:0;text-align:left}
+.plan-picker legend{margin-bottom:10px;font-size:14px;font-weight:800}
+.plan-option{position:relative;display:flex;min-height:76px;flex-direction:column;justify-content:center;gap:3px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#000;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.plan-option:hover{border-color:#66715e;transform:translateY(-1px)}
+.plan-option:has(input:checked){border-color:var(--lime);background:#c8f03112;box-shadow:inset 0 0 0 1px var(--lime)}
+.plan-option[data-plan="premium"]{border-color:#7f9634;background:linear-gradient(145deg,#1b2410,#080a06);box-shadow:0 8px 24px #c8f03112}
+.plan-option[data-plan="premium"]:has(input:checked){background:linear-gradient(145deg,#283715,#11170b);box-shadow:inset 0 0 0 1px var(--lime),0 10px 30px #c8f03126;transform:translateY(-2px)}
+.plan-option:has(input:focus-visible){outline:3px solid var(--sky);outline-offset:3px}
+.plan-option input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%)}
+.plan-option strong{font-size:15px;color:var(--ink)}
+.plan-option[data-plan="premium"] strong,.plan-option:has(input:checked) strong{color:var(--lime)}
+.plan-option span{color:var(--mut);font-size:12px;line-height:1.25}
+.plan-option .popular{position:absolute;top:-9px;right:7px;padding:3px 7px;border-radius:999px;background:var(--lime);color:#000;font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.05em}
 .billing-toggle{display:flex;width:100%;margin:14px 0 0;padding:4px;border:1px solid var(--line);border-radius:14px;background:#000}
 .billing-toggle[hidden]{display:none}
 .billing-toggle button{flex:1;min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--mut);font:700 15px system-ui;cursor:pointer}
@@ -60,6 +70,7 @@ footer a{color:var(--mut)}
 #adbar[hidden]{display:none}#adbar p{margin:0 0 12px}#adbar a{color:var(--lime)}#adbar div{display:flex;flex-wrap:wrap;gap:10px}
 #adbar button{flex:1 1 180px;min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--ink);color:#000;font:700 14px system-ui;cursor:pointer}
 @media(max-width:420px){main{width:min(100% - 28px,760px)}.timer{gap:6px}.timer div{min-width:66px}}
+@media(max-width:600px){.plan-picker{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.plan-option{min-height:72px}}
 @media(max-width:600px){.links a:not(.btn){display:none}}
 </style>
 </head>
@@ -76,13 +87,13 @@ footer a{color:var(--mut)}
 </section>
 <section class="offer" id="sale" aria-labelledby="offer-title">
 <p class="offer-label" id="offer-title">Choose a Crease product</p>
-<label class="select-label" for="plan-select">Select a plan</label>
-<select id="plan-select">
-<option value="free">Free</option>
-<option value="pro">Pro</option>
-<option value="premium" selected>Premium</option>
-<option value="club">Club</option>
-</select>
+<fieldset class="plan-picker" id="plan-select">
+<legend>Choose your plan</legend>
+<label class="plan-option" data-plan="free"><input type="radio" name="plan" value="free"><strong>Free</strong><span>Start at no cost</span></label>
+<label class="plan-option" data-plan="pro"><input type="radio" name="plan" value="pro"><strong>Pro</strong><span>Tools for training</span></label>
+<label class="plan-option" data-plan="premium"><input type="radio" name="plan" value="premium" checked><strong>Premium</strong><span>All player features</span><span class="popular">Most popular</span></label>
+<label class="plan-option" data-plan="club"><input type="radio" name="plan" value="club"><strong>Club</strong><span>For teams and coaches</span></label>
+</fieldset>
 <div class="billing-toggle" id="billing-toggle" role="group" aria-label="Billing frequency">
 <button type="button" data-period="monthly" aria-pressed="false">Monthly</button>
 <button type="button" data-period="yearly" aria-pressed="true">Yearly</button>
@@ -135,7 +146,7 @@ if(checkout){link.target='_blank';link.rel='noopener';link.dataset.checkout='tru
 document.getElementById('plan-actions').append(link);
 }
 function renderPlan(){
-const key=document.getElementById('plan-select').value,plan=PLANS[key],offerAvailable=(key==='pro'||key==='premium')&&Date.now()<END,discounted=offerAvailable&&period==='yearly',yearlyPrice=key==='pro'?Number(content.pro_yearly_price):Number(content.yearly_price),displayPrice=discounted?Math.round(yearlyPrice*80)/100:yearlyPrice;
+const key=document.querySelector('#plan-select input:checked').value,plan=PLANS[key],offerAvailable=(key==='pro'||key==='premium')&&Date.now()<END,discounted=offerAvailable&&period==='yearly',yearlyPrice=key==='pro'?Number(content.pro_yearly_price):Number(content.yearly_price),displayPrice=discounted?Math.round(yearlyPrice*80)/100:yearlyPrice;
 const price=document.getElementById('plan-price'),priceNote=document.getElementById('plan-price-note'),description=document.getElementById('plan-description'),actions=document.getElementById('plan-actions'),features=document.getElementById('plan-features');
 document.getElementById('offer-title').textContent=discounted?'Founding offer · 20% off your first year':offerAvailable?'Founding offer ends 31 January':'Your selected Crease plan';
 document.getElementById('billing-toggle').hidden=key==='free'||key==='club';
