@@ -17,6 +17,33 @@ const S = { user: null, profile: null, tab: "home", checkins: [], sessions: [], 
 
 // ---------- helpers ----------
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2600); }
+function setBusy(button, busy, label) {
+  if (!button) return;
+  if (busy) {
+    button.dataset.idleText = button.textContent;
+    button.textContent = label;
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.classList.add("is-busy");
+  } else {
+    button.textContent = button.dataset.idleText || button.textContent;
+    delete button.dataset.idleText;
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    button.classList.remove("is-busy");
+  }
+}
+function installGuide() {
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (standalone || pref("installGuideDismissed", "") === "1") return "";
+  const ua = navigator.userAgent || "";
+  const instruction = /iPhone|iPad|iPod/.test(ua)
+    ? "In Safari, tap Share, then Add to Home Screen."
+    : /Android/i.test(ua)
+      ? "In Chrome, tap ⋮, then Install app or Add to Home screen."
+      : "Open your browser menu and choose Install app or Add to Home screen.";
+  return `<section class="card install-guide" aria-label="Add Crease to your home screen"><div><b>Get Crease on your home screen</b><p>${esc(instruction)}</p></div><button type="button" class="install-dismiss" data-act="dismiss-install" aria-label="Dismiss home screen instructions">×</button></section>`;
+}
 function ringSvg(frac, color, inner) {
   const r = 52, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac));
   return `<svg viewBox="0 0 130 130" aria-hidden="true"><circle cx="65" cy="65" r="${r}" stroke="#1C2320" stroke-width="12" fill="none"/>
@@ -98,7 +125,7 @@ function render() {
   if (!S.profile) return setupView(root);
   if (!S.profile.agreed_at && pref("agreed", "") !== TERMS_VERSION) return consentView(root);
   const body = { home, diary, load: loadView, gym: gymView, match: matchView, me }[S.tab]();
-  root.innerHTML = `<div class="wrap">${Store.live ? "" : '<div class="demo"><b>Demo mode.</b> Data is saved in this browser only.</div>'}${body}</div>
+  root.innerHTML = `<div class="wrap">${Store.live ? "" : '<div class="demo"><b>Demo mode.</b> Data is saved in this browser only.</div>'}${installGuide()}${body}</div>
   <nav class="tabs" aria-label="Main"><div class="in">
     ${tabBtn("home", "Home", '<path d="M3 11l9-8 9 8v10H3z"/>')}
     ${tabBtn("load", "Stats", '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', S.tab === "diary")}
@@ -3680,8 +3707,9 @@ function checkinSheet() {
   $("csave").onclick = async () => {
     if (!v.soreness || !v.energy || !v.mood) return ($("cerr").textContent = "Pick a number for soreness, energy and mood.");
     const row = { day: t, ...v }; row.readiness = readinessOf(row);
+    const b = $("csave"); setBusy(b, true, "Saving check-in…");
     try { await Store.saveCheckin(S.user.id, row); S.checkins = S.checkins.filter((x) => x.day !== t).concat([row]); closeSheet(); render(); toast("Recovery " + ((recoveryNow(row) || {}).score ?? row.readiness) + "%"); }
-    catch (x) { $("cerr").textContent = x.message || "Could not save. Try again."; }
+    catch (x) { setBusy(b, false); $("cerr").textContent = x.message || "Could not save. Try again."; }
   };
 }
 
@@ -3780,12 +3808,12 @@ function logSheet(edit, preset) {
     if (v.kind === "match") { const ll = document.querySelector('#mll [aria-pressed="true"]'), errs = [...document.querySelectorAll('#merr [aria-pressed="true"]')].map((b) => b.dataset.v), diff = ($("mdiff").value || "").trim().slice(0, 200); Object.assign(extra, { ll: ll ? ll.dataset.v : undefined, errs: errs.length ? errs : undefined, diff: diff || undefined }); }
     Object.keys(extra).forEach((k) => extra[k] === undefined && delete extra[k]);
     if (Object.keys(extra).length || (edit && edit.extra)) row.extra = Object.keys(extra).length ? extra : null;
-    const b = $("lsave"); b.disabled = true;
+    const b = $("lsave"); setBusy(b, true, edit ? "Saving changes…" : "Saving session…");
     const pend = edit ? "" : pref("pendingNote", "");
     if (pend && row.day === today()) row.went_well = ((row.went_well ? row.went_well + " · " : "") + pend).slice(0, 1000);
     const put = async (r) => { if (edit) await Store.updateSession(edit.id, r); else await Store.addSession(r); };
     try { try { await put(row); } catch (x) { if (/extra/.test(x.message || "") && row.extra !== undefined) { delete row.extra; await put(row); } else throw x; } if (!edit && pend && row.day === today()) setPref("pendingNote", ""); await refresh(); closeSheet(); render(); toast(edit ? "Entry updated" : "Saved to your diary"); }
-    catch (x) { $("lerr").textContent = x.message || "Could not save. Try again."; b.disabled = false; }
+    catch (x) { setBusy(b, false); $("lerr").textContent = x.message || "Could not save. Try again."; }
   };
 }
 
@@ -3811,6 +3839,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   const a = t.dataset.act;
+  if (a === "dismiss-install") { setPref("installGuideDismissed", "1"); t.closest(".install-guide").remove(); return; }
   if (a === "checkin") checkinSheet();
   else if (a === "log") logSheet();
   else if (a === "logmatch") logSheet(null, { kind: "match", day: t.dataset.v });
