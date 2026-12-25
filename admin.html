@@ -50,6 +50,11 @@ main{padding:28px 0 60px}
 .row{display:grid;grid-template-columns:90px minmax(0,1fr) 44px;gap:10px;align-items:center;margin-bottom:10px;font-size:14px}
 .row .b{height:12px;border-radius:6px;background:var(--s2);overflow:hidden}.row .b i{display:block;height:100%;border-radius:6px}
 .row .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.journey{display:grid;gap:14px}
+.journey-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(100px,2fr) minmax(82px,auto);gap:12px;align-items:center}
+.journey-row .b{height:14px;border-radius:8px;background:var(--s2);overflow:hidden}
+.journey-row .b i{display:block;height:100%;border-radius:8px;background:var(--lime)}
+.journey-row .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 input,select,textarea{background:var(--s2);color:var(--ink);border:1px solid var(--line);border-radius:14px;font:16px Inter,sans-serif;padding:0 14px;min-height:44px}
 textarea{padding:10px 14px;resize:vertical;width:100%}
@@ -93,6 +98,8 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   .tools>.btn{flex:1 1 130px}
   .chart{height:150px;gap:2px}
   .row{grid-template-columns:76px minmax(0,1fr) 36px;gap:7px;font-size:12px}
+  .journey-row{grid-template-columns:minmax(100px,1fr) minmax(60px,1fr) 64px;gap:8px;font-size:12px}
+  .journey-row .b{height:12px}
   #funnel .row{grid-template-columns:minmax(0,1.2fr) minmax(40px,1fr) auto!important;gap:6px}
   #fsrc{overflow-x:auto}
   #fsrc table{min-width:420px}
@@ -128,6 +135,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <main id="app" hidden>
 <section id="t-dash">
 <div class="panel" style="margin-top:0"><div class="tools"><h2 style="margin:0;flex:1">All numbers at a glance</h2><button class="btn ghost" id="refresh-numbers">Refresh numbers</button></div><div class="kpis" id="allnums"></div><p class="msg" id="numbers-updated" style="margin:10px 0 0"></p></div>
+<div class="panel" id="appjourney-panel"><h2>How far players get in the app</h2><p class="msg" style="margin:0 0 14px">Player accounts only · all-time milestone reach. Steps can happen in any order.</p><div class="journey" id="appjourney"><p class="msg">Loading app journey…</p></div></div>
 <div class="kpis" id="kpis"></div>
 <div class="kpis" id="vkpis" style="margin-top:12px"></div>
 <div class="panel" id="vmissing" hidden><h2>Visitor stats aren't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/analytics.sql</code> in your GitHub repo, and press <strong>Run</strong>. Then refresh this page.</p></div>
@@ -172,6 +180,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 <section id="t-users" hidden>
 <div class="panel" id="umissing" style="margin-top:0" hidden><h2>App users aren't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/app_admin.sql</code> in your GitHub repo, and press <strong>Run</strong>. Then refresh this page.</p></div>
+<div class="panel" id="umetricupgrade" style="margin-top:0" hidden><h2>Update app metrics</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, run the latest <code>supabase/app_admin.sql</code> from the repository, then refresh. This updates activity windows and counts actual analyses instead of free-tier usage.</p></div>
 <div id="uwrap">
 <div class="kpis" id="ukpis"></div>
 <div class="panel"><div class="tools"><label for="uq" style="position:absolute;left:-9999px">Search</label><input id="uq" type="search" placeholder="Search name, email or club"><select id="uf" aria-label="Filter"><option value="">Everyone</option><option value="player">Players</option><option value="coach">Coaches</option><option value="active">Active this week</option><option value="unconfirmed">Not confirmed</option></select></div>
@@ -244,7 +253,9 @@ const fmtNum=v=>v===null?'Loading…':v===undefined?'Unavailable':typeof v==='nu
 const fmtMoney=cents=>'A$'+(cents/100).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
 const visitorCount=visitors&&typeof visitors.visitors==='number'?visitors.visitors:visitors===null?null:undefined;
 const accounts=Array.isArray(users)?users:null;
+const appMetricsReady=accounts?accounts.every(u=>u.sessions30!==undefined&&u.analyses7!==undefined&&u.analyses30!==undefined&&typeof u.is_player==='boolean'&&typeof u.profile_complete==='boolean'&&typeof u.has_session==='boolean'&&typeof u.has_checkin==='boolean'&&typeof u.has_analysis==='boolean'):false;
 const active=accounts?accounts.filter(u=>(Number(u.sessions7)||0)>0).length:users===null?null:undefined;
+const sumAccountMetric=(field)=>accounts&&appMetricsReady?accounts.reduce((n,u)=>n+(Number(u[field])||0),0):accounts?undefined:users===null?null:undefined;
 const recentPaid=paid?paid.filter(s=>{const age=now-new Date(s.created_at).getTime();return age>=0&&age<30*day}):null;
 const recentRevenue=recentPaid?fmtMoney(recentPaid.reduce((n,s)=>n+(Number(s.amount_cents)||0),0)):sales===null?null:undefined;
 const allRevenue=paid?fmtMoney(paid.reduce((n,s)=>n+(Number(s.amount_cents)||0),0)):sales===null?null:undefined;
@@ -264,7 +275,11 @@ const metricRows=[
  [fmtNum(accounts?accounts.length:users===null?null:undefined),'App accounts','All time'],
  [fmtNum(active),'Active app users','Logged a session in the last 7 days'],
  [fmtNum(accounts?accounts.reduce((n,u)=>n+(Number(u.sessions)||0),0):users===null?null:undefined),'Training sessions','All time'],
- [fmtNum(accounts?accounts.reduce((n,u)=>n+(Number(u.analyses)||0),0):users===null?null:undefined),'AI analyses','All time'],
+ [fmtNum(accounts&&appMetricsReady?accounts.reduce((n,u)=>n+(Number(u.analyses)||0),0):accounts?undefined:users===null?null:undefined),'AI analyses','All time · actual analysis records'],
+ [fmtNum(sumAccountMetric('sessions7')),'Training sessions','Last 7 days'],
+ [fmtNum(sumAccountMetric('sessions30')),'Training sessions','Last 30 days'],
+ [fmtNum(sumAccountMetric('analyses7')),'AI analyses','Last 7 days'],
+ [fmtNum(sumAccountMetric('analyses30')),'AI analyses','Last 30 days'],
  [fmtNum(Array.isArray(codes)?codes.filter(c=>c.active).length:codes===null?null:undefined),'Active sponsored codes',''],
  [fmtNum(codes===null?null:codes===undefined?undefined:rows.filter(r=>r.ref_code).length),'Code referrals','Waitlist sign-ups'],
  [fmtNum(viewCount),'Page views','Last 30 days'],
@@ -275,6 +290,14 @@ const metricRows=[
  [fmtNum(activeShare),'Weekly active app users','Share of app accounts']
 ];
 $('allnums').innerHTML=metricRows.map(([v,l,d])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div>${d?`<div class="d" style="color:var(--mut)">${esc(d)}</div>`:''}</div>`).join('');
+if(users===null)$('appjourney').innerHTML='<p class="msg">Loading app journey…</p>';
+else if(!accounts)$('appjourney').innerHTML='<p class="msg">App journey data is unavailable.</p>';
+else if(!appMetricsReady)$('appjourney').innerHTML='<p class="msg">Run the latest <code>supabase/app_admin.sql</code> in Supabase to enable app journey milestones.</p>';
+else{
+ const players=accounts.filter(u=>u.is_player),total=players.length;
+ const stages=[['Player accounts',total],['Completed profile',players.filter(u=>u.profile_complete).length],['Logged a training session',players.filter(u=>u.has_session).length],['Submitted a recovery check-in',players.filter(u=>u.has_checkin).length],['Ran a video analysis',players.filter(u=>u.has_analysis).length]];
+ $('appjourney').innerHTML=stages.map(([label,count])=>{const pct=total?Math.round(count/total*100):0;return `<div class="journey-row"><span>${esc(label)}</span><span class="b" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="n">${count.toLocaleString('en-AU')} · ${pct}%</span></div>`}).join('');
+}
 }
 
 // ---------- tabs ----------
@@ -359,13 +382,16 @@ function usersView(){
 overviewData.users=Array.isArray(users)?users:users===null?null:undefined;renderOverview();
 if(users&&users.missing){$('umissing').hidden=false;$('uwrap').hidden=true;return}
 $('umissing').hidden=true;$('uwrap').hidden=false;
+const metricSchemaReady=users.length===0||users.every(u=>u.sessions30!==undefined&&u.analyses7!==undefined&&u.analyses30!==undefined&&typeof u.is_player==='boolean'&&typeof u.profile_complete==='boolean'&&typeof u.has_session==='boolean'&&typeof u.has_checkin==='boolean'&&typeof u.has_analysis==='boolean');
+$('umetricupgrade').hidden=metricSchemaReady;
 const now=Date.now(),day=864e5,wk=users.filter(u=>now-new Date(u.created_at)<7*day).length,act=users.filter(u=>u.sessions7>0).length,coaches=users.filter(u=>u.role==='coach').length;
-$('ukpis').innerHTML=[[users.length,'App accounts',wk+' new this week'],[act,'Active this week','logged a session in the last 7 days'],[coaches,'Coaches',''],[users.reduce((a,u)=>a+(u.analyses||0),0),'Bowling analyses run','']].map(([v,l,d])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div>${d?`<div class="d" style="color:var(--mut)">${esc(d)}</div>`:''}</div>`).join('');
+const sum=field=>metricSchemaReady?users.reduce((n,u)=>n+(Number(u[field])||0),0):'Unavailable';
+$('ukpis').innerHTML=[[users.length,'App accounts',wk+' new this week'],[act,'Active this week','users with a training session in the last 7 days'],[coaches,'Coaches',''],[sum('sessions7'),'Training sessions','Last 7 days'],[sum('sessions30'),'Training sessions','Last 30 days'],[sum('analyses'),'AI analyses run','All time · actual analysis records'],[sum('analyses30'),'AI analyses run','Last 30 days']].map(([v,l,d])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div>${d?`<div class="d" style="color:var(--mut)">${esc(d)}</div>`:''}</div>`).join('');
 const q=$('uq').value.trim().toLowerCase(),f=$('uf').value;
 const list=users.filter(u=>(!q||[u.name,u.email,u.club].join(' ').toLowerCase().includes(q))&&(!f||(f==='active'?u.sessions7>0:f==='unconfirmed'?!u.confirmed:(u.role||'player')===f)));
 $('ucount').textContent=list.length+' of '+users.length+' accounts';
 const last=u=>u.last_day?fmtDate(u.last_day+'T12:00:00'):(u.last_sign_in_at?'Signed in '+fmtDate(u.last_sign_in_at):'—');
-$('urows').innerHTML=list.length?list.map(u=>`<tr><td>${esc(u.name||'(no profile yet)')}${u.confirmed?'':' <span class="msg">· email not confirmed</span>'}</td><td class="hide-s" style="overflow-wrap:anywhere">${esc(u.email)}</td><td><span class="pill" style="background:${ROLE_U[u.role]||'#9AA59F'}">${esc(u.role||'—')}</span></td><td class="hide-s">${esc(u.club||'')}</td><td class="num">${u.sessions||0}</td><td class="num hide-s">${u.analyses||0}</td><td class="num">${esc(last(u))}</td><td class="num hide-s">${esc(fmtDate(u.created_at))}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No app accounts yet.</td></tr>'}
+$('urows').innerHTML=list.length?list.map(u=>`<tr><td>${esc(u.name||'(no profile yet)')}${u.confirmed?'':' <span class="msg">· email not confirmed</span>'}</td><td class="hide-s" style="overflow-wrap:anywhere">${esc(u.email)}</td><td><span class="pill" style="background:${ROLE_U[u.role]||'#9AA59F'}">${esc(u.role||'—')}</span></td><td class="hide-s">${esc(u.club||'')}</td><td class="num">${u.sessions||0}</td><td class="num hide-s">${metricSchemaReady?u.analyses||0:'—'}</td><td class="num">${esc(last(u))}</td><td class="num hide-s">${esc(fmtDate(u.created_at))}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No app accounts yet.</td></tr>'}
 async function loadUsers(){try{users=await Crease.appUsers()}catch(x){users=undefined;overviewData.users=undefined;renderOverview();$('umissing').hidden=false;$('umissing').querySelector('h2').textContent='Could not load app users';$('uwrap').hidden=true;return}usersView()}
 $('uq').addEventListener('input',usersView);$('uf').addEventListener('change',usersView);
 
