@@ -64,6 +64,7 @@ A phone web app at `creasecricket.app/app/`: sign in, daily readiness check-in, 
 1. **SQL Editor**: run `supabase/app.sql` (profiles, check-ins and sessions; each player can only see their own).
 2. **Authentication → URL Configuration**: Site URL `https://creasecricket.app/app/`, and add `https://creasecricket.app/**` to Redirect URLs, so confirm and reset-password links open the app.
 3. Supabase's built-in email sender only allows a few emails an hour. Before inviting lots of players, set **Authentication → Emails → SMTP** to Resend (host `smtp.resend.com`, port 465, user `resend`, password = a Resend API key, sender `hello@creasecricket.app`).
+4. After running the app feature SQL files that add profile columns, run `supabase/profile_security.sql`. This removes broad profile-update rights while keeping user-editable fields working. Re-run it after adding future profile columns.
 
 ## Before launch
 - Add a privacy policy page (you're collecting emails; under-18s will sign up).
@@ -71,9 +72,9 @@ A phone web app at `creasecricket.app/app/`: sign in, daily readiness check-in, 
 
 ## Stripe sales (admin Sales tab)
 
-1. **SQL Editor**: paste `supabase/stripe_sales.sql`, press **Run**.
+1. **SQL Editor**: run `supabase/premium.sql` if it has not been run, then paste `supabase/stripe_sales.sql` and press **Run**. Re-run `supabase/profile_security.sql` afterwards if you add profile columns.
 2. **Edge Functions → Deploy a new function → Via editor**, name it `stripe-webhook`, paste `supabase/functions/stripe-webhook/index.ts`, deploy. In its settings turn **Enforce JWT verification** off.
-3. **Stripe → Developers → Webhooks → Add endpoint**: URL `https://ohiettgkfpmjbusvnrmw.supabase.co/functions/v1/stripe-webhook`, events `checkout.session.completed` and `charge.refunded`. Copy the **Signing secret** (starts `whsec_`).
+3. **Stripe → Developers → Webhooks → Add endpoint**: URL `https://ohiettgkfpmjbusvnrmw.supabase.co/functions/v1/stripe-webhook`, events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` and `charge.refunded`. Copy the **Signing secret** (starts `whsec_`).
 4. **Supabase → Edge Functions → Secrets**: add `STRIPE_WEBHOOK_SECRET` = that signing secret. (Paste it yourself; never send it to anyone.)
 
-Every paid pre-order then shows on the admin page's Sales tab (totals, last 30 days, buyer list, copy emails, CSV). Premium buyers who paid from inside the app get Premium switched on automatically.
+Every paid pre-order then shows on the admin page's Sales tab (totals, last 30 days, buyer list, copy emails, CSV). Premium access is based on an active Stripe subscription, a non-refunded one-off Premium purchase, or an admin gift; recurring access ends when the subscription is canceled, expires, or is refunded. The migration preserves manually gifted flags for accounts without a linked Premium purchase. Review accounts that have both a gift and a Premium purchase. Existing recurring purchase rows start without a current subscription status; reconcile them against Stripe before relying on the new entitlement check, since unverified subscriptions are conservatively not granted access.

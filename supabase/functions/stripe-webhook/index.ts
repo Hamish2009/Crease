@@ -43,12 +43,18 @@ Deno.serve(async (req) => {
       const row = { id: o.id, created_at: new Date((o.created ?? Date.now() / 1000) * 1000).toISOString(),
         email: o.customer_details?.email ?? o.customer_email ?? null, name: o.customer_details?.name ?? null,
         plan, billing, amount_cents: Number(o.amount_total ?? 0), discount_cents: Number(o.total_details?.amount_discount ?? 0),
-        currency: String(o.currency ?? "aud"), user_id: null as string | null, payment_intent: o.payment_intent ?? null, subscription: o.subscription ?? null };
+        currency: String(o.currency ?? "aud"), user_id: null as string | null, payment_intent: o.payment_intent ?? null,
+        subscription: o.subscription ? String(o.subscription) : null,
+        subscription_status: o.mode === "subscription" ? "active" : null };
       if (uid) { const { data } = await db.from("profiles").select("id").eq("id", uid).maybeSingle(); if (data) row.user_id = uid; }
       const { error } = await db.from("purchases").upsert(row, { onConflict: "id" }); if (error) throw error;
-      if (row.user_id && plan === "premium") await db.from("profiles").update({ premium: true }).eq("id", row.user_id);
+    } else if ((ev.type === "customer.subscription.created" || ev.type === "customer.subscription.updated" || ev.type === "customer.subscription.deleted") && o.id) {
+      const status = ev.type === "customer.subscription.deleted" ? "canceled" : String(o.status ?? "unknown");
+      const { error } = await db.from("purchases").update({ subscription_status: status }).eq("subscription", String(o.id));
+      if (error) throw error;
     } else if (ev.type === "charge.refunded" && o.payment_intent) {
-      await db.from("purchases").update({ status: "refunded" }).eq("payment_intent", o.payment_intent);
+      const { error } = await db.from("purchases").update({ status: "refunded" }).eq("payment_intent", o.payment_intent);
+      if (error) throw error;
     }
   } catch (e) { console.error(e); return new Response("error", { status: 500 }); }
   return new Response("ok");

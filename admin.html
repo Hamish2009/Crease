@@ -105,6 +105,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 <main id="app" hidden>
 <section id="t-dash">
+<div class="panel" style="margin-top:0"><div class="tools"><h2 style="margin:0;flex:1">All numbers at a glance</h2><button class="btn ghost" id="refresh-numbers">Refresh numbers</button></div><div class="kpis" id="allnums"></div><p class="msg" id="numbers-updated" style="margin:10px 0 0"></p></div>
 <div class="kpis" id="kpis"></div>
 <div class="kpis" id="vkpis" style="margin-top:12px"></div>
 <div class="panel" id="vmissing" hidden><h2>Visitor stats aren't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/analytics.sql</code> in your GitHub repo, and press <strong>Run</strong>. Then refresh this page.</p></div>
@@ -212,6 +213,31 @@ const ROLE_C={player:'#C8F031',parent:'#F5C451',coach:'#6EA8FF',club:'#A9C8FF'};
 const dayKey=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const fmtDate=d=>new Date(d).toLocaleDateString('en-AU',{day:'numeric',month:'short'});
 let rows=[],content=null;
+let overviewData={visitors:null,sales:null,users:null,codes:null};
+function renderOverview(){
+const now=Date.now(),day=864e5,range=rows.filter(r=>now-new Date(r.created_at)<30*day);
+const visitors=overviewData.visitors,sales=overviewData.sales,users=overviewData.users,codes=overviewData.codes;
+const paid=Array.isArray(sales)?sales.filter(s=>s.status!=='refunded'):null;
+const fmtNum=v=>v===null?'Loading…':v===undefined?'Unavailable':typeof v==='number'?v.toLocaleString('en-AU'):v;
+const visitorCount=visitors&&typeof visitors.visitors==='number'?visitors.visitors:visitors===null?null:undefined;
+const accounts=Array.isArray(users)?users:null;
+const active=accounts?accounts.filter(u=>(Number(u.sessions7)||0)>0).length:users===null?null:undefined;
+const metricRows=[
+ [fmtNum(rows.length),'Waitlist sign-ups','All time'],
+ [fmtNum(range.length),'New sign-ups','Last 30 days'],
+ [fmtNum(visitorCount),'Website visitors','Last 30 days'],
+ [fmtNum(visitorCount===null?null:visitorCount===undefined?undefined:visitorCount?Number((range.length/visitorCount*100).toFixed(1)):0)+'%','Visitor conversion','New sign-ups ÷ visitors'],
+ [fmtNum(paid?paid.reduce((n,s)=>n+(Number(s.amount_cents)||0),0)/100:sales===null?null:undefined),'Sales received','A$ · excludes refunds'],
+ [fmtNum(paid?paid.length:sales===null?null:undefined),'Paid orders','All time'],
+ [fmtNum(accounts?accounts.length:users===null?null:undefined),'App accounts','All time'],
+ [fmtNum(active),'Active app users','Logged a session in the last 7 days'],
+ [fmtNum(accounts?accounts.reduce((n,u)=>n+(Number(u.sessions)||0),0):users===null?null:undefined),'Training sessions','All time'],
+ [fmtNum(accounts?accounts.reduce((n,u)=>n+(Number(u.analyses)||0),0):users===null?null:undefined),'AI analyses','All time'],
+ [fmtNum(Array.isArray(codes)?codes.filter(c=>c.active).length:codes===null?null:undefined),'Active sponsored codes',''],
+ [fmtNum(codes===null?null:codes===undefined?undefined:rows.filter(r=>r.ref_code).length),'Code referrals','Waitlist sign-ups']
+];
+$('allnums').innerHTML=metricRows.map(([v,l,d])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div>${d?`<div class="d" style="color:var(--mut)">${esc(d)}</div>`:''}</div>`).join('');
+}
 
 // ---------- tabs ----------
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -227,6 +253,7 @@ const w1=inLast(0,7),w0=inLast(7,14),ch=w0?Math.round((w1-w0)/w0*100):null;
 const left=Math.max(0,lim-rows.length),proj=Math.min(rows.length,lim)*fp;
 const K=[[rows.length.toLocaleString('en-AU'),'Total sign-ups',''],[w1,'Last 7 days',ch===null?'':(ch>=0?'▲ ':'▼ ')+Math.abs(ch)+'% vs the week before',ch!==null&&ch<0?'var(--coral)':'var(--lime)'],[left.toLocaleString('en-AU'),'Founding spots left','of '+lim,'var(--mut)'],['A$'+proj.toLocaleString('en-AU'),'Projected founding revenue','if every founding spot converts at A$'+fp,'var(--mut)']];
 $('kpis').innerHTML=K.map(([v,l,d,c])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div>${d?`<div class="d" style="color:${c}">${esc(d)}</div>`:''}</div>`).join('');
+renderOverview();
 const days=[];for(let i=29;i>=0;i--){const d=new Date(now-i*day);days.push({k:dayKey(d),d,n:0})}
 const idx=Object.fromEntries(days.map((x,i)=>[x.k,i]));for(const r of rows){const i=idx[dayKey(r.created_at)];if(i!==undefined)days[i].n++}
 const mx=Math.max(1,...days.map(x=>x.n));
@@ -241,6 +268,7 @@ $('clubs').innerHTML=bars(cnt('club').slice(0,8),()=> 'var(--sky)');
 // ---------- visitors ----------
 const SRC_C={instagram:'#C8F031',tiktok:'#A9C8FF',facebook:'#6EA8FF',direct:'#9AA59F',google:'#F5C451'};
 function visitors(v){
+overviewData.visitors=v&&!v.missing?v:v?undefined:null;renderOverview();
 if(!v||v.missing){$('vmissing').hidden=false;for(const id of['vpanel','vtwo','vkpis'])$(id).hidden=true;return}
 $('vmissing').hidden=true;for(const id of['vpanel','vtwo','vkpis'])$(id).hidden=false;
 const day=864e5,now=new Date(),signed30=rows.filter(r=>now-new Date(r.created_at)<30*day).length;
@@ -267,7 +295,7 @@ const bs=f.by_source||[];
 $('fsrc').innerHTML=bs.length?`<table style="width:100%;font-size:14px;border-collapse:collapse"><tr style="color:var(--mut);text-align:left"><th>Source</th><th>Visitors</th><th>Prices</th><th>Stripe</th><th>Paid</th></tr>${bs.map(x=>`<tr><td>${esc(x.source)}</td><td>${+x.visitors||0}</td><td>${+x.pricing||0}</td><td>${+x.plan_click||0}</td><td>${+x.paid||0}</td></tr>`).join('')}</table>`:'<p class="empty">No visits yet.</p>';
 }
 async function loadFunnel(){try{funnel(await Crease.funnelStats(30))}catch(x){$('fpanel').hidden=true;$('fmissing').hidden=false;$('fmissing').querySelector('h2').textContent='Could not load the funnel'}}
-async function loadVisitors(){try{visitors(await Crease.viewStats(30))}catch(x){$('vmissing').hidden=false;$('vmissing').querySelector('h2').textContent='Could not load visitor stats';for(const id of['vpanel','vtwo','vkpis'])$(id).hidden=true}}
+async function loadVisitors(){try{visitors(await Crease.viewStats(30))}catch(x){overviewData.visitors=undefined;renderOverview();$('vmissing').hidden=false;$('vmissing').querySelector('h2').textContent='Could not load visitor stats';for(const id of['vpanel','vtwo','vkpis'])$(id).hidden=true}}
 
 // ---------- waitlist ----------
 function filtered(){const q=$('q').value.trim().toLowerCase(),rf=$('rf').value;return rows.filter(r=>(!rf||r.role===rf)&&(!q||(r.email+' '+(r.club||'')+' '+(r.ref_code||'')).toLowerCase().includes(q)))}
@@ -290,6 +318,7 @@ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{t
 let users=[];
 const ROLE_U={player:'#C8F031',coach:'#6EA8FF'};
 function usersView(){
+overviewData.users=Array.isArray(users)?users:users===null?null:undefined;renderOverview();
 if(users&&users.missing){$('umissing').hidden=false;$('uwrap').hidden=true;return}
 $('umissing').hidden=true;$('uwrap').hidden=false;
 const now=Date.now(),day=864e5,wk=users.filter(u=>now-new Date(u.created_at)<7*day).length,act=users.filter(u=>u.sessions7>0).length,coaches=users.filter(u=>u.role==='coach').length;
@@ -299,13 +328,14 @@ const list=users.filter(u=>(!q||[u.name,u.email,u.club].join(' ').toLowerCase().
 $('ucount').textContent=list.length+' of '+users.length+' accounts';
 const last=u=>u.last_day?fmtDate(u.last_day+'T12:00:00'):(u.last_sign_in_at?'Signed in '+fmtDate(u.last_sign_in_at):'—');
 $('urows').innerHTML=list.length?list.map(u=>`<tr><td>${esc(u.name||'(no profile yet)')}${u.confirmed?'':' <span class="msg">· email not confirmed</span>'}</td><td class="hide-s" style="overflow-wrap:anywhere">${esc(u.email)}</td><td><span class="pill" style="background:${ROLE_U[u.role]||'#9AA59F'}">${esc(u.role||'—')}</span></td><td class="hide-s">${esc(u.club||'')}</td><td class="num">${u.sessions||0}</td><td class="num hide-s">${u.analyses||0}</td><td class="num">${esc(last(u))}</td><td class="num hide-s">${esc(fmtDate(u.created_at))}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No app accounts yet.</td></tr>'}
-async function loadUsers(){try{users=await Crease.appUsers()}catch(x){users=[]}usersView()}
+async function loadUsers(){try{users=await Crease.appUsers()}catch(x){users=undefined;overviewData.users=undefined;renderOverview();$('umissing').hidden=false;$('umissing').querySelector('h2').textContent='Could not load app users';$('uwrap').hidden=true;return}usersView()}
 $('uq').addEventListener('input',usersView);$('uf').addEventListener('change',usersView);
 
 // ---------- sales (Stripe) ----------
 let sales=[];
 const money=c=>'A$'+(c/100).toLocaleString('en-AU',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2});
 function salesView(){
+overviewData.sales=Array.isArray(sales)?sales:sales===null?null:undefined;renderOverview();
 if(sales&&sales.missing){$('smissing').hidden=false;$('swrap').hidden=true;return}
 $('smissing').hidden=true;$('swrap').hidden=false;
 const paid=sales.filter(s=>s.status!=='refunded'),sum=a=>a.reduce((t,s)=>t+(s.amount_cents||0),0);
@@ -320,7 +350,7 @@ $('schart').innerHTML=days.map(d=>`<div class="c" tabindex="0"><span>${esc(fmtDa
 $('saxis').innerHTML=`<span>${esc(fmtDate(days[0]+'T12:00:00'))}</span><span>Today</span>`;
 $('scount').textContent=sales.length?sales.length+' pre-order'+(sales.length===1?'':'s'):'';
 $('srows').innerHTML=sales.length?sales.map(s=>`<tr style="${s.status==='refunded'?'opacity:.5;text-decoration:line-through':''}"><td>${esc(s.name||s.email||'—')}</td><td class="hide-s" style="overflow-wrap:anywhere">${esc(s.email||'')}</td><td>${esc((s.plan||'other')[0].toUpperCase()+(s.plan||'other').slice(1))} <span class="msg">${esc(s.billing||'')}</span></td><td class="num">${esc(money(s.amount_cents||0))}</td><td class="num hide-s">${esc(fmtDate(s.created_at))}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">No sales yet. They show here the moment someone pays.</td></tr>'}
-async function loadSales(){try{sales=await Crease.sales()}catch(x){sales=[]}salesView()}
+async function loadSales(){try{sales=await Crease.sales()}catch(x){sales=undefined;overviewData.sales=undefined;renderOverview();$('smissing').hidden=false;$('smissing').querySelector('h2').textContent='Could not load sales';$('swrap').hidden=true;return}salesView()}
 $('scopy').onclick=async()=>{const em=[...new Set(sales.filter(s=>s.status!=='refunded'&&s.email).map(s=>s.email))].join(', ');try{await navigator.clipboard.writeText(em);$('scopy').textContent='Copied '+em.split(', ').filter(Boolean).length}catch(x){$('scopy').textContent='Could not copy'}setTimeout(()=>$('scopy').textContent='Copy buyer emails',2500)};
 $('scsv').onclick=()=>{const h=['date','name','email','plan','billing','paid_aud','discount_aud','status'],q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 const csv=[h.join(',')].concat(sales.map(s=>[s.created_at,s.name,s.email,s.plan,s.billing,(s.amount_cents||0)/100,(s.discount_cents||0)/100,s.status].map(q).join(','))).join('\n');
@@ -330,13 +360,14 @@ const u=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const l=document.
 let codes=[];
 const SITE='https://creasecricket.app/';
 function codesView(){
+overviewData.codes=Array.isArray(codes)?codes:codes===null?null:undefined;renderOverview();
 if(codes&&codes.missing){$('pmissing').hidden=false;$('pwrap').hidden=true;return}
 $('pmissing').hidden=true;$('pwrap').hidden=false;
 const used={};for(const r of rows)if(r.ref_code)used[r.ref_code]=(used[r.ref_code]||0)+1;
 const total=Object.values(used).reduce((a,b)=>a+b,0),top=codes.slice().sort((a,b)=>(used[b.code]||0)-(used[a.code]||0))[0];
 $('pkpis').innerHTML=[[codes.filter(c=>c.active).length,'Active codes',''],[total,'Sign-ups from codes',rows.length?Math.round(total/rows.length*100)+'% of all sign-ups':''],[top&&used[top.code]?top.code:'—','Top code',top&&used[top.code]?used[top.code]+' sign-ups':'none yet']].map(([v,l,d])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div>${d?`<div class="d" style="color:var(--mut)">${esc(d)}</div>`:''}</div>`).join('');
 $('prows').innerHTML=codes.length?codes.map(c=>`<tr style="${c.active?'':'opacity:.5'}"><td><strong>${esc(c.code)}</strong>${c.active?'':' <span class="msg">(paused)</span>'}</td><td>${esc(c.player_name)}</td><td class="num">${Number(c.discount_pct)}%</td><td class="num">${used[c.code]||0}</td><td class="hide-s"><button class="btn ghost" style="min-height:36px" data-copy="${esc(c.code)}">Copy link</button></td><td style="white-space:nowrap"><button class="btn ghost" style="min-height:36px" data-toggle="${esc(c.code)}">${c.active?'Pause':'Resume'}</button><button class="x" data-del="${esc(c.code)}" aria-label="Delete ${esc(c.code)}">×</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No codes yet. Add your first sponsored player above.</td></tr>'}
-async function loadCodes(){try{codes=await Crease.listCodes()}catch(x){codes=[]}codesView()}
+async function loadCodes(){try{codes=await Crease.listCodes()}catch(x){codes=undefined;overviewData.codes=undefined;renderOverview();$('pmissing').hidden=false;$('pmissing').querySelector('h2').textContent='Could not load sponsored codes';$('pwrap').hidden=true;return}codesView()}
 $('pf').addEventListener('submit',async e=>{e.preventDefault();const f=$('pf'),c={player_name:f.player_name.value,code:f.code.value.trim().toUpperCase(),discount_pct:f.discount_pct.value};
 if(!/^[A-Z0-9]{3,20}$/.test(c.code)){$('pmsg').textContent='Codes can only use letters and numbers (3 to 20).';return}
 if(codes.some(x=>x.code===c.code)){$('pmsg').textContent=c.code+' already exists.';return}
@@ -363,9 +394,12 @@ try{await Crease.saveContent(o);content={...content,...o};$('cmsg').textContent=
 // ---------- start ----------
 async function load(){
 $('login').hidden=true;$('app').hidden=false;$('tabs').hidden=false;$('out').hidden=Crease.live?false:true;$('demo').hidden=Crease.live;
+overviewData={visitors:null,sales:null,users:null,codes:null};renderOverview();
 try{[rows,content]=await Promise.all([Crease.listWaitlist(),Crease.getContent()])}catch(x){$('app').innerHTML='<p class="empty">Could not load data: '+esc(x.message||'')+'</p>';return}
-dash();list();fillContent();loadVisitors();loadFunnel();loadCodes();loadUsers();loadSales();
+dash();list();fillContent();await Promise.all([loadVisitors(),loadFunnel(),loadCodes(),loadUsers(),loadSales()]);
+$('numbers-updated').textContent='Updated '+new Date().toLocaleString('en-AU',{dateStyle:'medium',timeStyle:'short'});
 const t=location.hash.slice(1);const b=$('tabs').querySelector(`[data-t="${['dash','sales','list','users','codes','content'].includes(t)?t:'dash'}"]`);b.click()}
+$('refresh-numbers').addEventListener('click',async()=>{const b=$('refresh-numbers');b.disabled=true;b.textContent='Refreshing…';try{await load()}finally{const button=$('refresh-numbers');if(button){button.disabled=false;button.textContent='Refresh numbers'}}});
 async function start(){
 if(window.Crease&&Crease.markAdminBrowser)Crease.markAdminBrowser();
 if(!window.Crease){document.body.insertAdjacentHTML('beforeend','<p class="empty">data.js did not load.</p>');return}

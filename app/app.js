@@ -13,7 +13,7 @@ const MOODS = [["😣", "Rough"], ["😕", "Meh"], ["🙂", "OK"], ["😀", "Goo
 const KINDS = { nets: ["Nets", "#C8F031"], match: ["Match", "#F5C451"], gym: ["Gym", "#6EA8FF"], fielding: ["Fielding", "#A9C8FF"], other: ["Other", "#9AA59F"] };
 const SKILLS = ["batter", "fast bowler", "spin bowler", "all-rounder", "keeper"];
 const DEFAULT_TARGET = { "fast bowler": 30, "spin bowler": 35, "all-rounder": 25, batter: 10, keeper: 5 };
-const S = { user: null, profile: null, tab: "home", checkins: [], sessions: [], workouts: [], loaded: false };
+const S = { user: null, profile: null, tab: "home", checkins: [], sessions: [], workouts: [], loaded: false, onboardingOpen: false };
 
 // ---------- helpers ----------
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2600); }
@@ -133,6 +133,7 @@ function render() {
     ${tabBtn("match", "Match", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>')}
     ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}
   </div></nav>`;
+  maybeShowWelcome();
   if (S.tab === "me") { notifCard().catch(() => {}); stravaCard().catch(() => {}); parentCard().catch(() => {}); }
   if (S.tab === "home") setTimeout(loadParty, 450);
   if ($("gday")) $("gday").onchange = (ev) => { setPref("gameday", ev.target.value); render(); };
@@ -218,7 +219,7 @@ function authView(root) {
         catch (x) { if (/not confirmed/i.test(x.message || "")) { await Store.resendCode(em).catch(() => {}); return codeView(root, em, pw); } throw x; }
         await boot();
       }
-      else if (up) { const r = await Store.signUp(em, pw, meta); if (r.confirmed) await boot(); else return codeView(root, em, pw); }
+      else if (up) { const r = await Store.signUp(em, pw, meta); setPref("signupOnboarding", em.toLowerCase()); if (r.confirmed) await boot(); else return codeView(root, em, pw); }
       else { await Store.resetPassword(em); er.style.color = "var(--lime)"; er.textContent = "If that email has an account, a reset link is on its way."; }
     } catch (x) { er.textContent = /Invalid login/i.test(x.message || "") ? "Wrong email or password." : /Database error saving/i.test(x.message || "") ? "There's already an account with that email (or one very like it). Sign in instead." : (x.message || "Something went wrong. Try again."); }
     b.disabled = false;
@@ -3672,7 +3673,7 @@ function hideUploadLoading() {
   if ($("upload-loading-bar")) $("upload-loading-bar").style.width = "2%";
 }
 function openSheet(html) { $("sheet-body").innerHTML = html; $("sheet").hidden = false; const f = $("sheet-body").querySelector("input,button"); if (f) f.focus(); }
-function closeSheet() { hideUploadLoading(); if (S.csRec) { try { S.csRec.abort(); } catch (x) {} S.csRec = null; } if (S.liveStop) { try { S.liveStop(); } catch (x) {} S.liveStop = null; } $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
+function closeSheet() { if (S.onboardingOpen) finishWelcome(); hideUploadLoading(); if (S.csRec) { try { S.csRec.abort(); } catch (x) {} S.csRec = null; } if (S.liveStop) { try { S.liveStop(); } catch (x) {} S.liveStop = null; } $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
 const scale = (id, n, v) => `<div class="scale${n === 10 ? " ten" : ""}" id="${id}">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${v === i + 1}">${i + 1}</button>`).join("")}</div>`;
 function wireScale(id, set) { document.querySelectorAll(`#${id} .chip`).forEach((b) => (b.onclick = () => { set(Number(b.dataset.v)); document.querySelectorAll(`#${id} .chip`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); })); }
 
@@ -4002,6 +4003,38 @@ const bootStart = Date.now();
 function hideSplash() {
   const sp = $("splash"); if (!sp || sp.dataset.gone) return; sp.dataset.gone = "1";
   setTimeout(() => { sp.classList.add("out"); setTimeout(() => sp.remove(), 400); }, Math.max(0, 700 - (Date.now() - bootStart)));
+}
+function maybeShowWelcome() {
+  const email = String(S.user && S.user.email || "").toLowerCase();
+  const pending = pref("signupOnboarding", "").toLowerCase();
+  const done = S.user && pref("onboardingDone-" + S.user.id, "") === "1";
+  if (!email || pending !== email || done || S.onboardingOpen) return;
+  S.onboardingOpen = true;
+  setTimeout(() => {
+    if (!S.user || !S.profile || $("sheet").hidden === false) return;
+    welcomeSheet();
+  }, 0);
+}
+function finishWelcome() {
+  if (S.user) setPref("onboardingDone-" + S.user.id, "1");
+  setPref("signupOnboarding", "");
+  S.onboardingOpen = false;
+}
+function welcomeSheet() {
+  const coach = S.profile.role === "coach";
+  const steps = coach
+    ? [["1", "Create a squad", "Make your squad and share its join code with your players."], ["2", "Plan training", "Add a session and send updates to the whole squad."], ["3", "Review team load", "Check bowling workload while players keep their private diary private."]]
+    : [["1", "Check in today", "Track sleep, energy and soreness to see your recovery."], ["2", "Log training", "Tap + after nets, a match or a gym session to build your diary."], ["3", "Get feedback", "Film a ball with AI Coach, then use Stats to follow your bowling load."]];
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Welcome to Crease, ${esc(S.profile.name.split(" ")[0])}!</h2><button class="close" data-close aria-label="Close">×</button></div>
+    <p class="soft" style="margin:0 0 16px">Here are three simple things to get started:</p>
+    ${steps.map(([n, title, text]) => `<div style="display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--s2)"><b style="flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--lime);color:#000">${n}</b><div><b>${title}</b><p class="soft" style="margin:3px 0 0;font-size:14px">${text}</p></div></div>`).join("")}
+    <button class="btn" id="welcome-start" style="margin-top:14px">${coach ? "Create my first squad" : "Start with today's check-in"}</button>
+    <button class="btn ghost" id="welcome-later" style="margin-top:8px">I'll explore on my own</button>`);
+  $("welcome-start").onclick = () => {
+    finishWelcome(); closeSheet();
+    if (coach) newSquadSheet(); else checkinSheet();
+  };
+  $("welcome-later").onclick = () => { finishWelcome(); closeSheet(); };
 }
 async function boot() {
   try {
