@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="../logo.svg">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="app.css?v=131">
+<link rel="stylesheet" href="app.css?v=132">
 </head>
 <body>
 <div id="splash" aria-label="Loading Crease" role="status">
@@ -22,6 +22,21 @@
 <div id="root" aria-live="polite"></div>
 <div id="sheet" class="sheet" hidden><div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div id="sheet-body"></div></div></div>
 <div id="toast" class="toast" role="status" hidden></div>
+<div id="upload-loading" class="upload-loading" role="status" aria-live="polite" aria-label="Processing video" hidden>
+  <div class="upload-loading-card">
+    <svg class="upload-loader" width="88" height="88" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="8" fill="none"/>
+      <circle class="upload-spin" cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="72 252"/>
+      <rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/>
+      <rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/>
+      <rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/>
+    </svg>
+    <h2 id="upload-loading-title">Analysing your video</h2>
+    <p id="upload-loading-status">Preparing your clip…</p>
+    <div class="upload-progress" aria-hidden="true"><i id="upload-loading-bar"></i></div>
+    <p class="upload-loading-note">Your video stays on this phone. Keep the screen open.</p>
+  </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../config.js"></script>
 <script src="store.js?v=130"></script>
@@ -30,7 +45,7 @@
 <script src="replay3d.js?v=130"></script>
 <script src="hawk.js?v=130"></script>
 <script src="pros.js?v=130"></script>
-<script src="app.js?v=131"></script>
+<script src="app.js?v=132"></script>
 <script type="module" src="analyse.js?v=130"></script>
 </body>
 </html>

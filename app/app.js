@@ -1483,19 +1483,25 @@ async function analyseSheet() {
     const h = $("anh").value; if (h) setPref("height", h);
     const net = $("annet").checked; setPref("anNet", net ? "1" : ""); if (net) setPref("cpNet", "1");
     const body = $("an-body");
+    showUploadLoading("Analysing your action", "Opening your clip…");
     body.innerHTML = `<div class="card" style="background:var(--s1);text-align:center"><p id="anp" class="soft" style="margin:0 0 12px">Starting…</p>
       <div style="height:10px;border-radius:5px;background:var(--s2);overflow:hidden"><i id="anbar" style="display:block;height:100%;width:2%;background:var(--lime);transition:width .2s"></i></div>
       <p class="note" style="margin:12px 0 0">Keep this screen open. The first time takes longer while body tracking downloads.</p></div>`;
-    if (!window.Analyse) { body.innerHTML = '<p class="err">Analysis is still loading. Close this and try again in a few seconds.</p>'; return; }
+    if (!window.Analyse) { hideUploadLoading(); body.innerHTML = '<p class="err">Analysis is still loading. Close this and try again in a few seconds.</p>'; return; }
     try {
       const pickPerson = (img, n) => new Promise((resolve) => {
         const keep = body.innerHTML;
+        hideUploadLoading();
         body.innerHTML = `<h2 style="font-size:20px;margin-bottom:8px">Which one is you?</h2><p class="soft" style="margin:0 0 10px">There's more than one person in the clip. Tap the ${mode === "bat" ? "batter" : "bowler"}'s number.</p>
         <img src="${img}" alt="Video frame with each person numbered" style="width:100%;border-radius:16px;margin-bottom:10px">
         <div class="chips">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-pick="${i}" style="flex:1;min-width:70px">Person ${i + 1}</button>`).join("")}</div>`;
-        body.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { body.innerHTML = keep; resolve(Number(b.dataset.pick)); }));
+        body.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { body.innerHTML = keep; showUploadLoading("Analysing your action", "Continuing the analysis…"); resolve(Number(b.dataset.pick)); }));
       });
-      const r = await window.Analyse.analyse(file, { mode, style, arm, heightCm: mode === "bat" ? null : h, pickPerson, net }, (msg, f) => { if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } });
+      const r = await window.Analyse.analyse(file, { mode, style, arm, heightCm: mode === "bat" ? null : h, pickPerson, net }, (msg, f) => {
+        updateUploadLoading(msg, f);
+        if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; }
+      });
+      hideUploadLoading();
       try { Store.logAnalysis(mode, mode === "bat" ? null : style, { raw: r.raw || null, speed: r.rawSpeed || null, metrics: (r.metrics || []).map((m) => ({ k: m.k, v: m.v, g: m.grade })) }).catch(() => {}); if (r.ballKmh) Store.logSpeed(r.ballKmh, "ai").catch(() => {}); } catch (x) {}
       if (!S.isAdmin) { devUse("analysis"); const n = (num(S.profile.analyses_used) || 0) + 1; S.profile.analyses_used = n; Store.countAnalysis(S.user.id, n).catch(() => {}); }
       const col = { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" };
@@ -1548,6 +1554,7 @@ async function analyseSheet() {
         catch (x) { $("anerr").textContent = "Could not save. Try again."; }
       };
     } catch (x) {
+      hideUploadLoading();
       body.innerHTML = `<div class="card" style="background:var(--s1)"><h2>Couldn't analyse that clip</h2><p class="soft">${esc(x.message || "Something went wrong.")}</p><button class="btn" id="anretry">Try another clip</button></div>`;
       $("anretry").onclick = () => analyseSheet();
     }
@@ -3561,22 +3568,29 @@ async function speedSheet() {
     const file = e.target.files && e.target.files[0]; if (!file) return;
     const body = $("sp-body");
     if (!window.Analyse) return byHand(e);
+    showUploadLoading("Finding the ball", "Preparing your video…");
     body.innerHTML = `<div class="card" style="background:var(--s1);text-align:center"><p id="anp" class="soft" style="margin:0 0 12px">Finding the ball…</p>
       <div style="height:10px;border-radius:5px;background:var(--s2);overflow:hidden"><i id="anbar" style="display:block;height:100%;width:2%;background:var(--lime);transition:width .2s"></i></div>
       <p class="note" style="margin:12px 0 0">The AI is finding the release and following the ball. Keep this screen open.</p>
       <button class="btn ghost" id="sphand0" style="margin-top:12px">Skip, I'll mark it by hand</button></div>`;
-    let skipped = false; $("sphand0").onclick = () => { skipped = true; byHand(e); };
+    let skipped = false; $("sphand0").onclick = () => { skipped = true; hideUploadLoading(); byHand(e); };
     const pickPerson = (img, n) => new Promise((resolve) => {
       if (skipped) return resolve(0);
       const keep = body.innerHTML;
+      hideUploadLoading();
       body.innerHTML = `<h2 style="font-size:20px;margin-bottom:8px">Which one is the bowler?</h2><img src="${img}" alt="Video frame with each person numbered" style="width:100%;border-radius:16px;margin-bottom:10px">
       <div class="chips">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-pick="${i}" style="flex:1;min-width:70px">Person ${i + 1}</button>`).join("")}</div>`;
-      body.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { body.innerHTML = keep; $("sphand0").onclick = () => { skipped = true; byHand(e); }; resolve(Number(b.dataset.pick)); }));
+      body.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { body.innerHTML = keep; $("sphand0").onclick = () => { skipped = true; hideUploadLoading(); byHand(e); }; showUploadLoading("Finding the ball", "Continuing the analysis…"); resolve(Number(b.dataset.pick)); }));
     });
     let r = null, why = ""; lastEvt = e; lastFile = file; lastImg = ""; lastFps = 0;
-    try { r = await window.Analyse.analyse(file, { mode: "speed", arm: pref("arm", "right"), heightCm: Number(pref("height", "")) || null, pickPerson }, (msg, f) => { if (skipped) return; if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; } }); }
+    try { r = await window.Analyse.analyse(file, { mode: "speed", arm: pref("arm", "right"), heightCm: Number(pref("height", "")) || null, pickPerson }, (msg, f) => {
+      if (skipped) return;
+      updateUploadLoading(msg, f);
+      if ($("anp")) { $("anp").textContent = msg; $("anbar").style.width = Math.round(f * 100) + "%"; }
+    }); }
     catch (x) { why = x.message || ""; }
-    if (skipped) return;
+    if (skipped) { hideUploadLoading(); return; }
+    hideUploadLoading();
     if (r) { lastImg = r.image || ""; lastFps = r.fps || 0; }
     if ((!r || !r.ballKmh) && r && r.retryBall) {
       // Let the player point at the ball, then try again from there.
@@ -3640,8 +3654,25 @@ async function speedSheet() {
 }
 
 // ---------- sheets ----------
+function showUploadLoading(title, status, progress) {
+  const overlay = $("upload-loading");
+  if (!overlay) return;
+  $("upload-loading-title").textContent = title || "Processing your video";
+  $("upload-loading-status").textContent = status || "Preparing your clip…";
+  if (typeof progress === "number") $("upload-loading-bar").style.width = Math.max(2, Math.round(progress * 100)) + "%";
+  overlay.hidden = false;
+}
+function updateUploadLoading(status, progress) {
+  if ($("upload-loading").hidden) return;
+  if (status) $("upload-loading-status").textContent = status;
+  if (typeof progress === "number") $("upload-loading-bar").style.width = Math.max(2, Math.round(progress * 100)) + "%";
+}
+function hideUploadLoading() {
+  if ($("upload-loading")) $("upload-loading").hidden = true;
+  if ($("upload-loading-bar")) $("upload-loading-bar").style.width = "2%";
+}
 function openSheet(html) { $("sheet-body").innerHTML = html; $("sheet").hidden = false; const f = $("sheet-body").querySelector("input,button"); if (f) f.focus(); }
-function closeSheet() { if (S.csRec) { try { S.csRec.abort(); } catch (x) {} S.csRec = null; } if (S.liveStop) { try { S.liveStop(); } catch (x) {} S.liveStop = null; } $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
+function closeSheet() { hideUploadLoading(); if (S.csRec) { try { S.csRec.abort(); } catch (x) {} S.csRec = null; } if (S.liveStop) { try { S.liveStop(); } catch (x) {} S.liveStop = null; } $("sheet").hidden = true; $("sheet-body").innerHTML = ""; }
 const scale = (id, n, v) => `<div class="scale${n === 10 ? " ten" : ""}" id="${id}">${Array.from({ length: n }, (_, i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${v === i + 1}">${i + 1}</button>`).join("")}</div>`;
 function wireScale(id, set) { document.querySelectorAll(`#${id} .chip`).forEach((b) => (b.onclick = () => { set(Number(b.dataset.v)); document.querySelectorAll(`#${id} .chip`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); })); }
 
