@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Meet Crease Premium: bowling workload tracking, readiness check-ins, speed checks, technique analysis and gym plans for young cricketers.">
+<meta name="description" content="Compare Crease Free, Pro, Premium and Club plans for young cricketers, families and coaches.">
 <meta name="theme-color" content="#000000">
-<title>Crease Premium · Product</title>
+<title>Crease plans · Product</title>
 <link rel="icon" href="../logo.svg">
 <style>
 :root{color-scheme:dark;--bg:#000;--panel:#101413;--line:#2C3631;--ink:#F2F5F3;--mut:#B4BDB8;--lime:#C8F031;--sky:#A9C8FF}
@@ -19,8 +19,13 @@ h1{max-width:680px;margin:22px auto 16px;font-size:clamp(42px,9vw,76px);line-hei
 .lede{max-width:580px;margin:0 auto;color:var(--mut);font-size:clamp(18px,3vw,21px)}
 .offer{margin:0 auto 28px;background:linear-gradient(180deg,#141a12,#0d110f);border:2px solid var(--lime);border-radius:28px;padding:clamp(22px,6vw,38px);text-align:center;box-shadow:0 20px 60px #c8f03122}
 .offer-label{margin:0;color:var(--mut);font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
-.price{margin:8px 0 0;color:var(--lime);font-size:clamp(40px,9vw,64px);font-weight:900;line-height:1;letter-spacing:-.05em}
-.details{margin:12px 0 22px;color:var(--mut)}
+.select-label{display:block;margin:20px 0 8px;font-size:14px;font-weight:800;text-align:left}
+select{width:100%;min-height:54px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:#000;color:var(--ink);font:700 17px system-ui}
+select:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.price{margin:20px 0 0;color:var(--lime);font-size:clamp(40px,9vw,64px);font-weight:900;line-height:1;letter-spacing:-.05em}
+.details{margin:12px 0 18px;color:var(--mut)}
+.plan-features{max-width:520px;margin:0 auto 22px;padding:0;list-style:none;text-align:left;display:grid;gap:8px}
+.plan-features li{display:flex;gap:10px}.plan-features li:before{content:"✓";color:var(--lime);font-weight:900}
 .timer{display:flex;justify-content:center;gap:10px;margin:0 0 24px}
 .timer div{min-width:76px;padding:10px 8px;background:#000;border:1px solid var(--line);border-radius:14px}
 .timer b{display:block;font-size:27px;font-variant-numeric:tabular-nums}.timer span{color:var(--mut);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
@@ -46,34 +51,33 @@ footer a{color:var(--mut)}
 <main>
 <a class="brand" href="../" aria-label="Crease home">crease<b>.</b></a>
 <section class="hero">
-<span class="tag">Crease Premium · built for young cricketers</span>
-<h1>One place for their cricket progress.</h1>
-<p class="lede">Crease helps players and families understand bowling workload, check readiness and make training more useful through the season.</p>
+<span class="tag">Plans for players, families and clubs</span>
+<h1>Choose the Crease plan that fits.</h1>
+<p class="lede">Compare the options, explore what each plan includes, and check out securely when you’re ready.</p>
 </section>
 <section class="offer" aria-labelledby="offer-title">
-<p class="offer-label" id="offer-title">Founding offer · 20% off your first year</p>
-<p class="price">Crease Premium</p>
-<p class="details">Use code FOUNDING20 at checkout until 31 January.</p>
+<p class="offer-label" id="offer-title">Choose a Crease product</p>
+<label class="select-label" for="plan-select">Select a plan</label>
+<select id="plan-select">
+<option value="free">Free</option>
+<option value="pro">Pro</option>
+<option value="premium" selected>Premium</option>
+<option value="club">Club</option>
+</select>
+<h2 class="price" id="plan-price">A$119.20</h2>
+<p class="details" id="plan-details">Premium · first year with FOUNDING20 (usually A$149/year)</p>
+<ul class="plan-features" id="plan-features" aria-live="polite"></ul>
 <div class="timer" role="timer" aria-label="Time left for the founding offer">
 <div><b id="cd-d">--</b><span>days</span></div>
 <div><b id="cd-h">--</b><span>hours</span></div>
 <div><b id="cd-m">--</b><span>mins</span></div>
 </div>
-<div class="actions">
-<a class="button" id="checkout-link" href="https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03?prefilled_promo_code=founding20" target="_blank" rel="noopener">Checkout with Stripe</a>
-<a class="button alt" id="deal-link" href="../?ref=meta#deal">See Premium details</a>
-</div>
-<p class="fine" id="deadline">Offer ends 31 January 2027. Secure checkout by Stripe. Cancel any time.</p>
-</section>
-<section class="features" aria-label="Crease Premium product features">
-<article class="feature"><h2>Bowling workload</h2><p>Log overs and training, compare load with junior guidelines, and spot when a week is stacking up.</p></article>
-<article class="feature"><h2>Readiness and progress</h2><p>Daily check-ins and progress views help players notice how they feel and see their training over time.</p></article>
-<article class="feature"><h2>Speed and technique</h2><p>Check bowling speed and get technique analysis from a clip, processed on the player's phone.</p></article>
-<article class="feature"><h2>Plans that support training</h2><p>Use gym plans and training tools made for the demands of a cricket season.</p></article>
+<div class="actions" id="plan-actions"></div>
+<p class="fine" id="deadline">Premium founding offer ends 31 January 2027. Secure checkout by Stripe. Cancel any time.</p>
 </section>
 <section class="how">
-<h2>Start at your own pace</h2>
-<p>Try Crease free, then choose Premium when you're ready. Under 18? Ask a parent or guardian to review the plan and make any purchase.</p>
+<h2>Not sure which to choose?</h2>
+<p>Start with Free and upgrade later. Pro adds cricket training tools, Premium adds advanced analysis, and Club brings the tools to your whole club. Under 18? Ask a parent or guardian to review the plan and make any purchase.</p>
 </section>
 <footer><a href="../privacy.html">Privacy</a> · <a href="#" id="adchoices">Ad choices</a> · <a href="mailto:hello@creasecricket.app">Contact</a></footer>
 </main>
@@ -81,12 +85,48 @@ footer a{color:var(--mut)}
 <p><strong>Can we use Meta and TikTok Pixels to measure our ads?</strong> They use cookies and share your visit with Meta and TikTok. Only accept if you're 18 or over. <a href="../privacy.html">Privacy</a></p>
 <div><button type="button" id="adno">No thanks</button><button type="button" id="adyes">I'm 18+, accept</button></div>
 </section>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../config.js"></script>
+<script src="../data.js?v=9"></script>
 <script>
-// Keep the offer deadline aligned with the main site.
 const END=Date.parse('2027-01-31T23:59:59+10:00');
+const BUY={pro:['https://buy.stripe.com/00weVces552p0PHdzT57W00','https://buy.stripe.com/9B6bJ01FjeCZ41T3Zj57W01'],premium:['https://buy.stripe.com/4gM9AS0BfdyV1TLbrL57W02','https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03']};
+const PLANS={
+free:{name:'Free',description:'Free forever. A solid foundation for training.',features:['Training diary and daily check-ins','Bowling load and overs limit','Injury-risk warnings','Parent view link','Three free AI clips']},
+pro:{name:'Pro',description:'More tools to plan training and prepare for game day.',features:['Everything in Free','Gym plans for every phase of the season','Game-day primer and meal plan','Live pitch map at nets','Bowling plans and field settings']},
+premium:{name:'Premium',description:'Advanced analysis and speed checks for a deeper view of progress.',features:['Everything in Pro','Unlimited AI analysis and speed checks','Biomechanics at release','3D replay of your action','DRS-style LBW reviews','Then vs now and Season Wrapped']},
+club:{name:'Club',description:'Bring Premium tools to your teams, with coaches’ squad features.',features:['Premium for every player','Squads, team sheets and scorecards','Weekly game plans','Squad load at a glance','Messages to players and parents']}
+};
+let content=window.Crease?{...Crease.DEFAULT_CONTENT}:{pro_price:9.99,pro_yearly_price:79,monthly_price:19.99,yearly_price:149,club_price:700};
+const money=value=>{const n=Number(value);if(!Number.isFinite(n))return '—';return n%1?n.toFixed(2):String(n)};
+function addAction(label,href,checkout=false){
+const link=document.createElement('a');
+link.className='button'+(document.getElementById('plan-actions').childElementCount?' alt':'');
+link.textContent=label;link.href=href;
+if(checkout){link.target='_blank';link.rel='noopener';link.dataset.checkout='true'}
+document.getElementById('plan-actions').append(link);
+}
+function renderPlan(){
+const key=document.getElementById('plan-select').value,plan=PLANS[key],active=Date.now()<END,annualPremium=Math.round(Number(content.yearly_price)*80)/100;
+const price=document.getElementById('plan-price'),details=document.getElementById('plan-details'),actions=document.getElementById('plan-actions'),features=document.getElementById('plan-features');
+document.getElementById('offer-title').textContent=key==='premium'&&active?'Founding offer · 20% off your first year':'Your selected Crease plan';
+document.querySelector('.timer').hidden=key!=='premium'||!active;
+price.textContent=key==='free'?'A$0':key==='pro'?'A$'+money(content.pro_price)+' / month':key==='premium'?'A$'+money(active?annualPremium:content.yearly_price)+' / year':'From A$400 / season';
+details.textContent=key==='premium'&&active?'Premium first year with FOUNDING20 (usually A$'+money(content.yearly_price)+' / year)':key==='pro'?'Also A$'+money(content.pro_yearly_price)+' / year':key==='club'?'A$400, A$'+money(content.club_price)+' or A$1,200, depending on club size. Founding clubs get their first month free and 20% off.':plan.description;
+features.replaceChildren(...plan.features.map(text=>{const li=document.createElement('li');li.textContent=text;return li}));
+actions.replaceChildren();
+if(key==='free')addAction('Start free','../app/');
+if(key==='pro'){addAction('Checkout monthly',BUY.pro[0],true);addAction('Checkout yearly',BUY.pro[1],true)}
+if(key==='premium'){addAction('Checkout yearly',BUY.premium[1]+(active?'?prefilled_promo_code=founding20':''),true);addAction('Checkout monthly',BUY.premium[0],true)}
+if(key==='club')addAction('Enquire about Club','mailto:hello@creasecricket.app?subject=Crease%20Club%20plans');
+document.getElementById('deadline').textContent=key==='premium'&&active?'Offer ends 31 January 2027. Secure checkout by Stripe. Cancel any time.':key==='club'?'Contact us to find the right option for your club.':'Secure checkout by Stripe for paid plans. Cancel any time.';
+}
+document.getElementById('plan-select').addEventListener('change',renderPlan);
+renderPlan();
+if(window.Crease)Crease.getContent().then(value=>{content=value;renderPlan()}).catch(error=>console.error('Could not load current Crease plan prices.',error));
 function tick(){
 const left=END-Date.now();
-if(left<=0){document.getElementById('cd-d').textContent='0';document.getElementById('cd-h').textContent='0';document.getElementById('cd-m').textContent='0';document.getElementById('deadline').textContent='The founding offer has ended. See current plans and pricing.';document.querySelector('.offer-label').textContent='Explore Crease plans';document.querySelector('.details').textContent='Start free, or choose a paid plan on the Crease website.';document.querySelector('.timer').hidden=true;document.getElementById('checkout-link').href='https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03';document.getElementById('checkout-link').textContent='Checkout with Stripe';return false}
+if(left<=0){document.getElementById('cd-d').textContent='0';document.getElementById('cd-h').textContent='0';document.getElementById('cd-m').textContent='0';renderPlan();return false}
 document.getElementById('cd-d').textContent=Math.floor(left/864e5);
 document.getElementById('cd-h').textContent=Math.floor(left/36e5)%24;
 document.getElementById('cd-m').textContent=Math.floor(left/6e4)%60;
@@ -115,7 +155,7 @@ if(loaded){fbq('consent','revoke');ttq.revokeConsent()}
 document.getElementById('adyes').onclick=()=>{save('yes');bar.hidden=true;start()};
 document.getElementById('adno').onclick=()=>{save('no');bar.hidden=true;stop()};
 document.getElementById('adchoices').onclick=e=>{e.preventDefault();bar.hidden=false;document.getElementById('adno').focus()};
-document.getElementById('checkout-link').addEventListener('click',()=>{if(read()==='yes'){fbq('track','InitiateCheckout');ttq.track('InitiateCheckout')}});
+document.getElementById('plan-actions').addEventListener('click',e=>{if(read()==='yes'&&e.target.closest('[data-checkout]')){fbq('track','InitiateCheckout');ttq.track('InitiateCheckout')}});
 const choice=read();if(choice==='yes')start();else if(choice!=='no')bar.hidden=false;
 })();
 </script>
