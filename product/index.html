@@ -12,12 +12,19 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
 main{width:min(100% - 36px,760px);margin:0 auto;padding:40px 0 64px}
-.brand{display:inline-block;color:var(--ink);font-size:24px;font-weight:900;letter-spacing:-.05em;text-decoration:none}.brand b{color:var(--lime)}
+nav{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.85);backdrop-filter:blur(12px);border-bottom:1px solid #111}
+nav .wrap{max-width:1200px;margin:0 auto;padding:0 max(5vw,16px);display:flex;align-items:center;justify-content:space-between;gap:16px;height:68px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font:800 26px/1 system-ui,sans-serif;letter-spacing:-.04em}
+.logo b{color:var(--lime)}
+.links{display:flex;gap:22px;align-items:center;font-size:15px;font-weight:600}
+.links a{color:var(--mut);text-decoration:none}.links a:hover{color:var(--ink)}
+.links .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:999px;border:0;background:var(--lime);color:#000;font:800 16px system-ui,sans-serif}
+.links .btn:hover{color:#000}
 .hero{text-align:center;padding:clamp(48px,10vw,88px) 0 44px}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:7px 14px;color:var(--lime);font-size:14px;font-weight:800}
 h1{max-width:680px;margin:22px auto 16px;font-size:clamp(42px,9vw,76px);line-height:.98;letter-spacing:-.055em}
 .lede{max-width:580px;margin:0 auto;color:var(--mut);font-size:clamp(18px,3vw,21px)}
-.offer{margin:0 auto 28px;background:linear-gradient(180deg,#141a12,#0d110f);border:2px solid var(--lime);border-radius:28px;padding:clamp(22px,6vw,38px);text-align:center;box-shadow:0 20px 60px #c8f03122}
+.offer{scroll-margin-top:78px;margin:0 auto 28px;background:linear-gradient(180deg,#141a12,#0d110f);border:2px solid var(--lime);border-radius:28px;padding:clamp(22px,6vw,38px);text-align:center;box-shadow:0 20px 60px #c8f03122}
 .offer-label{margin:0;color:var(--mut);font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .select-label{display:block;margin:20px 0 8px;font-size:14px;font-weight:800;text-align:left}
 select{width:100%;min-height:54px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:#000;color:var(--ink);font:700 17px system-ui}
@@ -53,17 +60,21 @@ footer a{color:var(--mut)}
 #adbar[hidden]{display:none}#adbar p{margin:0 0 12px}#adbar a{color:var(--lime)}#adbar div{display:flex;flex-wrap:wrap;gap:10px}
 #adbar button{flex:1 1 180px;min-height:44px;border:1px solid var(--line);border-radius:999px;background:var(--ink);color:#000;font:700 14px system-ui;cursor:pointer}
 @media(max-width:420px){main{width:min(100% - 28px,760px)}.timer{gap:6px}.timer div{min-width:66px}}
+@media(max-width:600px){.links a:not(.btn){display:none}}
 </style>
 </head>
 <body>
+<nav><div class="wrap">
+<a class="logo" href="../" aria-label="Crease home"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg><span>crease<b>.</b></span></a>
+<div class="links"><a href="../#how">How it works</a><a href="../#features">Features</a><a href="../#who">Who it's for</a><a href="../#pricing">Pricing</a><a class="btn" href="./" aria-current="page">Products</a></div>
+</div></nav>
 <main>
-<a class="brand" href="../" aria-label="Crease home">crease<b>.</b></a>
 <section class="hero">
 <span class="tag">Plans for players, families and clubs</span>
 <h1>Choose the Crease plan that fits.</h1>
 <p class="lede">Compare the options, explore what each plan includes, and check out securely when you’re ready.</p>
 </section>
-<section class="offer" aria-labelledby="offer-title">
+<section class="offer" id="sale" aria-labelledby="offer-title">
 <p class="offer-label" id="offer-title">Choose a Crease product</p>
 <label class="select-label" for="plan-select">Select a plan</label>
 <select id="plan-select">
@@ -124,23 +135,23 @@ if(checkout){link.target='_blank';link.rel='noopener';link.dataset.checkout='tru
 document.getElementById('plan-actions').append(link);
 }
 function renderPlan(){
-const key=document.getElementById('plan-select').value,plan=PLANS[key],active=(key==='pro'||key==='premium')&&period==='yearly'&&Date.now()<END,yearlyPrice=key==='pro'?Number(content.pro_yearly_price):Number(content.yearly_price),displayPrice=active?Math.round(yearlyPrice*80)/100:yearlyPrice;
+const key=document.getElementById('plan-select').value,plan=PLANS[key],offerAvailable=(key==='pro'||key==='premium')&&Date.now()<END,discounted=offerAvailable&&period==='yearly',yearlyPrice=key==='pro'?Number(content.pro_yearly_price):Number(content.yearly_price),displayPrice=discounted?Math.round(yearlyPrice*80)/100:yearlyPrice;
 const price=document.getElementById('plan-price'),priceNote=document.getElementById('plan-price-note'),description=document.getElementById('plan-description'),actions=document.getElementById('plan-actions'),features=document.getElementById('plan-features');
-document.getElementById('offer-title').textContent=active?'Founding offer · 20% off your first year':'Your selected Crease plan';
+document.getElementById('offer-title').textContent=discounted?'Founding offer · 20% off your first year':offerAvailable?'Founding offer ends 31 January':'Your selected Crease plan';
 document.getElementById('billing-toggle').hidden=key==='free'||key==='club';
 document.querySelectorAll('.billing-toggle button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.period===period)));
-document.querySelector('.timer').hidden=!active;
+document.querySelector('.timer').hidden=!offerAvailable;
 document.getElementById('plan-info-title').textContent=plan.name;
 price.textContent=key==='free'?'A$0':key==='pro'?'A$'+money(period==='yearly'?displayPrice:content.pro_price)+(period==='yearly'?' / year':' / month'):key==='premium'?'A$'+money(period==='yearly'?displayPrice:content.monthly_price)+(period==='yearly'?' / year':' / month'):'From A$400 / season';
-priceNote.textContent=active?'First year with FOUNDING20 (usually A$'+money(yearlyPrice)+' / year)':key==='pro'&&period==='yearly'?'Billed yearly.':key==='pro'?'Also A$'+money(content.pro_yearly_price)+' / year':key==='premium'&&period==='yearly'?'Billed yearly.':key==='premium'?'Also A$'+money(content.yearly_price)+' / year':key==='club'?'A$400, A$'+money(content.club_price)+' or A$1,200, depending on club size. Founding clubs get their first month free and 20% off.':plan.description;
+priceNote.textContent=discounted?'First year with FOUNDING20 (usually A$'+money(yearlyPrice)+' / year)':offerAvailable?'The 20% founding discount is available on yearly billing.':key==='pro'&&period==='yearly'?'Billed yearly.':key==='pro'?'Also A$'+money(content.pro_yearly_price)+' / year':key==='premium'&&period==='yearly'?'Billed yearly.':key==='premium'?'Also A$'+money(content.yearly_price)+' / year':key==='club'?'A$400, A$'+money(content.club_price)+' or A$1,200, depending on club size. Founding clubs get their first month free and 20% off.':plan.description;
 description.textContent=plan.description;
 features.replaceChildren(...plan.features.map(text=>{const li=document.createElement('li');li.textContent=text;return li}));
 actions.replaceChildren();
 if(key==='free')addAction('Start free','../app/');
-if(key==='pro')addAction('Checkout '+period,BUY.pro[period==='monthly'?0:1]+(active?'?prefilled_promo_code=founding20':''),true);
-if(key==='premium')addAction('Checkout '+period,BUY.premium[period==='monthly'?0:1]+(active?'?prefilled_promo_code=founding20':''),true);
+if(key==='pro')addAction('Checkout '+period,BUY.pro[period==='monthly'?0:1]+(discounted?'?prefilled_promo_code=founding20':''),true);
+if(key==='premium')addAction('Checkout '+period,BUY.premium[period==='monthly'?0:1]+(discounted?'?prefilled_promo_code=founding20':''),true);
 if(key==='club')addAction('Enquire about Club','mailto:hello@creasecricket.app?subject=Crease%20Club%20plans');
-document.getElementById('deadline').textContent=active?'Offer ends 31 January 2027. Secure checkout by Stripe. Cancel any time.':key==='club'?'Contact us to find the right option for your club.':'Secure checkout by Stripe for paid plans. Cancel any time.';
+document.getElementById('deadline').textContent=offerAvailable?'Offer ends 31 January 2027. Secure checkout by Stripe. Cancel any time.':key==='club'?'Contact us to find the right option for your club.':'Secure checkout by Stripe for paid plans. Cancel any time.';
 }
 document.getElementById('plan-select').addEventListener('change',renderPlan);
 document.getElementById('billing-toggle').addEventListener('click',event=>{const button=event.target.closest('[data-period]');if(button){period=button.dataset.period;renderPlan()}});
