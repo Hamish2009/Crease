@@ -37,7 +37,9 @@ function installGuide() {
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (standalone || pref("installGuideDismissed", "") === "1") return "";
   const ua = navigator.userAgent || "";
-  const instruction = /iPhone|iPad|iPod/.test(ua)
+  const instruction = /GSA\/|FBAN|FBAV|FB_IAB|Instagram|musical_ly|BytedanceWebview|TikTok|Messenger/i.test(ua)
+    ? `Open Crease in ${/iPhone|iPad|iPod/.test(ua) ? "Safari" : "Chrome"} first, then add it to your home screen.`
+    : /iPhone|iPad|iPod/.test(ua)
     ? "In Safari, tap Share, then Add to Home Screen."
     : /SamsungBrowser/i.test(ua)
       ? "Tap ☰ at the bottom right, then Add page to, then Home screen."
@@ -4033,6 +4035,18 @@ function homeScreenSteps() {
   const ua = navigator.userAgent || "";
   const step = (n, html) => `<div style="display:flex;gap:14px;align-items:center;padding:14px;border-radius:18px;background:var(--s1);margin-bottom:10px"><b style="flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--lime);color:#000;font-size:16px">${n}</b><span style="font-size:16px;line-height:1.35">${html}</span></div>`;
   const key = (t) => `<b style="display:inline-block;background:var(--s2);border-radius:8px;padding:1px 8px">${t}</b>`;
+  // Inside another app (Google app, Facebook, Instagram, TikTok, Messenger): these can't add to the home screen.
+  const inApp = /GSA\/|FBAN|FBAV|FB_IAB|Instagram|musical_ly|BytedanceWebview|TikTok|Messenger|Snapchat|Line\//i.test(ua);
+  if (inApp) {
+    const ios = /iPhone|iPad|iPod/.test(ua), br = ios ? "Safari" : "Chrome";
+    const app = /GSA\//.test(ua) ? "the Google app" : /Instagram/i.test(ua) ? "Instagram" : /musical_ly|Bytedance|TikTok/i.test(ua) ? "TikTok" : /FBAN|FBAV|FB_IAB|Messenger/.test(ua) ? "Facebook" : "another app";
+    return { who: ios ? "iPhone" : "phone", inApp: true, html:
+      `<p class="note" style="margin:0 0 10px;color:var(--gold)">You've opened Crease inside ${app}. It can't add apps to your home screen, so open it in ${br} first.</p>` +
+      step(1, ios ? `Tap ${key("⋯")} or the compass ${key("🧭")}, then ${key("Open in Safari")}.` : `Tap the menu ${key("⋮")} at the top right, then ${key("Open in Chrome")}.`) +
+      step(2, `Can't see that? Tap ${key("Copy link")} below, open ${br}, and paste it in the address bar.`) +
+      step(3, `Sign in, then come back here: Me, then ${key("How Crease works")}.`) +
+      `<button type="button" class="btn ghost" id="copylink" style="margin-top:4px" onclick="navigator.clipboard&&navigator.clipboard.writeText('https://creasecricket.app/app/').then(()=>this.textContent='✅ Link copied').catch(()=>this.textContent='creasecricket.app/app')">📋 Copy link</button>` };
+  }
   if (/iPhone|iPad|iPod/.test(ua)) {
     const notSafari = /CriOS|FxiOS|EdgiOS/.test(ua);
     return { who: "iPhone", html: (notSafari ? `<p class="note" style="margin:0 0 10px;color:var(--gold)">Open creasecricket.app/app in <b>Safari</b> first. iPhones only add apps to the home screen from Safari.</p>` : "") +
