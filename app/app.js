@@ -39,10 +39,12 @@ function installGuide() {
   const ua = navigator.userAgent || "";
   const instruction = /iPhone|iPad|iPod/.test(ua)
     ? "In Safari, tap Share, then Add to Home Screen."
-    : /Android/i.test(ua)
-      ? "In Chrome, tap ⋮, then Install app or Add to Home screen."
-      : "Open your browser menu and choose Install app or Add to Home screen.";
-  return `<section class="card install-guide" aria-label="Add Crease to your home screen"><div><b>Get Crease on your home screen</b><p>${esc(instruction)}</p></div><button type="button" class="install-dismiss" data-act="dismiss-install" aria-label="Dismiss home screen instructions">×</button></section>`;
+    : /SamsungBrowser/i.test(ua)
+      ? "Tap ☰ at the bottom right, then Add page to, then Home screen."
+      : /Android/i.test(ua)
+        ? "In Chrome, tap ⋮, then Install app or Add to Home screen."
+        : "Open your browser menu and choose Install app or Add to Home screen.";
+  return `<section class="card install-guide" aria-label="Add Crease to your home screen"><div><b>Get Crease on your home screen</b><p>${esc(instruction)}</p><button type="button" class="link" data-act="howhome" style="padding:0;min-height:32px">Show me how →</button></div><button type="button" class="install-dismiss" data-act="dismiss-install" aria-label="Dismiss home screen instructions">×</button></section>`;
 }
 function ringSvg(frac, color, inner) {
   const r = 52, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac));
@@ -861,6 +863,7 @@ function me() {
   <div class="card"><h2>Your privacy</h2><p class="soft" style="margin:0 0 14px">Your check-ins, sleep and diary are private to you. Nobody else can see them.</p>
   <button class="btn danger" data-act="wipe">Delete all my Crease data</button>
   <p class="note" style="margin:12px 0 0;text-align:center"><a href="../privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="../terms.html" target="_blank" rel="noopener">Terms of use</a></p></div>
+  <button class="btn ghost" data-act="tour" style="margin-bottom:8px">👋 How Crease works</button>
   <button class="btn ghost" data-act="out">Sign out</button>
   <p class="note" style="text-align:center;margin-top:16px">Crease v0.1 · early access</p>`;
 }
@@ -3871,6 +3874,8 @@ document.addEventListener("click", async (e) => {
     return;
   }
   const a = t.dataset.act;
+  if (a === "howhome") { const h = homeScreenSteps(); openSheet(`<div class="sheet-head"><h2 id="sheet-title">Add Crease to your home screen</h2><button class="close" data-close aria-label="Close">×</button></div><p class="soft" style="margin:0 0 14px">On your ${h.who === "computer" ? "phone" : h.who}:</p>${h.html}<button class="btn" data-close style="margin-top:8px">Got it</button>`); return; }
+  if (a === "tour") { welcomeSheet(); return; }
   if (a === "dismiss-install") { setPref("installGuideDismissed", "1"); t.closest(".install-guide").remove(); return; }
   if (a === "checkin") checkinSheet();
   else if (a === "log") logSheet();
@@ -4020,21 +4025,65 @@ function finishWelcome() {
   setPref("signupOnboarding", "");
   S.onboardingOpen = false;
 }
+// Install prompt (Chrome/Samsung on Android): keep it so onboarding can offer a one-tap install.
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; });
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+function homeScreenSteps() {
+  const ua = navigator.userAgent || "";
+  const step = (n, html) => `<div style="display:flex;gap:14px;align-items:center;padding:14px;border-radius:18px;background:var(--s1);margin-bottom:10px"><b style="flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--lime);color:#000;font-size:16px">${n}</b><span style="font-size:16px;line-height:1.35">${html}</span></div>`;
+  const key = (t) => `<b style="display:inline-block;background:var(--s2);border-radius:8px;padding:1px 8px">${t}</b>`;
+  if (/iPhone|iPad|iPod/.test(ua)) {
+    const notSafari = /CriOS|FxiOS|EdgiOS/.test(ua);
+    return { who: "iPhone", html: (notSafari ? `<p class="note" style="margin:0 0 10px;color:var(--gold)">Open creasecricket.app/app in <b>Safari</b> first. iPhones only add apps to the home screen from Safari.</p>` : "") +
+      step(1, `Tap the Share button ${key("⬆︎")} at the bottom of Safari.`) + step(2, `Scroll down and tap ${key("Add to Home Screen")}.`) + step(3, `Tap ${key("Add")}. Crease is now an app on your phone.`) };
+  }
+  if (/SamsungBrowser/i.test(ua)) return { who: "Samsung", html:
+    step(1, `Tap the menu ${key("☰")} at the bottom right.`) + step(2, `Tap ${key("Add page to")}.`) + step(3, `Tap ${key("Home screen")}, then ${key("Add")}.`) };
+  if (/Android/i.test(ua)) return { who: "Android", html:
+    step(1, `Tap the menu ${key("⋮")} at the top right of Chrome.`) + step(2, `Tap ${key("Add to Home screen")} or ${key("Install app")}.`) + step(3, `Tap ${key("Install")} or ${key("Add")}.`) +
+    `<p class="note" style="margin:4px 0 0">Using the Samsung Internet browser? Tap ${key("☰")} at the bottom right, then Add page to, then Home screen.</p>` };
+  return { who: "computer", html: step(1, `Open Crease on your phone at <b>creasecricket.app/app</b> and sign in.`) + step(2, `Add it to your home screen from the browser menu. That's where Crease works best.`) };
+}
+async function turnOnReminders() {
+  const perm = await Notification.requestPermission(); if (perm !== "granted") throw new Error("You'll need to tap Allow to get reminders.");
+  const reg = await navigator.serviceWorker.ready; const key = await Store.pushKey();
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
+  await Store.savePushSub(sub, { today: true, hour: 7 });
+}
 function welcomeSheet() {
-  const coach = S.profile.role === "coach";
-  const steps = coach
-    ? [["1", "Create a squad", "Make your squad and share its join code with your players."], ["2", "Plan training", "Add a session and send updates to the whole squad."], ["3", "Review team load", "Check bowling workload while players keep their private diary private."]]
-    : [["1", "Check in today", "Track sleep, energy and soreness to see your recovery."], ["2", "Log training", "Tap + after nets, a match or a gym session to build your diary."], ["3", "Get feedback", "Film a ball with AI Coach, then use Stats to follow your bowling load."]];
-  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Welcome to Crease, ${esc(S.profile.name.split(" ")[0])}!</h2><button class="close" data-close aria-label="Close">×</button></div>
-    <p class="soft" style="margin:0 0 16px">Here are three simple things to get started:</p>
-    ${steps.map(([n, title, text]) => `<div style="display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--s2)"><b style="flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--lime);color:#000">${n}</b><div><b>${title}</b><p class="soft" style="margin:3px 0 0;font-size:14px">${text}</p></div></div>`).join("")}
-    <button class="btn" id="welcome-start" style="margin-top:14px">${coach ? "Create my first squad" : "Start with today's check-in"}</button>
-    <button class="btn ghost" id="welcome-later" style="margin-top:8px">I'll explore on my own</button>`);
-  $("welcome-start").onclick = () => {
-    finishWelcome(); closeSheet();
-    if (coach) newSquadSheet(); else checkinSheet();
+  const coach = S.profile.role === "coach", first = esc(String(S.profile.name || "").split(" ")[0] || "mate");
+  const pushOK = Store.live && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && Notification.permission !== "denied";
+  const st = { age: pref("caAge", "") };
+  const q = (h, sub) => `<p class="mpk"></p><h2 class="mpq">${h}</h2>${sub ? `<p class="mps">${sub}</p>` : ""}`;
+  const row = (e, t, d) => `<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:52px;height:52px;border-radius:16px;background:var(--s1);display:grid;place-items:center;font-size:26px" aria-hidden="true">${e}</span><div><b style="font-size:17px">${t}</b><p class="soft" style="margin:2px 0 0;font-size:14px">${d}</p></div></div>`;
+  const hs = homeScreenSteps();
+  const steps = [
+    { key: "hi", html: q(`Welcome to Crease, ${first} 👋`, coach ? "Here's what Crease does for your squad." : "Here's how Crease works. It takes a minute to set up.") +
+      (coach ? row("👥", "Make a squad", "Players join with a code. No messing around.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("🎤", "Talk your session notes", "Players get them straight away. Their diary stays private.")
+             : row("📝", "Log every session", "Nets, games and gym. Takes 10 seconds.") + row("🔢", "Crease counts your overs", "Against Cricket Australia's junior guidelines.") + row("⚠️", "Get warned before a big week", "So you stay on the park.")) },
+    ...(coach ? [] : [{ key: "age", html: q("How old are you?", "Crease uses this for Cricket Australia's junior bowling limits.") +
+      `<div class="chips tiles">${CA_AGES.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` }]),
+    { key: "home", html: q("Put Crease on your home screen", `Then it opens like a normal app${coach ? "" : " and can send you reminders"}. Here's how on ${hs.who === "computer" ? "your phone" : "your " + hs.who}:`) +
+      `<div id="obinst"></div>` + hs.html + `<p class="muted" style="margin:10px 0 0;font-size:14px">Done it, or want to do it later? Tap Next.</p>` },
+    ...(pushOK ? [{ key: "notif", html: q("Turn on reminders?", coach ? "Get a heads-up when players log sessions and when a kid's near their limit." : "One a day: what's on today, and a nudge before your streak ends. Nothing spammy.") +
+      `<div style="text-align:center;font-size:64px;margin:10px 0 18px" aria-hidden="true">🔔</div><button class="btn" id="obnotif" style="min-height:58px">Turn on reminders</button><p class="err" id="obnerr" role="alert"></p>` }] : []),
+    { key: "go", html: q("You're all set 🎉", coach ? "Start by making your squad. Then share the join code in your team chat." : "Best first step: log your last session. Then do a quick check-in each morning.") +
+      `<div style="text-align:center;font-size:72px;margin:20px 0" aria-hidden="true">${coach ? "👥" : "🏏"}</div>` },
+  ];
+  openSheet(wizHTML("Getting started", steps, `<button class="btn" id="obgo" data-wzsave hidden>${coach ? "Create my first squad" : "Log my first session"}</button>`));
+  if (installEvt && $("obinst")) {
+    $("obinst").innerHTML = `<button class="btn" id="obinstall" style="min-height:58px;margin-bottom:14px">📲 Add to home screen</button>`;
+    $("obinstall").onclick = async () => { try { installEvt.prompt(); const r = await installEvt.userChoice; if (r && r.outcome === "accepted") { toast("Crease is on your home screen"); installEvt = null; w.next(); } } catch (x) {} };
+  }
+  document.querySelectorAll("[data-obage]").forEach((b) => (b.onclick = () => { st.age = b.dataset.obage; setPref("caAge", st.age); document.querySelectorAll("[data-obage]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); setTimeout(() => w.next(), 200); }));
+  const w = wizWire(steps.map((x) => x.key), { skip: (k) => k === "home" && isStandalone() });
+  if ($("obnotif")) $("obnotif").onclick = async () => {
+    const b = $("obnotif"); b.disabled = true;
+    try { await turnOnReminders(); b.textContent = "✅ Reminders on"; setTimeout(() => w.next(), 500); }
+    catch (x) { $("obnerr").textContent = x.message || "Couldn't turn reminders on. You can do it later in Me."; b.disabled = false; }
   };
-  $("welcome-later").onclick = () => { finishWelcome(); closeSheet(); };
+  $("obgo").onclick = () => { finishWelcome(); closeSheet(); if (coach) newSquadSheet(); else logSheet(); };
 }
 async function boot() {
   try {
