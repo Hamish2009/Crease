@@ -4015,7 +4015,8 @@ function maybeShowWelcome() {
   const email = String(S.user && S.user.email || "").toLowerCase();
   const pending = pref("signupOnboarding", "").toLowerCase();
   const done = S.user && pref("onboardingDone-" + S.user.id, "") === "1";
-  if (!email || pending !== email || done || S.onboardingOpen) return;
+  // New sign-ups, and everyone who signed up before onboarding existed, see it once on this phone.
+  if (!email || done || S.onboardingOpen) return;
   S.onboardingOpen = true;
   setTimeout(() => {
     if (!S.user || !S.profile || $("sheet").hidden === false) return;
