@@ -1187,13 +1187,17 @@ function gymView() {
     return `<div class="top"><h1 style="font-size:28px">Gym plans</h1>${ks.length ? '<button class="link" data-act="cancelplan">Cancel</button>' : ""}</div>
     ${ks.length ? "" : drillsCard()}
     ${S.isAdmin === false ? "" : myPlanPromo()}
-    <p class="soft" style="margin:0 0 14px">${S.isAdmin === false ? 'Pick one goal. <button class="link" data-act="gympremium" style="display:inline;padding:0;min-height:0">Premium</button> lets you put a few together (like Bowl faster + Fitness) and shows exactly what to beat each time.' : "Pick one goal, or put a few together (like Bowl faster + Fitness). They take turns, and Crease tells you exactly what to beat each time."}</p>
-    ${Object.entries(GYM.PLANS).filter(([, p]) => !p.hidden).map(([k, p]) => { const on = draft.includes(k); return `<button class="card" data-act="plan" data-v="${k}" aria-pressed="${on}" style="display:block;width:100%;text-align:left;border:2px solid ${on ? p.color : "transparent"}">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="color:${p.color};margin:0">${esc(p.name)}${p.premium ? ' <span style="font-size:12px;color:var(--gold);vertical-align:middle">★ PREMIUM</span>' : ""}</h2><span aria-hidden="true" style="flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;${on ? `background:${p.color};color:#000` : "border:2px solid var(--line)"}">${on ? "✓" : ""}</span></div>
-      <p class="soft" style="margin:8px 0 8px">${esc(p.blurb)}</p>
-      <p class="muted" style="margin:0;font-size:14px">${Object.values(p.workouts).map((w) => esc(w[0])).join(" · ")}</p></button>`; }).join("")}
+    <style>.ptiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ptile{position:relative;text-align:left;background:var(--s1);border:2px solid var(--line);border-radius:20px;padding:14px;min-height:118px;color:var(--ink);display:flex;flex-direction:column;gap:3px;transition:transform .1s}.ptile:active{transform:scale(.97)}
+    .ptile .pe{font-size:30px;line-height:1}.ptile b{font-size:16px;margin-top:4px}.ptile small{color:var(--mut);font-size:13px;line-height:1.3}.ptile i{font-style:normal;font-size:11px;font-weight:800;color:var(--gold);margin-top:2px}
+    .ptile[aria-pressed=true]{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 12%,var(--s1))}.ptile[aria-pressed=true] b{color:var(--pc)}
+    .ptile .pn{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;background:var(--pc);color:#000;font-weight:800;font-size:14px;display:grid;place-items:center}
+    .psave{position:sticky;bottom:84px;z-index:5;padding:12px 0 4px;background:linear-gradient(transparent,var(--bg) 35%)}</style>
+    <p class="soft" style="margin:0 0 14px">${S.isAdmin === false ? 'Pick one goal. <button class="link" data-act="gympremium" style="display:inline;padding:0;min-height:0">Premium</button> lets you put a few together (like Bowl faster + Fitness) and shows exactly what to beat each time.' : "Tap what you want to get better at. Pick two and they take turns."}</p>
+    <div class="ptiles">${Object.entries(GYM.PLANS).filter(([, p]) => !p.hidden).map(([k, p]) => { const on = draft.includes(k), n = draft.indexOf(k) + 1, em = (MP_GOALS.find(([g]) => g === k) || [k, "🏋️ "])[1].split(" ")[0];
+      return `<button class="ptile" data-act="plan" data-v="${k}" aria-pressed="${on}" style="--pc:${p.color}">${on ? `<span class="pn">${draft.length > 1 ? n : "✓"}</span>` : ""}<span class="pe" aria-hidden="true">${em}</span><b>${esc(p.name)}</b><small>${esc(MP_SUB[k] || "")}</small>${p.premium ? '<i>★ PREMIUM</i>' : ""}</button>`; }).join("")}</div>
+    ${draft.length ? `<div class="card" style="margin-top:12px;background:var(--s1)">${draft.map((k) => `<p style="margin:0 0 8px"><b style="color:${GYM.PLANS[k].color}">${esc(GYM.PLANS[k].name)}:</b> <span class="soft">${esc(GYM.PLANS[k].blurb)}</span></p>`).join("")}</div>` : ""}
     ${draft.length > 2 ? `<p class="note" style="color:var(--gold)">That's a lot on top of cricket. Two plans is plenty for most players.</p>` : ""}
-    <button class="btn" data-act="saveplans" ${draft.length ? "" : "disabled"}>${draft.length > 1 ? `Use these ${draft.length} plans` : draft.length ? "Use this plan" : "Pick at least one"}</button>
+    <div class="psave"><button class="btn" data-act="saveplans" ${draft.length ? "" : "disabled"}>${draft.length > 1 ? `Use these ${draft.length} plans` : draft.length ? `Use ${esc(GYM.PLANS[draft[0]].name)}` : "Tap a goal to pick it"}</button></div>
     <p class="note">Learn each exercise from a coach or trained adult first. Under 16? Keep the weights light and make every rep perfect.</p>`;
   }
   const [nk, nw] = nextUp();
@@ -1391,21 +1395,31 @@ function workoutSheet(v) {
   const [title, rawExs0] = p.workouts[key], rawExs = placeExs(rawExs0), ph = GYM.PHASES[phase()], exs = pk === "primer" ? rawExs : rawExs.map((ex) => GYM.adjust(ex, phase()));
   const rows = exs.map((ex, i) => {
     const [name, sets, lo, hi, unit, cue] = ex, last = lastFor(name), sg = GYM.suggest(ex, last);
-    const weighted = !GYM.isTime(unit) && !GYM.isDist(unit) && !/^Flexibility/.test(cue);
+    const weighted = !GYM.isTime(unit) && !GYM.isDist(unit) && !/^Flexibility/.test(cue) && !/jump|sprint|hop|bound|shuttle|skip|stride|crawl|burpee|climber|run|plank|stretch|push-up|bird dog|dead bug|swing|rock|breath|start/i.test(name);
     const unitLbl = unit.startsWith("mins") ? "mins" : GYM.isTime(unit) ? "secs" : GYM.isDist(unit) ? "metres" : "reps";
-    return `<div class="card" style="background:var(--s1)"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h2 style="margin-bottom:4px">${esc(name)}</h2><button class="link" data-swap="${i}" style="font-size:14px;padding:0 4px;min-height:32px;white-space:nowrap">⇄ Swap</button></div>
+    return `<div class="card wex" data-wex="${i}" data-lo="${lo}" data-hi="${hi}" data-tgt="${S.isAdmin === false ? lo : sg.target}" data-w="${weighted ? 1 : 0}" style="background:var(--s1)"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h2 style="margin-bottom:4px"><span class="wtick" aria-hidden="true"></span>${esc(name)}</h2><button class="link" data-swap="${i}" style="font-size:14px;padding:0 4px;min-height:32px;white-space:nowrap">⇄ Swap</button></div>
     <label class="f" data-swapbox="${i}" hidden style="margin:0 0 8px">What did you do instead?<input data-swapname="${i}" maxlength="60" placeholder="e.g. Goblet squat"></label>
     <p class="muted" style="margin:0 0 6px;font-size:14px">${sets} sets × ${lo}–${hi} ${esc(GYM.unitShort(unit))} · ${esc(cue)}</p>
+    ${(() => { const h = GYM.howTo && GYM.howTo(name); return h ? `<details class="howto"><summary>❓ How do I do this?</summary><ol>${h.map((c) => `<li>${esc(c)}</li>`).join("")}</ol></details>` : ""; })()}
     ${S.isAdmin === false ? `<button class="link" data-act="gympremium" style="margin:0 0 10px;font-size:14px;padding:0;min-height:32px;color:var(--gold)">🔒 What to beat this time (Premium)</button>` : `<p style="margin:0 0 10px;font-size:14px;color:${sg.up ? "var(--lime)" : "var(--soft)"}">${sg.up ? "▲ " : "→ "}${esc(sg.text)}</p>`}
     <div style="display:grid;grid-template-columns:${weighted ? "1fr 1fr 1fr" : "1fr 1fr 1fr"};gap:8px">
     ${Array.from({ length: sets }, (_, j) => `<label class="f" style="margin:0">Set ${j + 1} ${unitLbl}<input inputmode="numeric" type="number" min="0" max="999" data-ex="${i}" data-set="${j}" placeholder="${S.isAdmin === false ? lo : sg.target}"></label>`).join("")}</div>
-    ${weighted ? `<label class="f" style="margin:8px 0 0">Weight in kg (optional)<input inputmode="decimal" type="number" min="0" max="300" step="0.5" data-kg="${i}" value="${esc(last && last.kg ? last.kg : "")}" placeholder="Bodyweight"></label>` : ""}</div>`;
+    ${weighted ? `<div class="f" style="margin:8px 0 0"><span>Weight (kg)</span><div class="kgrow"><button type="button" data-kgm="${i}" aria-label="Less weight">−2.5</button><input inputmode="decimal" type="number" min="0" max="300" step="0.5" data-kg="${i}" value="${esc(last && last.kg ? last.kg : "")}" placeholder="Bodyweight" aria-label="Weight in kg"><button type="button" data-kgp="${i}" aria-label="More weight">+2.5</button></div></div>` : ""}
+    <p class="wfb" data-wfb="${i}"></p>
+    <button type="button" class="btn ghost wall" data-wall="${i}">✓ Did all sets</button></div>`;
   }).join("");
-  openSheet(`<div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
+  openSheet(`<style>.wex{border:2px solid transparent;transition:border-color .2s,background .2s}.wex.done{border-color:var(--lime);background:color-mix(in srgb,var(--lime) 9%,var(--s1))!important}
+  .wex .wtick{display:none}.wex.done .wtick{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--lime);color:#000;font-size:14px;margin-right:8px;vertical-align:2px}.wex.done .wtick::before{content:"✓"}
+  .wex input.on{border-color:var(--lime);color:var(--lime);font-weight:700}
+  .kgrow{display:grid;grid-template-columns:64px 1fr 64px;gap:8px}.kgrow button{min-height:48px;border:0;border-radius:14px;background:var(--s2);color:var(--ink);font-weight:800;font-size:15px}.kgrow input{text-align:center;font-size:18px;font-weight:700}
+  .wfb{margin:10px 0 0;font-size:14px;font-weight:600;min-height:0}.wfb:empty{display:none}.wfb.up{color:var(--lime)}.wfb.down{color:var(--gold)}.wall{margin-top:10px;min-height:46px}
+  .howto{margin:0 0 10px;background:var(--s2);border-radius:14px;padding:0 12px}.howto summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--lime);min-height:42px;display:flex;align-items:center;list-style:none}.howto summary::-webkit-details-marker{display:none}.howto ol{margin:0 0 12px;padding-left:20px;font-size:15px;line-height:1.45}.howto li{margin:0 0 6px}</style>
+  <div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
   ${pk === "primer" ? `<div class="card" style="background:linear-gradient(135deg,#2b2408,#121a10);border:1px solid #FFD23F55;margin-bottom:12px"><div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#FFD23F">⚡ ${["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"][(gameDay() + 6) % 7]} · PRIMER DAY · GAME TOMORROW (${["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][gameDay()]})</div>
     <h2 style="margin:6px 0 4px">Prime like a pro.</h2><p class="soft" style="margin:0">Elite athletes don't rest the day before a game. They prime: loosen up, switch the fast muscles on, then stop while they feel electric. About 20 to 25 minutes. Pro-style mobility first, then fast and sharp. Low reps, full rest, never tired.</p></div>`
   : `${whereChips()}${noGym() ? `<p class="note" style="margin:0 0 10px">🏠 No-gym version: anything that needs gym gear is swapped for a home or park version. Same sets and reps.</p>` : ""}<p class="muted" style="margin:0 0 8px">${esc(p.name)} · Session ${key}. Warm up for 5 minutes first. Type what you actually did.</p>
-  <p class="note" style="margin:0 0 12px;color:${ph.color}"><b>${esc(ph.name)} phase:</b> ${esc(ph.tip)}</p>`}${rows}
+  <p class="note" style="margin:0 0 12px;color:${ph.color}"><b>${esc(ph.name)} phase:</b> ${esc(ph.tip)}</p>`}
+  <p class="note" style="margin:0 0 12px">New to an exercise? Tap "How do I do this?", start light, and get a coach or trained adult to check your form. Can't do one? Tap ⇄ Swap.</p>${rows}
   <div id="wextra"></div>
   <button class="btn ghost" id="wadd" style="margin-bottom:12px">+ Add an exercise you did</button>
   <label class="f">Changed anything? (optional)<textarea id="wnote" maxlength="300" rows="2" placeholder="e.g. Skipped box jumps, sore ankle. Added 10 min bike."></textarea></label>
@@ -1414,6 +1428,26 @@ function workoutSheet(v) {
   <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("wf", 10, null)}</div>
   <p class="err" id="werr" role="alert"></p><button class="btn" id="wsave">Finish workout</button>`);
   let effort = null; wireScale("wf", (n) => (effort = n)); const getFeel = wireFeel("wfe");
+  // Green when every set is filled in, plus advice on the weight for next time.
+  const check = (i) => {
+    const card = document.querySelector(`[data-wex="${i}"]`); if (!card) return;
+    const ins = [...card.querySelectorAll(`[data-ex="${i}"]`)], vals = ins.map((x) => (x.value === "" ? null : Number(x.value))), done = vals.every((v) => v !== null);
+    ins.forEach((x) => x.classList.toggle("on", x.value !== ""));
+    card.classList.toggle("done", done);
+    const lo = +card.dataset.lo, hi = +card.dataset.hi, fb = card.querySelector(`[data-wfb="${i}"]`), kgEl = card.querySelector(`[data-kg="${i}"]`), kg = kgEl && kgEl.value !== "" ? Number(kgEl.value) : null;
+    card.querySelector(`[data-wall="${i}"]`).hidden = done;
+    if (!done || card.dataset.w !== "1") { fb.textContent = done ? "✅ Done. Nice work." : ""; fb.className = "wfb"; return; }
+    const filled = vals.filter((v) => v !== null);
+    if (filled.every((v) => v >= hi)) { fb.textContent = kg ? `💪 Too easy at ${kg} kg. Go up to ${kg + 2.5} kg next time.` : "💪 Too easy. Add some weight next time."; fb.className = "wfb up"; }
+    else if (filled.some((v) => v < lo)) { fb.textContent = kg ? `😮‍💨 A bit heavy. Try ${Math.max(0, kg - 2.5)} kg next time and hit ${lo}+ every set.` : `😮‍💨 Tough one. Aim for ${lo}+ reps every set next time.`; fb.className = "wfb down"; }
+    else { fb.textContent = kg ? `✅ Right weight. Stay at ${kg} kg until you hit ${hi} on every set.` : `✅ Good. Get to ${hi} on every set, then add weight.`; fb.className = "wfb"; }
+  };
+  document.querySelectorAll("[data-ex]").forEach((x) => (x.oninput = () => check(x.dataset.ex)));
+  document.querySelectorAll("[data-kg]").forEach((x) => (x.oninput = () => check(x.dataset.kg)));
+  const bump = (i, d) => { const el = document.querySelector(`[data-kg="${i}"]`); const v = Math.max(0, Math.min(300, (Number(el.value) || 0) + d)); el.value = v ? String(v) : ""; check(i); };
+  document.querySelectorAll("[data-kgm]").forEach((b) => (b.onclick = () => bump(b.dataset.kgm, -2.5)));
+  document.querySelectorAll("[data-kgp]").forEach((b) => (b.onclick = () => bump(b.dataset.kgp, 2.5)));
+  document.querySelectorAll("[data-wall]").forEach((b) => (b.onclick = () => { const i = b.dataset.wall, card = document.querySelector(`[data-wex="${i}"]`); card.querySelectorAll(`[data-ex="${i}"]`).forEach((x) => { if (x.value === "") x.value = card.dataset.tgt; }); check(i); if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) {} }));
   document.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const box = document.querySelector(`[data-swapbox="${b.dataset.swap}"]`); box.hidden = !box.hidden; b.textContent = box.hidden ? "⇄ Swap" : "Undo swap"; if (box.hidden) box.querySelector("input").value = ""; else box.querySelector("input").focus(); }));
   let nx = 0;
   $("wadd").onclick = () => { const j = nx++, d = document.createElement("div"); d.className = "card"; d.style.background = "var(--s1)"; d.dataset.xrow = j;
