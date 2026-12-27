@@ -185,7 +185,7 @@ function authView(root) {
   <h1>${mode === "in" ? "Welcome back<b>.</b>" : up ? "Bowl fast. <span>Stay on the park.</span>" : "Reset your password<b>.</b>"}</h1>
   <p class="lede">${forgot ? "We'll email you a link to choose a new password." : up ? "Crease counts your overs, checks your speed and warns you before you overdo it." : "Your overs, your speed and your diary, right where you left them."}</p>
   ${up ? `<div class="auth-chips"><span>Workload tracking</span><span>Speed check</span><span>Injury heads-up</span></div>` : ""}
-  <label class="f">Email<input id="ae" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+  <label class="f">Email<input id="ae" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(authView.email || "")}" required></label>
   ${forgot ? "" : `<label class="f">Password<span class="pw"><input id="ap" type="password" autocomplete="${up ? "new-password" : "current-password"}" minlength="8" placeholder="${up ? "At least 8 characters" : "Your password"}" required><button type="button" class="pw-eye" id="aeye" aria-label="Show password">Show</button></span></label>`}
   ${up ? `<fieldset class="auth-age"><legend>How old are you?</legend>
     <label class="pill"><input type="radio" name="age" value="adult"><span>18 or over</span></label>
@@ -223,12 +223,33 @@ function authView(root) {
         catch (x) { if (/not confirmed/i.test(x.message || "")) { await Store.resendCode(em).catch(() => {}); return codeView(root, em, pw); } throw x; }
         await boot();
       }
-      else if (up) { const r = await Store.signUp(em, pw, meta); setPref("signupOnboarding", em.toLowerCase()); if (r.confirmed) await boot(); else return codeView(root, em, pw); }
+      else if (up) {
+        const r = await Store.signUp(em, pw, meta);
+        if (r.exists) { b.disabled = false; return existingAccount(em); }
+        setPref("signupOnboarding", em.toLowerCase()); if (r.confirmed) await boot(); else return codeView(root, em, pw);
+      }
       else { await Store.resetPassword(em); er.style.color = "var(--lime)"; er.textContent = "If that email has an account, a reset link is on its way."; }
-    } catch (x) { er.textContent = /Invalid login/i.test(x.message || "") ? "Wrong email or password." : /Database error saving/i.test(x.message || "") ? "There's already an account with that email (or one very like it). Sign in instead." : (x.message || "Something went wrong. Try again."); }
+    } catch (x) {
+      if (up && /Database error saving|already/i.test(x.message || "")) { b.disabled = false; return existingAccount(em); }
+      if (/Invalid login/i.test(x.message || "")) {
+        er.innerHTML = `Wrong email or password. Not sure which email you signed up with? Try your other one, or <button type="button" class="link" id="aforgot" style="display:inline;padding:0;min-height:0">reset your password</button>.`;
+        $("aforgot").onclick = () => { authView.mode = "forgot"; authView.email = em; render(); };
+      } else er.textContent = x.message || "Something went wrong. Try again.";
+    }
     b.disabled = false;
   };
-  root.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => { authView.mode = b.dataset.mode; render(); }));
+  root.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => { authView.mode = b.dataset.mode; authView.email = ($("ae") || {}).value || authView.email; render(); }));
+  // Already has an account with this email: offer sign in or a password reset instead of a confusing error.
+  function existingAccount(em) {
+    const box = $("aexist") || document.createElement("div"); box.id = "aexist";
+    box.innerHTML = `<div class="card" style="border:2px solid var(--lime);margin:12px 0 0"><b style="font-size:17px">You've already got a Crease account 👋</b>
+      <p class="soft" style="margin:6px 0 12px">There's an account with <b>${esc(em)}</b>. Sign in instead, and your overs and diary will be right where you left them.</p>
+      <button type="button" class="btn" id="aexin">Sign in</button>
+      <button type="button" class="link" id="aexreset" style="margin-top:8px">Forgot your password?</button></div>`;
+    $("aerr").textContent = ""; $("aerr").after(box); box.scrollIntoView({ behavior: "smooth", block: "center" });
+    $("aexin").onclick = () => { authView.mode = "in"; authView.email = em; render(); setTimeout(() => $("ap") && $("ap").focus(), 50); };
+    $("aexreset").onclick = () => { authView.mode = "forgot"; authView.email = em; render(); };
+  }
 }
 const TERMS_V = "2026-12-22";
 // One account per person: no "+" tricks, no throwaway inboxes. The database checks this too.

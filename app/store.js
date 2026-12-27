@@ -21,7 +21,10 @@ window.Store = (() => {
   async function signUp(email, password, meta) {
     if (!live) { const d = demo(); d.user = { id: "demo", email }; save(d); return { confirmed: true }; }
     const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname, data: meta || {} } });
+    // Email already has an account: Supabase either errors, or returns a user with no identities.
+    if (error && /already (registered|exists)|user_already_exists/i.test(error.message || "")) return { exists: true };
     fail(error);
+    if (data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return { exists: true };
     return { confirmed: !!data.session };
   }
   async function verifyCode(email, token) {
