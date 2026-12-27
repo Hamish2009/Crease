@@ -1215,6 +1215,7 @@ function gymView() {
     <p class="soft" style="margin:0 0 14px">Gym plans built for cricketers, and they change with your season.</p>
     <div style="text-align:left;line-height:1.9;margin:0 auto 14px;max-width:320px">
       ✅ Plans: bowl faster, hit sixes, fitness, explosive power and more<br>
+      ✅ Pick a few and they blend into your Crease Mix<br>
       ✅ Season phases: preparatory, pre-comp, in season, transition<br>
       ✅ Your week planned around games and training nights<br>
       ✅ Elite primer the day before you play<br>
@@ -1550,7 +1551,7 @@ function tiltDrag(el, draw) {
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
 }
 const setPref = (k, v) => { try { localStorage.setItem("crease-" + k, v); } catch (e) {} };
-const FREE_ANALYSES = 3;
+const FREE_ANALYSES = 0; // Free is the bare minimum: logging, check-ins, load and injury warnings, parent link
 // Free goes are also counted on this phone, so a second account on the same phone doesn't get more.
 const devUsed = (k) => Number(pref("used-" + k, "0")) || 0;
 const devUse = (k) => setPref("used-" + k, String(devUsed(k) + 1));
@@ -1823,7 +1824,7 @@ function contactMount(box, C, arm) {
 function premiumSheet(why) {
   const b = (k, label, price, hi) => `<a class="btn${hi ? "" : " ghost"}" href="${payUrl(k)}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;text-decoration:none"><span>${label}</span><span>${price}</span></a>`;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Go Premium</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <p class="soft">${why || `You've used your ${FREE_ANALYSES} free AI analyses.`} Premium gives you unlimited AI analysis and speed checks, biomechanics, 3D replay and DRS reviews, plus all the gym plans with "beat last time" targets.</p>
+  <p class="soft">${why || "AI analysis is part of Premium."} Premium gives you unlimited AI analysis and speed checks, biomechanics, 3D replay and DRS reviews, plus all the gym plans with "beat last time" targets.</p>
   ${b("prem_m", "Premium monthly", "A$19.99", 1)}${b("prem_y", "Premium yearly", "A$149")}
   <p class="soft" style="margin:16px 0 0;font-size:14px">Just want the gym plans, game-day primer and pitch map? Pro:</p>
   ${b("pro_m", "Pro monthly", "A$9.99")}${b("pro_y", "Pro yearly", "A$79")}
@@ -2120,6 +2121,18 @@ async function addToToday(note, fallback, workOn) {
 const FREE_MAPS = 1;
 // ---------- Match tab: pitch map, DRS reviews and bowling plans in one place ----------
 function matchView() {
+  if (S.isAdmin === undefined) { Store.unlimited().catch(() => false).then((u) => { S.isAdmin = u; if (S.tab === "match") render(); }); return `<div class="top"><h1 style="font-size:28px">Match</h1></div><p class="muted" style="text-align:center">Loading…</p>`; }
+  if (S.isAdmin === false) return `<div class="top"><h1 style="font-size:28px">Match</h1></div>
+  <div class="card" style="text-align:center;border:2px solid var(--gold)"><div style="font-size:44px" aria-hidden="true">🏏</div>
+    <div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--gold);margin-top:6px">★ PRO AND PREMIUM</div>
+    <h2 style="margin:6px 0 8px">Your nets and match day, sorted</h2>
+    <div style="text-align:left;line-height:1.9;margin:0 auto 14px;max-width:320px">
+      ✅ Live pitch map from a phone on a tripod<br>
+      ✅ DRS-style LBW reviews<br>
+      ✅ Nets chase with a live scoreboard<br>
+      ✅ Bowling plans and field settings<br>
+      ✅ AI action analysis and speed checks</div>
+    <button class="btn" data-act="matchpremium">Unlock Crease</button></div>`;
   let tb = []; try { const s = JSON.parse(pref("hawkBalls", "null")); if (s && s.day === today()) tb = s.balls || []; } catch (x) {}
   const style = pref("hawkStyle", "pace"), hand = pref("hawkHand", "right"), pitch = Number(pref("pitch", "20.12"));
   setTimeout(() => { const h = $("mplans"); if (h) plansSheet(h); document.querySelectorAll("[data-mdrs]").forEach((b) => (b.onclick = () => drsReview(tb[Number(b.dataset.mdrs)], style, pitch, hand))); }, 0);
@@ -2418,7 +2431,7 @@ function saneKmh(k, others = []) {
 async function hawkSheet() {
   if (!window.HAWK) return toast("Pitch map is still loading. Try again in a sec.");
   if (S.isAdmin === undefined) S.isAdmin = await Store.unlimited().catch(() => false);
-  if (!S.isAdmin && Math.max(num(S.profile.pitch_used) || 0, devUsed("pitch")) >= FREE_MAPS) return premiumSheet("You've used your free pitch map.");
+  if (!S.isAdmin && Math.max(num(S.profile.pitch_used) || 0, devUsed("pitch")) >= FREE_MAPS) return premiumSheet("The live pitch map is part of Pro and Premium.");
   let pitch = Number(pref("pitch", "20.12")), style = pref("hawkStyle", "pace"), hand = pref("hawkHand", "right");
   let balls = []; try { const saved = JSON.parse(pref("hawkBalls", "null")); if (saved && saved.day === today()) balls = saved.balls; } catch (x) {}
   const PITCHES = [[20.12, "Full pitch (22 yards)"], [19, "19 m"], [18, "18 m (U13s)"], [17, "17 m"], [16, "16 m (U10 to U12)"]];
@@ -3545,11 +3558,11 @@ async function mySpeedsSheet() {
   };
 }
 // ---------- speed check: time the ball over a known distance ----------
-const FREE_SPEED = 1;
+const FREE_SPEED = 0;
 async function speedSheet() {
   if (S.isAdmin === undefined) S.isAdmin = await Store.unlimited().catch(() => false);
   if (!S.isAdmin && Math.max(num(S.profile.speed_used) || 0, devUsed("speed")) >= FREE_SPEED) {
-    premiumSheet("You've used your free speed check.");
+    premiumSheet("Speed checks are part of Premium.");
     const pb = Math.round(num(S.profile.speed_pb) || 0);
     $("sheet-body").insertAdjacentHTML("beforeend", `<button class="btn ghost" id="spfast2" style="margin-top:8px">Want to bowl faster? Get drills</button>`); $("spfast2").onclick = () => fasterSheet(pb);
     if (pb) { $("sheet-body").insertAdjacentHTML("beforeend", `<button class="btn ghost" id="sppb2" style="margin-top:8px">Share my PB (${pb} km/h)</button>`); $("sppb2").onclick = () => shareSpeedSheet(pb, false); }
@@ -4071,6 +4084,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "cond") condSheet(t.dataset.v);
   else if (a === "wkmove") moveSheet(t.dataset.v);
   else if (a === "trainday") { const d = Number(t.dataset.v), cur = trainDays(); setPref("traindays", (cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d)).sort().join(",")); render(); }
+  else if (a === "matchpremium") premiumSheet("Pro and Premium unlock the Match tab: the live pitch map, DRS reviews, nets chase, bowling plans and fields, plus AI analysis and speed checks.");
   else if (a === "gympremium3") premiumSheet("Premium unlocks the whole Gym: cricket gym plans, season phases, your week planned around games and training, the elite game primer, the meal plan, and exactly what to beat every session.");
   else if (a === "gympremium2") premiumSheet("Premium plans your season: pick your phase (preparatory, pre-competition, competition or transition) and Crease lays out your week around game day, with an elite primer (flexibility, power and speed) the day before you play. It also unlocks the Explosive power plan.");
   else if (a === "phase") { if (S.isAdmin === false) return premiumSheet("Season phases are part of Premium. Crease changes your sets and sessions for each part of the season, and plans your week around game day."); const v = t.dataset.v; setPref("phase", v); render(); toast(GYM.PHASES[v].name + " phase"); }
