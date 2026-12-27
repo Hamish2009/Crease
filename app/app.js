@@ -919,21 +919,21 @@ function me() {
 const planKeys = () => String(S.profile.gym_plan || "").split(",").filter((k) => GYM.PLANS[k]);
 const P = (k) => GYM.PLANS[k || planKeys()[0]];
 // Mixed sessions: when 2+ plans are picked, the player can have them merged into one session instead of taking turns.
-const mixOn = () => pref("mixPlans", "") === "1" && planKeys().length > 1;
+const mixOn = () => planKeys().filter((k) => !GYM.PLANS[k].hidden).length > 1;
 const isMine = (w) => planKeys().includes(w.plan) || w.plan === "mix";
+const MIX_NAME = "Crease Mix";
+// 2+ plans are always blended into one plan: every exercise from every plan, spread over the week's days so each day is different.
 function buildMix() {
-  const ks = planKeys(), cap = 9, per = Math.ceil(cap / ks.length), out = {};
-  for (const L of ["A", "B", "C"]) {
-    const seen = new Set(), exs = [];
-    // Warm-ups and stretches once (from the first plan), then the main work from each plan in turn.
-    const isEasy = (e) => /^Flexibility|stretch|breath/i.test(e[5] + " " + e[0]);
-    for (const [i, k] of ks.entries()) {
-      const w = GYM.PLANS[k].workouts[L] || GYM.PLANS[k].workouts.A; let n = 0;
-      for (const e of w[1]) { if (seen.has(e[0]) || (isEasy(e) && i > 0) || n >= per) continue; seen.add(e[0]); exs.push(e); n++; }
-    }
-    out[L] = [`Mixed ${L}: ${ks.map((k) => GYM.PLANS[k].name).join(" + ")}`, exs.slice(0, cap + 1)];
-  }
-  GYM.PLANS.mix = { name: "Mixed session", color: "#C8F031", hidden: true, blurb: "Your plans in one session.", workouts: out };
+  const m = myPlan(); let ks = planKeys().filter((k) => !GYM.PLANS[k].hidden);
+  if (m && ks.includes(m.top)) ks = [m.top, ...ks.filter((k) => k !== m.top)];
+  const isEasy = (e) => /^Flexibility|stretch|breath/i.test(e[5] + " " + e[0]);
+  const seen = new Set(), lists = ks.map(() => []), easy = [];
+  ks.forEach((k, pi) => { for (const L of ["A", "B", "C"]) { const w = GYM.PLANS[k].workouts[L]; if (!w) continue; for (const e of w[1]) { if (seen.has(e[0])) continue; seen.add(e[0]); (isEasy(e) ? easy : lists[pi]).push(e); } } });
+  const main = []; for (let r = 0; lists.some((l) => l[r]); r++) lists.forEach((l) => l[r] && main.push(l[r])); // take turns from each plan
+  const n = Math.max(weekTarget(), 3, Math.ceil(main.length / 8)), days = Array.from({ length: n }, () => []);
+  main.forEach((e, i) => days[i % n].push(e)); easy.forEach((e, i) => days[i % n].push(e));
+  const out = {}; days.forEach((d, i) => { out["D" + (i + 1)] = [`${MIX_NAME} · Day ${i + 1}`, d]; });
+  GYM.PLANS.mix = { name: MIX_NAME, color: "#C8F031", hidden: true, blurb: ks.map((k) => GYM.PLANS[k].name).join(" + ") + ", blended into one plan.", workouts: out };
 }
 const noGym = () => pref("gymWhere", "gym") === "home";
 // Personalised plan (Premium): the player's quiz answers, saved on this phone only. {goals, top, days, sore, made}
@@ -950,7 +950,7 @@ const placeExs = (exs) => { const sa = soreAreas(), out = sa.length && GYM.easeS
 const whereChips = () => `<div class="chips" role="group" aria-label="Where are you training?" style="margin:0 0 12px"><button type="button" class="chip" data-act="gymwhere" data-v="gym" aria-pressed="${!noGym()}">🏋️ At the gym</button><button type="button" class="chip" data-act="gymwhere" data-v="home" aria-pressed="${noGym()}">🏠 No gym</button></div>`;
 async function savePlans(keys) {
   const v = keys.join(",");
-  try { await Store.setPlan(S.user.id, v); S.profile = { ...S.profile, gym_plan: v }; S.pickPlan = false; S.planDraft = null; render(); toast(keys.length > 1 ? `${keys.length} plans picked. They take turns.` : GYM.PLANS[keys[0]].name + " plan picked"); }
+  try { await Store.setPlan(S.user.id, v); S.profile = { ...S.profile, gym_plan: v }; S.pickPlan = false; S.planDraft = null; render(); toast(keys.length > 1 ? `${keys.length} plans blended into your ${MIX_NAME}` : GYM.PLANS[keys[0]].name + " plan picked"); }
   catch (x) { toast(/gym_plan/.test(x.message || "") ? "Gym plans are still being switched on. Try again soon." : "Could not save. Try again."); }
 }
 function lastFor(name) {
@@ -969,7 +969,7 @@ function rotation() {
   for (const w of ["A", "B", "C"]) for (const k of ks) out.push([k, w]); return out;
 }
 function nextUp() {
-  if (mixOn()) { buildMix(); const n = S.workouts.filter((w) => w.plan === "mix").length; return ["mix", "ABC"[n % 3]]; }
+  if (mixOn()) { buildMix(); const ds = Object.keys(GYM.PLANS.mix.workouts), last = S.workouts.find((w) => w.plan === "mix"), i = last ? ds.indexOf(last.workout) : -1; return ["mix", ds[(i + 1) % ds.length]]; }
   const rot = rotation(), ks = planKeys(), m = myPlan();
   if (m && ks.length > 1) { const n = S.workouts.filter((w) => ks.includes(w.plan) && w.day >= (m.start || m.made)).length; return rot[n % rot.length]; }
   const last = S.workouts.find((w) => ks.includes(w.plan));
@@ -1233,7 +1233,7 @@ function gymView() {
     .ptile[aria-pressed=true]{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 12%,var(--s1))}.ptile[aria-pressed=true] b{color:var(--pc)}
     .ptile .pn{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;background:var(--pc);color:#000;font-weight:800;font-size:14px;display:grid;place-items:center}
     .psave{position:sticky;bottom:84px;z-index:5;padding:12px 0 4px;background:linear-gradient(transparent,var(--bg) 35%)}</style>
-    <p class="soft" style="margin:0 0 14px">${S.isAdmin === false ? 'Pick one goal. <button class="link" data-act="gympremium" style="display:inline;padding:0;min-height:0">Premium</button> lets you put a few together (like Bowl faster + Fitness) and shows exactly what to beat each time.' : "Tap what you want to get better at. Pick two and they take turns."}</p>
+    <p class="soft" style="margin:0 0 14px">${S.isAdmin === false ? 'Pick one goal. <button class="link" data-act="gympremium" style="display:inline;padding:0;min-height:0">Premium</button> lets you put a few together (like Bowl faster + Fitness) and shows exactly what to beat each time.' : "Tap what you want to get better at. Pick a few and Crease blends them into one plan, with different exercises each day."}</p>
     <div class="ptiles">${Object.entries(GYM.PLANS).filter(([, p]) => !p.hidden).map(([k, p]) => { const on = draft.includes(k), n = draft.indexOf(k) + 1, em = (MP_GOALS.find(([g]) => g === k) || [k, "🏋️ "])[1].split(" ")[0];
       return `<button class="ptile" data-act="plan" data-v="${k}" aria-pressed="${on}" style="--pc:${p.color}">${on ? `<span class="pn">${draft.length > 1 ? n : "✓"}</span>` : ""}<span class="pe" aria-hidden="true">${em}</span><b>${esc(p.name)}</b><small>${esc(MP_SUB[k] || "")}</small>${p.premium ? '<i>★ PREMIUM</i>' : ""}</button>`; }).join("")}</div>
     ${draft.length ? `<div class="card" style="margin-top:12px;background:var(--s1)">${draft.map((k) => `<p style="margin:0 0 8px"><b style="color:${GYM.PLANS[k].color}">${esc(GYM.PLANS[k].name)}:</b> <span class="soft">${esc(GYM.PLANS[k].blurb)}</span></p>`).join("")}</div>` : ""}
@@ -1251,10 +1251,9 @@ function gymView() {
   <div class="card"><h2 style="margin:0 0 4px">Where are you training?</h2><p class="soft" style="margin:0 0 10px;font-size:14px">No gym? Every session switches to a home or park version, same sets and reps.</p>${whereChips().replace('margin:0 0 12px', 'margin:0')}</div>
   ${myPlanCard()}
   ${weekCard()}
-  <div class="card" style="border:2px solid ${P(nk).color}"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR PLAN${ks.length > 1 ? "S" : ""}</div>
+  <div class="card" style="border:2px solid ${P(nk).color}"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">${ks.length > 1 ? "YOUR " + MIX_NAME.toUpperCase() : "YOUR PLAN"}</div>
   <h2 style="font-size:22px;margin:4px 0 6px">${ks.map((k) => `<span style="color:${GYM.PLANS[k].color}">${esc(GYM.PLANS[k].name)}</span>`).join(' <span class="muted">+</span> ')}</h2>
-  <p class="soft" style="margin:0">${thisWeek} of ${tgt} sessions done this week.${ks.length > 1 ? (mixOn() ? " Your plans are mixed into one session each time." : " Your plans take turns, so just do whatever's up next.") : ""}</p>
-  ${ks.length > 1 ? `<div class="chips" style="margin:10px 0 0"><button type="button" class="chip" data-act="mixplans" data-v="0" aria-pressed="${!mixOn()}" style="min-height:40px">🔁 Take turns</button><button type="button" class="chip" data-act="mixplans" data-v="1" aria-pressed="${mixOn()}" style="min-height:40px">🧩 Mix into one session</button></div>` : ""}
+  <p class="soft" style="margin:0">${thisWeek} of ${tgt} sessions done this week.${ks.length > 1 ? " Blended into your " + MIX_NAME + ": every exercise from each plan, spread across different days." : ""}</p>
   <button class="btn" style="margin-top:12px" data-act="workout" data-v="${nk}:${nw}">Start up next: ${esc(P(nk).workouts[nw][0])}</button>
   <button class="btn ghost" style="margin-top:8px;min-height:44px" data-act="calendar">📅 Add gym days to my calendar</button></div>
   ${ks.map((k) => { const p = GYM.PLANS[k]; return `${ks.length > 1 ? `<div class="daytitle" style="color:${p.color}">${esc(p.name)}</div>` : ""}
@@ -1263,7 +1262,7 @@ function gymView() {
     <button class="btn" style="width:auto;${up ? "" : "background:var(--s2);color:var(--ink)"}" data-act="workout" data-v="${k}:${w}">Start</button></div>
     <p class="muted" style="margin:10px 0 0;font-size:14px">${placeExs(exs).map((e) => esc(e[0])).join(" · ")}</p></div>`; }).join("")}`; }).join("")}
   <div class="daytitle">Recent workouts</div>
-  <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const p = GYM.PLANS[w.plan], wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${ks.length > 1 ? esc(p.name) + " · " : ""}${esc(nice(w.day))} · ${(w.sets || []).length} exercises${(w.sets || []).some((e) => e.was || e.added) ? ` · <span style="color:var(--lime)">changed: ${esc((w.sets || []).filter((e) => e.was || e.added).map((e) => e.was ? `${e.was} → ${e.ex}` : `+ ${e.ex}`).join(", "))}</span>` : ""}</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start what\'s up next.</p>'}</div>
+  <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const p = GYM.PLANS[w.plan] || { name: MIX_NAME, color: "#C8F031", workouts: {} }, wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${ks.length > 1 ? esc(p.name) + " · " : ""}${esc(nice(w.day))} · ${(w.sets || []).length} exercises${(w.sets || []).some((e) => e.was || e.added) ? ` · <span style="color:var(--lime)">changed: ${esc((w.sets || []).filter((e) => e.was || e.added).map((e) => e.was ? `${e.was} → ${e.ex}` : `+ ${e.ex}`).join(", "))}</span>` : ""}</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start what\'s up next.</p>'}</div>
   <p class="note">Learn each exercise from a coach or trained adult first. Stop if anything hurts sharply, and tell an adult.</p>`;
 }
 // ---------- personalised plan (Premium) ----------
@@ -4024,7 +4023,6 @@ document.addEventListener("click", async (e) => {
     else S.planDraft = d.concat(k);
     render();
   }
-  else if (a === "mixplans") { setPref("mixPlans", t.dataset.v); render(); toast(t.dataset.v === "1" ? "Your plans are now mixed into one session" : "Your plans take turns again"); }
   else if (a === "chase") chaseSheet();
   else if (a === "myplan") myPlanSheet();
   else if (a === "mpcheck") myPlanCheck(t.dataset.v);
