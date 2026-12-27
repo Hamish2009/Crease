@@ -1403,8 +1403,8 @@ function workoutSheet(v) {
     ${(() => { const h = GYM.howTo && GYM.howTo(name); return h ? `<details class="howto"><summary>❓ How do I do this?</summary><ol>${h.map((c) => `<li>${esc(c)}</li>`).join("")}</ol></details>` : ""; })()}
     ${S.isAdmin === false ? `<button class="link" data-act="gympremium" style="margin:0 0 10px;font-size:14px;padding:0;min-height:32px;color:var(--gold)">🔒 What to beat this time (Premium)</button>` : `<p style="margin:0 0 10px;font-size:14px;color:${sg.up ? "var(--lime)" : "var(--soft)"}">${sg.up ? "▲ " : "→ "}${esc(sg.text)}</p>`}
     <div style="display:grid;grid-template-columns:${weighted ? "1fr 1fr 1fr" : "1fr 1fr 1fr"};gap:8px">
-    ${Array.from({ length: sets }, (_, j) => `<label class="f" style="margin:0">Set ${j + 1} ${unitLbl}<input inputmode="numeric" type="number" min="0" max="999" data-ex="${i}" data-set="${j}" placeholder="${S.isAdmin === false ? lo : sg.target}"></label>`).join("")}</div>
-    ${weighted ? `<div class="f" style="margin:8px 0 0"><span>Weight (kg)</span><div class="kgrow"><button type="button" data-kgm="${i}" aria-label="Less weight">−2.5</button><input inputmode="decimal" type="number" min="0" max="300" step="0.5" data-kg="${i}" value="${esc(last && last.kg ? last.kg : "")}" placeholder="Bodyweight" aria-label="Weight in kg"><button type="button" data-kgp="${i}" aria-label="More weight">+2.5</button></div></div>` : ""}
+    ${Array.from({ length: sets }, (_, j) => `<div><label class="f" style="margin:0">Set ${j + 1} ${unitLbl}<input inputmode="numeric" type="number" min="0" max="999" data-ex="${i}" data-set="${j}" placeholder="${S.isAdmin === false ? lo : sg.target}"></label>${weighted ? `<label class="f setkg" style="margin:6px 0 0">kg<input inputmode="decimal" type="number" min="0" max="300" step="0.5" data-setkg="${i}" data-set="${j}" value="${esc(last && (last.kgs ? last.kgs[j] ?? last.kg : last.kg) ? (last.kgs ? last.kgs[j] ?? last.kg : last.kg) : "")}" placeholder="kg"></label>` : ""}</div>`).join("")}</div>
+    ${weighted ? `<p class="muted" style="margin:6px 0 0;font-size:13px">Type the weight under each set. Change it between sets if you need to.</p>` : ""}
     <p class="wfb" data-wfb="${i}"></p>
     <button type="button" class="btn ghost wall" data-wall="${i}">✓ Did all sets</button></div>`;
   }).join("");
@@ -1434,19 +1434,25 @@ function workoutSheet(v) {
     const ins = [...card.querySelectorAll(`[data-ex="${i}"]`)], vals = ins.map((x) => (x.value === "" ? null : Number(x.value))), done = vals.every((v) => v !== null);
     ins.forEach((x) => x.classList.toggle("on", x.value !== ""));
     card.classList.toggle("done", done);
-    const lo = +card.dataset.lo, hi = +card.dataset.hi, fb = card.querySelector(`[data-wfb="${i}"]`), kgEl = card.querySelector(`[data-kg="${i}"]`), kg = kgEl && kgEl.value !== "" ? Number(kgEl.value) : null;
+    const setKgs = [...card.querySelectorAll(`[data-setkg="${i}"]`)].map((x) => (x.value === "" ? null : Number(x.value)));
+    const lo = +card.dataset.lo, hi = +card.dataset.hi, fb = card.querySelector(`[data-wfb="${i}"]`);
+    const ks = setKgs.filter((v) => v !== null), kg = ks.length ? Math.max(...ks) : null, kmin = ks.length ? Math.min(...ks) : null;
     card.querySelector(`[data-wall="${i}"]`).hidden = done;
     if (!done || card.dataset.w !== "1") { fb.textContent = done ? "✅ Done. Nice work." : ""; fb.className = "wfb"; return; }
     const filled = vals.filter((v) => v !== null);
+    // Progressive overload: find the heaviest weight they hit the rep range with.
+    if (kg !== null && kmin !== kg) {
+      const ok = vals.map((v, j) => (v >= lo && setKgs[j] !== null ? setKgs[j] : null)).filter((v) => v !== null), best = ok.length ? Math.max(...ok) : kmin;
+      const allTop = vals.every((v, j) => setKgs[j] !== best || v >= hi);
+      fb.textContent = allTop ? `💪 You hit ${hi} reps at ${best} kg. Start at ${best + 2.5} kg next time.` : `👍 ${best} kg is your working weight. Do every set at ${best} kg next time, then build up.`; fb.className = allTop ? "wfb up" : "wfb"; return;
+    }
     if (filled.every((v) => v >= hi)) { fb.textContent = kg ? `💪 Too easy at ${kg} kg. Go up to ${kg + 2.5} kg next time.` : "💪 Too easy. Add some weight next time."; fb.className = "wfb up"; }
     else if (filled.some((v) => v < lo)) { fb.textContent = kg ? `😮‍💨 A bit heavy. Try ${Math.max(0, kg - 2.5)} kg next time and hit ${lo}+ every set.` : `😮‍💨 Tough one. Aim for ${lo}+ reps every set next time.`; fb.className = "wfb down"; }
     else { fb.textContent = kg ? `✅ Right weight. Stay at ${kg} kg until you hit ${hi} on every set.` : `✅ Good. Get to ${hi} on every set, then add weight.`; fb.className = "wfb"; }
   };
   document.querySelectorAll("[data-ex]").forEach((x) => (x.oninput = () => check(x.dataset.ex)));
-  document.querySelectorAll("[data-kg]").forEach((x) => (x.oninput = () => check(x.dataset.kg)));
-  const bump = (i, d) => { const el = document.querySelector(`[data-kg="${i}"]`); const v = Math.max(0, Math.min(300, (Number(el.value) || 0) + d)); el.value = v ? String(v) : ""; check(i); };
-  document.querySelectorAll("[data-kgm]").forEach((b) => (b.onclick = () => bump(b.dataset.kgm, -2.5)));
-  document.querySelectorAll("[data-kgp]").forEach((b) => (b.onclick = () => bump(b.dataset.kgp, 2.5)));
+  // Typing a weight fills the empty sets after it, so they only change what's different.
+  document.querySelectorAll("[data-setkg]").forEach((x) => (x.oninput = () => { const i = x.dataset.setkg, j = +x.dataset.set; document.querySelectorAll(`[data-setkg="${i}"]`).forEach((y) => { if (+y.dataset.set > j && (y.value === "" || y.dataset.auto === "1")) { y.value = x.value; y.dataset.auto = "1"; } }); x.dataset.auto = ""; check(i); }));
   document.querySelectorAll("[data-wall]").forEach((b) => (b.onclick = () => { const i = b.dataset.wall, card = document.querySelector(`[data-wex="${i}"]`); card.querySelectorAll(`[data-ex="${i}"]`).forEach((x) => { if (x.value === "") x.value = card.dataset.tgt; }); check(i); if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) {} }));
   document.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const box = document.querySelector(`[data-swapbox="${b.dataset.swap}"]`); box.hidden = !box.hidden; b.textContent = box.hidden ? "⇄ Swap" : "Undo swap"; if (box.hidden) box.querySelector("input").value = ""; else box.querySelector("input").focus(); }));
   let nx = 0;
@@ -1460,9 +1466,11 @@ function workoutSheet(v) {
     const clamp = (v, hi) => Math.max(0, Math.min(hi, Number(v)));
     const sets = exs.map((ex, i) => {
       const reps = [...document.querySelectorAll(`[data-ex="${i}"]`)].map((x) => (x.value === "" ? null : Math.round(clamp(x.value, 999)))).filter((n) => n !== null);
-      const kgEl = document.querySelector(`[data-kg="${i}"]`), kg = kgEl && kgEl.value !== "" ? clamp(kgEl.value, 300) : null;
+      const kgsAll = [...document.querySelectorAll(`[data-setkg="${i}"]`)].map((x, j) => (document.querySelector(`[data-ex="${i}"][data-set="${j}"]`).value === "" ? undefined : x.value === "" ? null : clamp(x.value, 300))).filter((v) => v !== undefined);
+      const kn = kgsAll.filter((v) => v !== null), kg = kn.length ? Math.max(...kn) : null, each = kn.length > 0;
       const sw = document.querySelector(`[data-swapname="${i}"]`), swName = sw && !sw.closest("[hidden]") ? sw.value.trim() : "";
-      return swName && swName.toLowerCase() !== ex[0].toLowerCase() ? { ex: swName, was: ex[0], reps, kg } : { ex: ex[0], reps, kg };
+      const extra = each && kgsAll && new Set(kgsAll).size > 1 ? { kgs: kgsAll } : {};
+      return swName && swName.toLowerCase() !== ex[0].toLowerCase() ? { ex: swName, was: ex[0], reps, kg, ...extra } : { ex: ex[0], reps, kg, ...extra };
     }).filter((e) => e.reps.length);
     for (const d of document.querySelectorAll("[data-xrow]")) {
       const name = d.querySelector("[data-xname]").value.trim(), reps = [...d.querySelectorAll("[data-xset]")].filter((x) => x.value !== "").map((x) => Math.round(clamp(x.value, 999))), kgv = d.querySelector("[data-xkg]").value;
