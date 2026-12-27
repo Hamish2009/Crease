@@ -803,12 +803,35 @@ const CA_AGES = [
   { k: "15-17", label: "15–17", spell: 5, match: 16, days: 3, row: 1, pre: 6 },
   { k: "17-19", label: "17–19", spell: 6, match: 18, days: 4, row: 2, pre: 8 },
 ];
+const AGE_PICKS = [...CA_AGES, { k: "adult", label: "19+" }];
+// Over 19 there's no official limit, so Crease watches for spikes: this week vs your usual week.
+function adultLoadCard(picker) {
+  const t = today(), ov = (a, b) => S.sessions.filter((x) => x.day >= a && x.day <= b).reduce((n, x) => n + (num(x.overs) || 0), 0);
+  const wk = ov(addDays(t, -6), t), prev = ov(addDays(t, -27), addDays(t, -7)) / 3, ratio = prev > 0 ? wk / prev : null;
+  const bowl = [...Array(7)].map((_, i) => S.sessions.some((x) => x.day === addDays(t, -6 + i) && num(x.overs) > 0));
+  let run = 0, maxRun = 0; bowl.forEach((b) => { run = b ? run + 1 : 0; maxRun = Math.max(maxRun, run); });
+  const spike = ratio !== null && ratio > 1.5 && wk >= 10, low = ratio !== null && ratio < 0.5 && prev >= 10;
+  const col = spike ? "var(--coral)" : low ? "var(--gold)" : "var(--lime)";
+  const msg = ratio === null ? "Log a few weeks of bowling and Crease will learn your usual week."
+    : spike ? `That's ${Math.round(ratio * 100)}% of your usual week. Big jumps like this are when quicks get hurt, so take a lighter few days.`
+    : low ? "Well down on your usual week. Build back up over a couple of weeks rather than jumping straight back in."
+    : "In line with your usual week. Keep building slowly.";
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 style="margin:0">🏏 Bowling load</h2><span class="muted" style="font-size:14px;font-weight:700">19+</span></div>
+  <p class="soft" style="margin:6px 0 10px;font-size:14px">There are no official limits over 19, so Crease warns you when your overs jump on your usual week.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"><div style="background:var(--s1);border-radius:14px;padding:12px;text-align:center"><b style="font-size:28px;color:${col}">${fmt(wk)}</b><div class="muted" style="font-size:12px;font-weight:700">OVERS THIS WEEK</div></div>
+  <div style="background:var(--s1);border-radius:14px;padding:12px;text-align:center"><b style="font-size:28px">${prev > 0 ? fmt(Math.round(prev * 10) / 10) : "–"}</b><div class="muted" style="font-size:12px;font-weight:700">YOUR USUAL WEEK</div></div></div>
+  <p style="margin:0;font-weight:600;color:${col}">${spike ? "⚠️ " : low ? "↘️ " : ratio === null ? "" : "✅ "}${esc(msg)}</p>
+  ${maxRun >= 3 ? `<p class="note" style="margin:8px 0 0">You bowled ${maxRun} days in a row. A day off between big bowling days helps your body recover.</p>` : ""}
+  <details style="margin-top:8px"><summary class="muted" style="font-size:14px">Change age group</summary>${picker}</details>
+  <p class="note" style="margin:10px 0 0">General guidance, not medical advice. Follow your coach's and club's limits.</p></div>`;
+}
 function caCard() {
   const isBowler = /bowler|all-rounder/.test(S.profile.skill || "") || S.sessions.some((x) => num(x.overs) > 0);
   if (!isBowler) return "";
   const g0 = CA_AGES.find((a) => a.k === pref("caAge", ""));
   const mine = caMine(g0), g = g0 && { ...g0, ...mine };
-  const picker = `<div class="chips" id="caage" style="margin:8px 0 4px">${CA_AGES.map((a) => `<button type="button" class="chip" data-act="caage" data-v="${a.k}" aria-pressed="${g && g.k === a.k}" style="min-height:38px;padding:0 12px;font-size:14px">${a.label}</button>`).join("")}</div>`;
+  const picker = `<div class="chips" id="caage" style="margin:8px 0 4px">${AGE_PICKS.map((a) => `<button type="button" class="chip" data-act="caage" data-v="${a.k}" aria-pressed="${pref("caAge", "") === a.k}" style="min-height:38px;padding:0 12px;font-size:14px">${a.label}</button>`).join("")}</div>`;
+  if (pref("caAge", "") === "adult") return adultLoadCard(picker);
   const src = `<p class="note" style="margin:12px 0 0">Recommended guidance from Cricket Australia's <a href="${CA_URL}" target="_blank" rel="noopener" style="color:var(--lime)">Junior Pace Bowling Workload Guidelines</a> (reviewed July 2023). General guidance, not medical advice. Always follow your coach's and club's limits.</p>`;
   if (!g) return `<div class="card"><h2>🏏 Cricket Australia guidelines</h2><p class="soft" style="margin:0">Pick your age group to see the recommended bowling limits for you.</p>${picker}${src}</div>`;
   const t = today(), days = [...Array(7)].map((_, i) => addDays(t, -6 + i));
@@ -4140,8 +4163,8 @@ function welcomeSheet() {
     { key: "hi", html: q(`Welcome to Crease, ${first} 👋`, coach ? "Here's what Crease does for your squad." : "Here's how Crease works. It takes a minute to set up.") +
       (coach ? row("👥", "Make a squad", "Players join with a code. No messing around.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("🎤", "Talk your session notes", "Players get them straight away. Their diary stays private.")
              : row("📝", "Log every session", "Nets, games and gym. Takes 10 seconds.") + row("🔢", "Crease counts your overs", "Against Cricket Australia's junior guidelines.") + row("⚠️", "Get warned before a big week", "So you stay on the park.")) },
-    ...(coach ? [] : [{ key: "age", html: q("How old are you?", "Crease uses this for Cricket Australia's junior bowling limits.") +
-      `<div class="chips tiles">${CA_AGES.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` }]),
+    ...(coach ? [] : [{ key: "age", html: q("How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
+      `<div class="chips tiles">${AGE_PICKS.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` }]),
     { key: "home", html: q("Put Crease on your home screen", `Then it opens like a normal app${coach ? "" : " and can send you reminders"}. Here's how on ${hs.who === "computer" ? "your phone" : "your " + hs.who}:`) +
       `<div id="obinst"></div>` + hs.html + `<p class="muted" style="margin:10px 0 0;font-size:14px">Done it, or want to do it later? Tap Next.</p>` },
     ...(pushOK ? [{ key: "notif", html: q("Turn on reminders?", coach ? "Get a heads-up when players log sessions and when a kid's near their limit." : "One a day: what's on today, and a nudge before your streak ends. Nothing spammy.") +
