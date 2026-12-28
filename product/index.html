@@ -32,6 +32,8 @@ nav .wrap{max-width:1200px;margin:0 auto;padding:0 max(5vw,16px);display:flex;al
 .vs2 video{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:22px;background:#0c0f0d;box-shadow:inset 0 0 0 1px #2b332f}
 .vs2 figure:last-child video{box-shadow:0 0 0 2px var(--lime),0 30px 90px rgba(200,240,49,.18)}
 .vs2 figcaption{margin-top:10px;font-size:13px;color:var(--mut);text-align:center}.vs2 figcaption b{display:block;color:var(--ink);font-size:14px}
+.herocta{margin:26px auto 0;max-width:420px}.herocta a{display:flex;align-items:center;justify-content:center;min-height:58px;border-radius:999px;background:var(--lime);color:#000;font:800 18px system-ui,sans-serif;text-decoration:none;box-shadow:0 16px 50px #c8f03133}
+.herocta p{margin:10px 0 0;font-size:14px;color:var(--mut)}.herocta p b{color:var(--lime)}
 .hero{text-align:center;padding:clamp(48px,10vw,88px) 0 44px}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:7px 14px;color:var(--lime);font-size:14px;font-weight:800}
 h1{max-width:680px;margin:22px auto 16px;font-size:clamp(42px,9vw,76px);line-height:.98;letter-spacing:-.055em}
@@ -115,6 +117,8 @@ footer a{color:var(--mut)}
 <figure><video src="../media/drs-demo.mp4" poster="../media/drs-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Broadcast-style ball tracking and speed, shown as a demo animation"></video><figcaption><b>TV-style tracking</b>Pitch, line and speed for every ball</figcaption></figure>
 <figure><video src="../media/nets-real.mp4" poster="../media/nets-real.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A real nets session filmed on a phone, with the bowling speed shown on screen"></video><figcaption><b>Your phone at the nets</b>A real session, filmed on a phone</figcaption></figure>
 </div>
+<div class="herocta"><a href="#sale" id="hero-buy">Get Premium · A$119.20 first year</a><p id="hero-deal"><b>Founding 20% off</b> ends 31 January. Usually A$149 a year. Cancel any time.</p></div>
+<script>if(Date.now()>Date.parse('2027-02-01T00:00:00+10:00')){document.getElementById('hero-buy').textContent='Get Premium';document.getElementById('hero-deal').textContent='Secure checkout by Stripe. Cancel any time.';}</script>
 </section>
 <section class="offer" id="sale" aria-labelledby="offer-title">
 <p class="offer-label" id="offer-title">Choose a Crease product</p>
