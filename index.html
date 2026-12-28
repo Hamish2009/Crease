@@ -122,16 +122,8 @@ details[open] summary::after{content:'–'}
 details p{margin:10px 0 0;color:var(--mut);max-width:46em}
 footer{border-top:1px solid #151a18;color:var(--mut);font-size:15px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;padding-block:32px}
-.vs{margin:0;justify-self:center;align-self:start;margin-top:clamp(0px,7vw,110px);width:min(520px,100%)}.vsrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
-.vsp{background:#0c0f0d;border-radius:24px;padding:12px;box-shadow:inset 0 0 0 1px #2b332f}.vsp.you{box-shadow:inset 0 0 0 2px var(--lime,#C8F031),0 30px 90px rgba(200,240,49,.18)}
-.vsp svg{display:block;width:100%;height:auto;border-radius:16px;margin:8px 0 10px}.vsk{font-size:11.5px;font-weight:800;letter-spacing:.12em;color:#8a948f}.vsk b{color:var(--lime,#C8F031)}
-.vsp ul{list-style:none;margin:0;padding:0;font-size:13px;color:#9aa59f;line-height:1.5}.vsp ul li::before{content:"· "}
-.vsp ul.rd li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid #1e2522}.vsp ul.rd li::before{content:none}.vsp ul.rd b{color:#fff;white-space:nowrap}
-.vsvs{font-weight:900;font-size:15px;color:#0b0e0c;background:var(--lime,#C8F031);width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
-.vs figcaption{margin-top:12px;text-align:center;font-size:13px;color:#8a948f}
-@media(max-width:560px){.vsrow{gap:6px}.vsp{padding:8px;border-radius:18px}.vsvs{width:30px;height:30px;font-size:12px}.vsp ul{font-size:11.5px}.vsk{font-size:10px}}
 .demo{justify-self:center;width:min(330px,100%);margin:0}.demo video{display:block;width:100%;aspect-ratio:9/16;border-radius:28px;background:#0c0f0d;box-shadow:0 40px 120px rgba(200,240,49,.16),inset 0 0 0 1px #2b332f;object-fit:cover}.demo figcaption{margin-top:10px;text-align:center;font-size:13px;color:var(--mut,#8a948f)}
-@media(max-width:860px){.vs{order:-1;margin-top:8px}.demo{order:0;width:min(250px,70%)}.hero h1{margin-top:16px}}
+@media(max-width:860px){.demo{order:0;width:min(250px,70%)}.hero h1{margin-top:16px}}
 @media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.phone{width:min(320px,100%)}}
 @media(max-width:600px){.links a:not(.btn){display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.kmh.anim{animation:none}}
@@ -149,8 +141,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <section class="wrap hero">
 <div>
 <span class="tag" id="c-launch">⏳ Founding 20% off ends 31 January</span>
-<h1 id="c-headline">Get the same edge as the pros.</h1>
-<p class="lede" id="c-lede">Pros get their bowling action tracked in a lab. Crease does it with your phone at the nets: knee, trunk, release and speed from one ball, plus every over counted so you stay on the park.</p>
+<h1 id="c-headline">Keep your young quick on the park.</h1>
+<p class="lede" id="c-lede">Crease counts every over your kid bowls against Cricket Australia's junior guidelines, warns you before a big week, and checks their speed with just a phone.</p>
 <div class="cta"><a class="btn" href="#deal" id="hero-plans">Get Premium · A$119.20 first year</a><a class="btn alt" href="app/" id="hero-free">Start free</a></div>
 <ul class="trust"><li>Built on Cricket Australia's junior pace bowling guidelines</li><li>Just a phone. No radar gun, no setup</li><li>Videos are checked on the phone, never uploaded</li><li>Mum or dad get their own view, and coaches never see sleep or diary notes</li></ul>
 <div id="join">
@@ -171,22 +163,9 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 </div>
 </div>
 
-<figure class="vs" aria-label="Side by side: a pro motion-capture lab next to Crease at the nets">
-<div class="vsrow">
-<div class="vsp lab"><div class="vsk">PROS · IN A LAB</div><svg viewBox="0 0 220 300" role="img" aria-label="A bowler's action tracked with markers in a motion-capture lab"><defs><filter id="gw" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="lf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151a22"/><stop offset="1" stop-color="#0b0e12"/></linearGradient></defs>
-<rect width="220" height="300" fill="url(#lf)"/>
-<g stroke="#232b36" stroke-width="1"><line x1="-40" y1="230" x2="-220.0" y2="300"/><line x1="-10" y1="230" x2="-154.0" y2="300"/><line x1="20" y1="230" x2="-88.00000000000003" y2="300"/><line x1="50" y1="230" x2="-22.0" y2="300"/><line x1="80" y1="230" x2="44.0" y2="300"/><line x1="110" y1="230" x2="110.0" y2="300"/><line x1="140" y1="230" x2="176.0" y2="300"/><line x1="170" y1="230" x2="242.0" y2="300"/><line x1="200" y1="230" x2="308.0" y2="300"/><line x1="230" y1="230" x2="374.0" y2="300"/><line x1="260" y1="230" x2="440.0" y2="300"/><line x1="0" y1="240" x2="220" y2="240"/><line x1="0" y1="256" x2="220" y2="256"/><line x1="0" y1="276" x2="220" y2="276"/></g>
-<g fill="#5b6675"><rect x="10" y="12" width="20" height="12" rx="3"/><rect x="190" y="12" width="20" height="12" rx="3"/><rect x="10" y="150" width="20" height="12" rx="3"/><rect x="190" y="150" width="20" height="12" rx="3"/></g>
-<g fill="#8fb3ff" opacity=".07"><path d="M30 18 L150 140 L120 160Z"/><path d="M190 18 L70 140 L100 160Z"/></g>
-<g stroke="#6c7787" stroke-width="5" stroke-linecap="round" fill="none"><line x1="104" y1="80" x2="100" y2="152"/><line x1="109" y1="86" x2="121" y2="50"/><line x1="121" y1="50" x2="128" y2="16"/><line x1="103" y1="88" x2="128" y2="110"/><line x1="128" y1="110" x2="121" y2="138"/><line x1="100" y1="152" x2="140" y2="206"/><line x1="140" y1="206" x2="160" y2="270"/><line x1="100" y1="152" x2="78" y2="208"/><line x1="78" y1="208" x2="54" y2="258"/><line x1="109" y1="86" x2="103" y2="88"/><circle cx="99" cy="63" r="11" fill="#6c7787" stroke="none"/></g><g fill="#fff" filter="url(#gw)"><circle cx="106" cy="80" r="4.2"/><circle cx="109" cy="86" r="4.2"/><circle cx="121" cy="50" r="4.2"/><circle cx="128" cy="16" r="4.2"/><circle cx="103" cy="88" r="4.2"/><circle cx="128" cy="110" r="4.2"/><circle cx="121" cy="138" r="4.2"/><circle cx="100" cy="152" r="4.2"/><circle cx="140" cy="206" r="4.2"/><circle cx="160" cy="270" r="4.2"/><circle cx="78" cy="208" r="4.2"/><circle cx="54" cy="258" r="4.2"/></g></svg><ul><li>Motion-capture cameras</li><li>Markers on every joint</li><li>A biomechanist reads it</li></ul></div>
-<div class="vsvs" aria-hidden="true">vs</div>
-<div class="vsp you"><div class="vsk"><b>YOU</b> · AT THE NETS</div><svg viewBox="0 0 220 300" role="img" aria-label="The same bowling action tracked by Crease on a phone at the nets"><defs><filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><pattern id="nm" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H14M0 0V14" stroke="#3a4a3f" stroke-width=".8"/></pattern><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16231c"/><stop offset=".72" stop-color="#0d1511"/><stop offset=".72" stop-color="#1b2a17"/><stop offset="1" stop-color="#111a0e"/></linearGradient></defs>
-<rect width="220" height="300" fill="url(#sky)"/><rect width="220" height="216" fill="url(#nm)" opacity=".8"/>
-<g stroke="#d9cfa0" stroke-width="2.5" opacity=".75"><line x1="190" y1="224" x2="190" y2="262"/><line x1="196" y1="224" x2="196" y2="262"/><line x1="202" y1="224" x2="202" y2="262"/></g>
-<g stroke="#C8F031" stroke-width="5" stroke-linecap="round" fill="none"><line x1="104" y1="80" x2="100" y2="152"/><line x1="109" y1="86" x2="121" y2="50"/><line x1="121" y1="50" x2="128" y2="16"/><line x1="103" y1="88" x2="128" y2="110"/><line x1="128" y1="110" x2="121" y2="138"/><line x1="100" y1="152" x2="140" y2="206"/><line x1="140" y1="206" x2="160" y2="270"/><line x1="100" y1="152" x2="78" y2="208"/><line x1="78" y1="208" x2="54" y2="258"/><line x1="109" y1="86" x2="103" y2="88"/><circle cx="99" cy="63" r="11" fill="#C8F031" stroke="none"/></g><g fill="#fff" filter="url(#gl)"><circle cx="106" cy="80" r="4.2"/><circle cx="109" cy="86" r="4.2"/><circle cx="121" cy="50" r="4.2"/><circle cx="128" cy="16" r="4.2"/><circle cx="103" cy="88" r="4.2"/><circle cx="128" cy="110" r="4.2"/><circle cx="121" cy="138" r="4.2"/><circle cx="100" cy="152" r="4.2"/><circle cx="140" cy="206" r="4.2"/><circle cx="160" cy="270" r="4.2"/><circle cx="78" cy="208" r="4.2"/><circle cx="54" cy="258" r="4.2"/></g>
-<path d="M140 206 m-16 -10 a19 19 0 0 1 22 -9" stroke="#fff" stroke-width="1.5" fill="none" opacity=".8"/></svg><ul class="rd"><li><span>Front knee at landing</span><b>168°</b></li><li><span>Trunk lean at release</span><b>14°</b></li><li><span>Speed</span><b>123 km/h</b></li></ul></div>
-</div>
-<figcaption>One ball, filmed side-on on your phone. Crease tracks the joints, then tells you what to fix. Example readout.</figcaption>
+<figure class="demo">
+<video src="media/nets-real.mp4" poster="media/nets-real.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A real nets session filmed on a phone, with the bowling speed shown on screen"></video>
+<figcaption>A real nets session, filmed on a phone.</figcaption>
 </figure>
 </section>
 
@@ -297,7 +276,7 @@ const FIX=[[/pay now/i,'You don\'t have to. The Free plan stays free forever. If
 const Q=Qd.map(([q,a])=>/when does crease launch/i.test(q)?['Can we use it now?','Yes. Crease works today in your phone\'s browser: sign up free, then add it to your Home Screen and it works like an app. Get Pro or Premium and it switches on within a day. App Store versions are coming.']:[q,a]).map(([q,a])=>{const f=FIX.find(([re])=>re.test(q));return f?[q,f[1]]:[q,a]});
 document.getElementById('fq').innerHTML=Q.map(([q,a],i)=>`<details${i===0?' open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
 const set=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.textContent=v);
-const OLD=/keep your young quick on the park|crease counts every over|free for founding|pre-orders open|out now|how fast does your kid bowl|check their speed with just a phone|20% off for founding|Bowl faster\. Stay on the park|Film one ball\. The AI clocks/i;if(c.launch_text&&!OLD.test(c.launch_text))document.getElementById('c-launch').textContent=c.launch_text;if(c.headline&&!OLD.test(c.headline))document.getElementById('c-headline').textContent=c.headline;if(c.lede&&!OLD.test(c.lede))document.getElementById('c-lede').textContent=c.lede;
+const OLD=/free for founding|pre-orders open|out now|how fast does your kid bowl|check their speed with just a phone|20% off for founding|Bowl faster\. Stay on the park|Film one ball\. The AI clocks/i;if(c.launch_text&&!OLD.test(c.launch_text))document.getElementById('c-launch').textContent=c.launch_text;if(c.headline&&!OLD.test(c.headline))document.getElementById('c-headline').textContent=c.headline;if(c.lede&&!OLD.test(c.lede))document.getElementById('c-lede').textContent=c.lede;
 set('.c-limit',c.founding_limit);set('.c-fprice',money(c.founding_price));set('.c-yprice',money(c.yearly_price));set('.c-cprice',money(c.club_price));set('.c-famprice',money(c.family_price));
 const ce=document.getElementById('c-email');ce.textContent=c.contact_email;ce.href='mailto:'+String(c.contact_email).replace(/[^\w.@+-]/g,'');
 }
