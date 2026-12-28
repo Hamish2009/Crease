@@ -28,6 +28,10 @@ nav .wrap{max-width:1200px;margin:0 auto;padding:0 max(5vw,16px);display:flex;al
 .vsvs{font-weight:900;font-size:15px;color:#0b0e0c;background:var(--lime,#C8F031);width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
 .vs figcaption{margin-top:12px;text-align:center;font-size:13px;color:#8a948f}
 @media(max-width:560px){.vsrow{gap:6px}.vsp{padding:8px;border-radius:18px}.vsvs{width:30px;height:30px;font-size:12px}.vsp ul{font-size:11.5px}.vsk{font-size:10px}}
+.vs2{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:620px;margin:34px auto 0}.vs2 figure{margin:0}
+.vs2 video{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:22px;background:#0c0f0d;box-shadow:inset 0 0 0 1px #2b332f}
+.vs2 figure:last-child video{box-shadow:0 0 0 2px var(--lime),0 30px 90px rgba(200,240,49,.18)}
+.vs2 figcaption{margin-top:10px;font-size:13px;color:var(--mut);text-align:center}.vs2 figcaption b{display:block;color:var(--ink);font-size:14px}
 .hero{text-align:center;padding:clamp(48px,10vw,88px) 0 44px}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:7px 14px;color:var(--lime);font-size:14px;font-weight:800}
 h1{max-width:680px;margin:22px auto 16px;font-size:clamp(42px,9vw,76px);line-height:.98;letter-spacing:-.055em}
@@ -107,6 +111,10 @@ footer a{color:var(--mut)}
 <span class="tag">One app for young fast bowlers</span>
 <h1>Get the same edge as the pros.</h1>
 <p class="lede">Pros get their bowling action tracked in a lab. Crease does it with your phone at the nets: knee, trunk, release and speed from one ball, plus every over counted so you stay on the park.</p>
+<div class="vs2">
+<figure><video src="../media/drs-demo.mp4" poster="../media/drs-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Broadcast-style ball tracking and speed, shown as a demo animation"></video><figcaption><b>TV-style tracking</b>Pitch, line and speed for every ball</figcaption></figure>
+<figure><video src="../media/nets-real.mp4" poster="../media/nets-real.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A real nets session filmed on a phone, with the bowling speed shown on screen"></video><figcaption><b>Your phone at the nets</b>A real session, filmed on a phone</figcaption></figure>
+</div>
 </section>
 <section class="offer" id="sale" aria-labelledby="offer-title">
 <p class="offer-label" id="offer-title">Choose a Crease product</p>
