@@ -4317,7 +4317,10 @@ function welcomeSheet() {
   const row = (e, t, d) => `<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:52px;height:52px;border-radius:16px;background:var(--s1);display:grid;place-items:center;font-size:26px" aria-hidden="true">${e}</span><div><b style="font-size:17px">${t}</b><p class="soft" style="margin:2px 0 0;font-size:14px">${d}</p></div></div>`;
   const hs = homeScreenSteps();
   const steps = [
-    { key: "hi", html: q(`Welcome to Crease, ${first} 👋`, coach ? "Here's what Crease does for your squad." : "Here's how Crease works. It takes a minute to set up.") +
+    ...(coach ? [] : [{ key: "tour", html: q(`Welcome to Crease, ${first} 👋`, "Here's the app in 20 seconds.") +
+      `<video id="obvid" src="media/tour.mp4?v=1" poster="media/tour.jpg" autoplay muted playsinline preload="auto" style="display:block;height:min(46vh,400px);aspect-ratio:9/16;margin:0 auto 8px;border-radius:22px;background:#0c0f0d;box-shadow:0 0 0 2px var(--lime)" aria-label="A 20-second tour of the Crease app"></video>
+      <div style="display:flex;justify-content:center;gap:10px"><button type="button" class="link" id="obreplay" style="min-height:40px;font-weight:700">↻ Watch again</button><button type="button" class="link" id="obskipvid" style="min-height:40px;font-weight:700;color:var(--soft)">Skip video →</button></div>` }]),
+    { key: "hi", html: q(coach ? `Welcome to Crease, ${first} 👋` : "What Crease does for you", coach ? "Here's what Crease does for your squad." : "Here's how Crease works. It takes a minute to set up.") +
       (coach ? row("👥", "Make a squad", "Players join with a code. No messing around.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("🎤", "Talk your session notes", "Players get them straight away. Their diary stays private.")
              : row("📝", "Log every session", "Nets, games and gym. Takes 10 seconds.") + row("🔢", "Crease counts your overs", "Against Cricket Australia's junior guidelines.") + row("⚠️", "Get warned before a big week", "So you stay on the park.")) },
     ...(coach ? [] : [{ key: "age", html: q("How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
@@ -4336,6 +4339,7 @@ function welcomeSheet() {
   }
   document.querySelectorAll("[data-obage]").forEach((b) => (b.onclick = () => { st.age = b.dataset.obage; setPref("caAge", st.age); document.querySelectorAll("[data-obage]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); setTimeout(() => w.next(), 200); }));
   const w = wizWire(steps.map((x) => x.key), { skip: (k) => k === "home" && isStandalone() });
+  if ($("obvid")) { const v = $("obvid"); v.play && v.play().catch(() => {}); $("obreplay").onclick = () => { v.currentTime = 0; v.play().catch(() => {}); }; $("obskipvid").onclick = () => { v.pause(); w.next(); }; $("wznext").addEventListener("click", () => v.pause()); }
   if ($("obnotif")) $("obnotif").onclick = async () => {
     const b = $("obnotif"); b.disabled = true;
     try { await turnOnReminders(); b.textContent = "✅ Reminders on"; setTimeout(() => w.next(), 500); }
