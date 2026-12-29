@@ -1042,7 +1042,14 @@ function rotation() {
   for (const w of ["A", "B", "C"]) for (const k of ks) out.push([k, w]); return out;
 }
 function nextUp() {
-  if (mixOn()) { buildMix(); const ds = Object.keys(GYM.PLANS.mix.workouts), last = S.workouts.find((w) => w.plan === "mix"), i = last ? ds.indexOf(last.workout) : -1; return ["mix", ds[(i + 1) % ds.length]]; }
+  if (mixOn()) {
+    // Work through the cycle in order, but if a day was done out of order (upper instead of lower), the missed day comes up next
+    // and the one already done isn't repeated. When every day is done, a new cycle starts.
+    buildMix(); const ds = Object.keys(GYM.PLANS.mix.workouts), done = new Set();
+    for (const w of [...S.workouts].reverse()) { if (w.plan !== "mix" || !ds.includes(w.workout)) continue; if (done.size === ds.length) done.clear(); done.add(w.workout); }
+    if (done.size === ds.length) done.clear();
+    return ["mix", ds.find((d) => !done.has(d))];
+  }
   const rot = rotation(), ks = planKeys(), m = myPlan();
   if (m && ks.length > 1) { const n = S.workouts.filter((w) => ks.includes(w.plan) && w.day >= (m.start || m.made)).length; return rot[n % rot.length]; }
   const last = S.workouts.find((w) => ks.includes(w.plan));
@@ -1347,9 +1354,10 @@ function gymView() {
   <p class="soft" style="margin:0">${thisWeek} of ${tgt} sessions done this week.${ks.length > 1 ? " Blended into your " + MIX_NAME + ": every exercise from each plan, split into lower body and upper body days." : ""}</p>
   <button class="btn" style="margin-top:12px" data-act="workout" data-v="${nk}:${nw}">Start up next: ${esc(P(nk).workouts[nw][0])}</button>
   <button class="btn ghost" style="margin-top:8px;min-height:44px" data-act="calendar">📅 Add gym days to my calendar</button></div>
-  ${ks.map((k) => { const p = GYM.PLANS[k]; return `${ks.length > 1 ? `<div class="daytitle" style="color:${p.color}">${esc(p.name)}</div>` : ""}
+  ${mixOn() ? `<p class="note" style="margin:0 0 8px">Did a different day? Just start it below. Crease puts the day you missed up next and won't repeat the one you've done.</p>` : ""}
+  ${(mixOn() ? ["mix"] : ks).map((k) => { const p = GYM.PLANS[k]; return `${ks.length > 1 && k !== "mix" ? `<div class="daytitle" style="color:${p.color}">${esc(p.name)}</div>` : ""}
   ${Object.entries(p.workouts).map(([w, [title, exs]]) => { const up = k === nk && w === nw; return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-    <div><div class="muted" style="font-size:13px;font-weight:700">SESSION ${w}${up ? ' · <span style="color:var(--lime)">UP NEXT</span>' : ""}</div><h2 style="margin:2px 0 0">${esc(title)}</h2></div>
+    <div><div class="muted" style="font-size:13px;font-weight:700">${k === "mix" ? `DAY ${w.slice(1)} · ${((p.parts || {})[w] || "").toUpperCase()} BODY` : `SESSION ${w}`}${up ? ' · <span style="color:var(--lime)">UP NEXT</span>' : ""}</div><h2 style="margin:2px 0 0">${esc(title)}</h2></div>
     <button class="btn" style="width:auto;${up ? "" : "background:var(--s2);color:var(--ink)"}" data-act="workout" data-v="${k}:${w}">Start</button></div>
     <p class="muted" style="margin:10px 0 0;font-size:14px">${placeExs(exs).map((e) => esc(e[0])).join(" · ")}</p></div>`; }).join("")}`; }).join("")}
   <div class="daytitle">Recent workouts</div>
