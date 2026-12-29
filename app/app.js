@@ -635,6 +635,7 @@ function homeTiles() {
       <div class="podium" aria-hidden="true"><i style="height:26px"></i><i style="height:40px"><em>1</em></i><i style="height:18px"></i></div>
       <span class="unit">Who's fastest this week?</span></button>
   </div>
+  ${skillCard()}
   <button class="week${wkend ? " hot" : ""}" data-act="week">
     <span class="wk-l"><span class="tk" style="color:#B08CFF">WEEKLY CHECK-IN${wkend ? " · WEEKEND" : ""}</span>
     <b>${goalLine ? "Goal: " + esc(goalLine) : "How did you go this week?"}</b>
@@ -1062,18 +1063,60 @@ const trainDays = () => String(pref("traindays", "")).split(",").filter((x) => x
 const gameDay = () => { const v = Number(pref("gameday", "5")); return v >= 0 && v <= 6 ? v : 5; };
 // Running or off-feet conditioning for today's phase.
 // Skills day: its own day for bowling or batting, away from heavy leg days.
-function skillsSheet() {
+const DRILLS = {
+  swing: ["🌪️", "Improve your swing", "bowl", [
+    ["Grip check (2 minutes)", "Outswing: seam upright, pointing at first slip, shiny side on the leg side. Inswing: seam pointing at fine leg, shiny side on the off side. Wrist straight behind the ball."],
+    ["Swing it full (3 × 6 balls)", "Put a cone on a full length, about 4 metres in front of the stumps. Swing needs the ball pitched up. Count how many move."],
+    ["Same action, both ways (2 × 6 balls)", "Alternate out and in swing without changing your run-up or arm speed, so the batter can't read it."],
+    ["Keep it shiny", "Keep one side of the ball dry and polished. Dry side faces where you want it to go away from."]]],
+  seam: ["🎯", "Hit the seam", "bowl", [
+    ["Upright seam (3 × 6 balls)", "Bowl with the seam bolt upright, wrist behind it. Aim for a top-of-off length."],
+    ["Wobble seam (2 × 6 balls)", "Spread your fingers a little so the seam wobbles. It nips off the pitch either way."],
+    ["Corridor target", "Towels just outside off stump on a good length. Score a point every time you land in the corridor."]]],
+  spin: ["🌀", "Improve your spin", "bowl", [
+    ["Rev it up (20 flicks)", "Flick the ball to a partner 8 to 10 metres away, focusing on fast revolutions. You should hear the seam fizz."],
+    ["Loop over the rope (2 × 6 balls)", "Tie a rope or towel about 2 metres high halfway down. Bowl over it to get drift and dip."],
+    ["Good length target (2 × 6 balls)", "A cone on a good length. Land it there with full spin, not just a dart."],
+    ["One variation an over", "Off-spin: an arm ball or carrom. Leg-spin: a wrong'un or top-spinner. Same action every time."]]],
+  yorkers: ["👟", "Nail your yorkers", "bowl", [
+    ["Towel at the base (3 × 6 balls)", "Lay a towel at the base of the stumps. Hit it on the full. Count your hits."],
+    ["Death over (6 balls)", "Pretend it's the last over and they need 10. Every ball is a yorker or a slower ball."],
+    ["Eyes on the target", "Pick your spot at the base of the stump before you start your run-up, and keep your eyes on it through release."]]],
+  pace: ["⚡", "Bowl faster", "bowl", [
+    ["Run-up rhythm (6 runs, no ball)", "Smooth build-up, fastest in your last few steps. Same stride pattern every time."],
+    ["Short run, big arm (6 balls)", "Bowl off 5 steps at 90%. Focus on a fast arm and a braced front leg."],
+    ["Full speed (6 balls)", "Full run-up, full effort. Use a speed check in Crease to track it. Quality, not volume: stop if you slow down."]]],
+  batting: ["🏏", "Batting", "bat", [
+    ["Front-foot drive (3 × 6 balls)", "Throwdowns on a full length. Head over the ball, full face, finish high."],
+    ["Short ball (2 × 6 balls)", "Throwdowns at the body. Pull or duck, decide early, eyes on the ball."],
+    ["Leave well (6 balls)", "Anything wide of off stump: leave it. Bat up, watch it into the keeper."],
+    ["Game scenario (10 balls)", "You need 8 off the last over. Find gaps, run hard."]]],
+  fielding: ["🧤", "Fielding", "field", [
+    ["Catches (10 high, 10 flat)", "Soft hands, fingers up for high balls and down for low ones."],
+    ["Pick up and throw (10)", "Attack the ball, pick up on the run, throw at one stump."],
+    ["Diving and sliding (6)", "Only on soft grass. Get up and throw in one movement."]]],
+};
+const DRILL_SHORT = { swing: "Swing", seam: "Seam", spin: "Spin", yorkers: "Yorkers", pace: "Pace", batting: "Batting", fielding: "Fielding" };
+// Home card: pick a skill to get better at and get a drill session for it (Pro and Premium).
+function skillCard() {
+  return `<div class="card" style="background:linear-gradient(135deg,#1d1730,#111613);border:1px solid #B48CFF44"><div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#B48CFF">🎯 SKILLS COACH</div>
+  <h2 style="margin:6px 0 4px">What do you want to get better at?</h2><p class="soft" style="margin:0 0 12px;font-size:14px">Tap one for a drill session you can do at the nets.</p>
+  <div class="chips" style="margin:0">${Object.entries(DRILLS).map(([k, v]) => `<button type="button" class="chip" data-act="skill" data-v="${k}" style="min-height:44px">${v[0]} ${DRILL_SHORT[k]}</button>`).join("")}</div></div>`;
+}
+// Skills day: its own day for bowling or batting skills, away from heavy leg days. Pick what you want to get better at.
+function skillsSheet(focus) {
   const L = load(), over = L.acute >= L.target, room = Math.max(0, Math.round(L.target - L.acute));
+  const f = DRILLS[focus] ? focus : DRILLS[pref("skillFocus", "")] ? pref("skillFocus", "") : "swing", [e, name, kind, drills] = DRILLS[f];
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">🎯 Skills session</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <p class="soft" style="margin:0 0 12px">Its own day, so you bowl and bat on fresh legs. Quality over quantity: stop when your skills start to drop.</p>
-  <div class="card" style="background:var(--s1)"><h2 style="margin:0 0 6px">🏏 Bowling</h2><ol style="margin:0;padding-left:20px;line-height:1.7">
-    <li>Full warm-up, then 6 build-up balls at 60 to 80%.</li><li>Target bowling: a cone or towel on a good length. Count how many hit.</li><li>Work on one thing only: your run-up rhythm, front-leg brace or wrist position.</li>
-    <li>${over ? `<b style="color:var(--coral)">You're at your overs limit this week. Skip bowling today and do batting or fielding instead.</b>` : `You've got about <b>${room} overs</b> left this week under your limit.`}</li></ol></div>
-  <div class="card" style="background:var(--s1)"><h2 style="margin:0 0 6px">🏏 Batting</h2><ol style="margin:0;padding-left:20px;line-height:1.7">
-    <li>Throwdowns or a bowling machine: 6 balls per shot you're working on.</li><li>Play late and straight. Leave anything wide of off.</li><li>Finish with 10 balls of game scenario: you need 8 off the last over.</li></ol></div>
-  <div class="card" style="background:var(--s1)"><h2 style="margin:0 0 6px">🧤 Fielding</h2><p class="soft" style="margin:0">10 high catches, 10 flat catches, 10 pick-up-and-throws at one stump.</p></div>
+  <p class="soft" style="margin:0 0 10px">What do you want to get better at?</p>
+  <div class="chips" role="group" aria-label="Skill to work on" style="margin:0 0 14px">${Object.entries(DRILLS).map(([k, v]) => `<button type="button" class="chip" data-skf="${k}" aria-pressed="${k === f}" style="min-height:42px">${v[0]} ${esc(DRILL_SHORT[k])}</button>`).join("")}</div>
+  <div class="card" style="background:var(--s1)"><h2 style="margin:0 0 10px">${e} ${esc(name)}</h2>
+  ${drills.map(([t, d], i) => `<div style="padding:10px 0;${i ? "border-top:1px solid var(--s2)" : ""}"><b>${i + 1}. ${esc(t)}</b><p class="soft" style="margin:4px 0 0;font-size:14px;line-height:1.5">${esc(d)}</p></div>`).join("")}</div>
+  ${kind === "bowl" ? (over ? `<p class="note" style="color:var(--coral)"><b>You're at your overs limit this week.</b> Skip the bowling drills today and do batting or fielding instead.</p>` : `<p class="note">${(() => { const balls = drills.reduce((n, d) => { const m = d[0].match(/(\d+) × (\d+) balls/), k = d[0].match(/\((\d+) balls\)/); return n + (m ? m[1] * m[2] : k ? +k[1] : 0); }, 0), ov = Math.ceil(balls / 6); return `These drills are about ${ov} over${ov === 1 ? "" : "s"}. You've got about <b>${room} overs</b> left this week under your limit.${ov > room ? " Cut the sets down so you stay under it." : ""}`; })()}</p>`) : ""}
+  <p class="soft" style="font-size:14px">Quality over quantity: stop when your skills start to drop.</p>
   <button class="btn" id="sklog">Done it, log it</button>`);
-  $("sklog").onclick = () => logSheet(null, { kind: "nets" });
+  document.querySelectorAll("[data-skf]").forEach((b) => (b.onclick = () => { setPref("skillFocus", b.dataset.skf); skillsSheet(b.dataset.skf); }));
+  $("sklog").onclick = () => logSheet(null, { kind: kind === "field" ? "field" : "nets" });
 }
 function condSheet(kind) {
   const ph = phase(), [title, steps] = GYM.COND[kind][ph] || GYM.COND[kind].prep, run = kind === "run";
@@ -4249,6 +4292,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "compare") compareSheet();
   else if (a === "cond") condSheet(t.dataset.v);
   else if (a === "skillsday") skillsSheet();
+  else if (a === "skill") { if (S.isAdmin === false) premiumSheet("The skills coach is part of Pro and Premium: drill sessions for swing, seam, spin, yorkers, pace, batting and fielding."); else skillsSheet(t.dataset.v); }
   else if (a === "sharerings") shareRingsSheet();
   else if (a === "skillstoggle") { setPref("skillsDay", pref("skillsDay", "1") === "1" ? "0" : "1"); render(); }
   else if (a === "wkmove") moveSheet(t.dataset.v);
