@@ -707,8 +707,9 @@ function shareRingsSheet() {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">📤 Share my rings</h2><button class="close" data-close aria-label="Close">×</button></div>
   <p class="soft" style="margin:0 0 12px">Your recovery, load and strain today.</p>
   <button class="btn" id="shs" style="margin-bottom:10px">🏷️ Sticker for your photo</button>
-  <p class="note" style="margin:-4px 0 14px">See-through background. In an Instagram or TikTok story, add it with the sticker or photo button and drop it on your nets or gym pic.</p>
-  <button class="btn ghost" id="shf">🖼️ Full story picture</button>`);
+  <p class="note" style="margin:-4px 0 14px">Best for Instagram stories. Tap Save Image, then in your story tap the sticker button, pick the photo sticker and drop your rings on your nets or gym pic.</p>
+  <button class="btn ghost" id="shf">🖼️ Full picture (for TikTok)</button>
+  <p class="note" style="margin:6px 0 0">TikTok doesn't take see-through stickers, so post the full picture there as a photo.</p>`);
   $("shs").onclick = () => shareRings(true); $("shf").onclick = () => shareRings(false);
 }
 async function stickerRings() {
