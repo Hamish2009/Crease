@@ -1527,19 +1527,50 @@ function deloadWeek() {
   const wk = Math.floor((Date.now() - first) / 6048e5);
   return wk > 0 && wk % 4 === 3 && phase() !== "trans";
 }
+// Swapping an exercise: alternatives that train the same thing, from every Crease plan. A swap is remembered.
+function exKind(n) {
+  if (/stretch|breath|^Flexibility/i.test(n)) return "easy";
+  if (/\b(throw|slam)/i.test(n)) return "power";
+  if (/\b(jump|hops?|bound|landing|pogo|broad)/i.test(n)) return "plyo";
+  if (/\b(sprint|start|acceleration|skips?|strides?|shuttle)/i.test(n)) return "speed";
+  if (/plank|dead bug|bird dog|pallof|chop|crawl|climber|v-sit|russian|anti|side bridge/i.test(n)) return "core";
+  if (/push-up|row|press|pull|chin|band|shoulder|hang|chest|carry|dip|bench|wrist|plate|external rotation|y-t-w/i.test(n)) return "upper";
+  return "lower";
+}
+function exPool() {
+  const seen = new Map();
+  for (const [k, P] of Object.entries(GYM.PLANS)) { if (P.hidden || k === "mix") continue; for (const w of Object.values(P.workouts)) for (const e of w[1]) if (!seen.has(e[0])) seen.set(e[0], e); }
+  return seen;
+}
+function altsFor(ex, inSession) {
+  const kind = exKind(ex[0]), timed = GYM.isTime(ex[4]), pool = exPool(), out = [];
+  for (const e of pool.values()) {
+    if (e[0] === ex[0] || inSession.includes(e[0]) || exKind(e[0]) !== kind || GYM.isTime(e[4]) !== timed || GYM.isDist(e[4]) !== GYM.isDist(ex[4])) continue;
+    if (noGym() && GYM.needsGym(e[0])) continue;
+    out.push(e[0]); if (out.length >= 6) break;
+  }
+  return out;
+}
+const swapMap = () => { try { return JSON.parse(pref("exSwaps", "{}")) || {}; } catch (e) { return {}; } };
+function applySwaps(exs) {
+  const m = swapMap(), pool = exPool();
+  return exs.map((e) => { const alt = m[e[0]] && pool.get(m[e[0]]); return alt ? [alt[0], e[1], alt[2], alt[3], alt[4], alt[5], e[0]] : e; });
+}
 function workoutSheet(v) {
   S.openWorkout = v;
   const [pk, key] = String(v).includes(":") ? String(v).split(":") : [planKeys()[0], v];
   if (pk === "mix") buildMix();
   const p = GYM.PLANS[pk]; if (!p || !p.workouts[key]) return;
-  const [title, rawExs0] = p.workouts[key], rawExs = placeExs(rawExs0), ph = GYM.PHASES[phase()], dl = pk !== "primer" && deloadWeek(), exs = pk === "primer" ? rawExs : rawExs.map((ex) => GYM.adjust(ex, phase())).map((ex) => (dl ? [ex[0], Math.max(2, ex[1] - 1), ...ex.slice(2)] : ex));
+  const [title, rawExs0] = p.workouts[key], rawExs = applySwaps(placeExs(rawExs0)), ph = GYM.PHASES[phase()], dl = pk !== "primer" && deloadWeek(), exs = pk === "primer" ? rawExs : rawExs.map((ex) => { const a = GYM.adjust(ex, phase()); if (ex[6]) a[6] = ex[6]; return a; }).map((ex) => (dl ? [ex[0], Math.max(2, ex[1] - 1), ...ex.slice(2)] : ex));
   const newbie = S.workouts.filter((w) => w.plan && w.plan !== "primer").length < 6;
   const rows = exs.map((ex, i) => {
     const [name, sets, lo, hi, unit, cue] = ex, last = lastFor(name), sg = GYM.suggest(ex, last);
     const weighted = !GYM.isTime(unit) && !GYM.isDist(unit) && !/^Flexibility/.test(cue) && !/jump|sprint|hop|bound|shuttle|skip|stride|crawl|burpee|climber|run|plank|stretch|push-up|bird dog|dead bug|swing|rock|breath|start/i.test(name);
     const unitLbl = unit.startsWith("mins") ? "mins" : GYM.isTime(unit) ? "secs" : GYM.isDist(unit) ? "metres" : "reps";
     return `<div class="card wex" data-wex="${i}" data-rest="${GYM.restFor(ex, phase())}" data-lo="${lo}" data-hi="${hi}" data-tgt="${S.isAdmin === false ? lo : sg.target}" data-w="${weighted ? 1 : 0}" style="background:var(--s1)"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h2 style="margin-bottom:4px"><span class="wtick" aria-hidden="true"></span>${esc(name)}</h2><button class="link" data-swap="${i}" style="font-size:14px;padding:0 4px;min-height:32px;white-space:nowrap">⇄ Swap</button></div>
-    <label class="f" data-swapbox="${i}" hidden style="margin:0 0 8px">What did you do instead?<input data-swapname="${i}" maxlength="60" placeholder="e.g. Goblet squat"></label>
+    <div data-swapbox="${i}" hidden style="margin:0 0 10px"><p class="soft" style="margin:0 0 6px;font-size:14px">Swap for something that trains the same thing. Sets, rest, weights and tips all carry over, and Crease remembers it next time.</p>
+      <div class="chips" style="margin:0 0 8px">${ex[6] ? `<button type="button" class="chip" data-unswap="${esc(ex[6])}" style="min-height:40px">↩ Back to ${esc(ex[6])}</button>` : ""}${altsFor(ex, exs.map((x) => x[0])).map((a) => `<button type="button" class="chip" data-alt="${esc(a)}" data-orig="${esc(ex[6] || name)}" style="min-height:40px">${esc(a)}</button>`).join("")}</div>
+      <label class="f" style="margin:0">Or type what you did instead<input data-swapname="${i}" maxlength="60" placeholder="e.g. Goblet squat"></label></div>
     <p class="muted" style="margin:0 0 6px;font-size:14px">${sets} sets × ${lo}–${hi} ${esc(GYM.unitShort(unit))}${GYM.restFor(ex, phase()) ? ` · <b style="color:var(--ink)">Rest ${GYM.restLabel(GYM.restFor(ex, phase()))}</b>` : ""} · ${esc(cue)}</p>
     ${(() => { const h = GYM.howTo && GYM.howTo(name); return h ? `<details class="howto"><summary>❓ How do I do this?</summary><ol>${h.map((c) => `<li>${esc(c)}</li>`).join("")}</ol></details>` : ""; })()}
     ${S.isAdmin === false ? `<button class="link" data-act="gympremium" style="margin:0 0 10px;font-size:14px;padding:0;min-height:32px;color:var(--gold)">🔒 What to beat this time (Premium)</button>` : `<p style="margin:0 0 10px;font-size:14px;color:${sg.up ? "var(--lime)" : "var(--soft)"}">${sg.up ? "▲ " : "→ "}${esc(sg.text)}</p>`}
@@ -1618,7 +1649,12 @@ function workoutSheet(v) {
   // Typing a weight fills the empty sets after it, so they only change what's different.
   document.querySelectorAll("[data-setkg]").forEach((x) => (x.oninput = () => { const i = x.dataset.setkg, j = +x.dataset.set; document.querySelectorAll(`[data-setkg="${i}"]`).forEach((y) => { if (+y.dataset.set > j && (y.value === "" || y.dataset.auto === "1")) { y.value = x.value; y.dataset.auto = "1"; } }); x.dataset.auto = ""; check(i); }));
   document.querySelectorAll("[data-wall]").forEach((b) => (b.onclick = () => { const i = b.dataset.wall, card = document.querySelector(`[data-wex="${i}"]`); card.querySelectorAll(`[data-ex="${i}"]`).forEach((x) => { if (x.value === "") x.value = card.dataset.tgt; }); check(i); if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) {} }));
-  document.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const box = document.querySelector(`[data-swapbox="${b.dataset.swap}"]`); box.hidden = !box.hidden; b.textContent = box.hidden ? "⇄ Swap" : "Undo swap"; if (box.hidden) box.querySelector("input").value = ""; else box.querySelector("input").focus(); }));
+  document.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const box = document.querySelector(`[data-swapbox="${b.dataset.swap}"]`); box.hidden = !box.hidden; b.textContent = box.hidden ? "⇄ Swap" : "Close"; if (box.hidden) box.querySelector("input").value = ""; }));
+  // Picking an alternative rebuilds the session with it, keeping whatever was already typed in.
+  const reopenKeeping = () => { const keep = [...document.querySelectorAll(".sheet input")].map((x) => [x.dataset.ex !== undefined ? `ex${x.dataset.ex}s${x.dataset.set}` : x.dataset.setkg !== undefined ? `kg${x.dataset.setkg}_${[...document.querySelectorAll(`[data-setkg="${x.dataset.setkg}"]`)].indexOf(x)}` : "", x.value]).filter((k) => k[0] && k[1] !== ""); workoutSheet(S.openWorkout);
+    for (const [k, val] of keep) { const m = k.match(/^ex(\d+)s(\d+)$/), el = m ? document.querySelector(`[data-ex="${m[1]}"][data-set="${m[2]}"]`) : (() => { const [ei, pos] = k.slice(2).split("_"); return document.querySelectorAll(`[data-setkg="${ei}"]`)[+pos]; })(); if (el) { el.value = val; el.dispatchEvent(new Event("input", { bubbles: true })); } } };
+  document.querySelectorAll("[data-alt]").forEach((b) => (b.onclick = () => { const m = swapMap(); m[b.dataset.orig] = b.dataset.alt; setPref("exSwaps", JSON.stringify(m)); toast(`Swapped to ${b.dataset.alt}`); reopenKeeping(); }));
+  document.querySelectorAll("[data-unswap]").forEach((b) => (b.onclick = () => { const m = swapMap(); delete m[b.dataset.unswap]; setPref("exSwaps", JSON.stringify(m)); toast(`Back to ${b.dataset.unswap}`); reopenKeeping(); }));
   let nx = 0;
   $("wadd").onclick = () => { const j = nx++, d = document.createElement("div"); d.className = "card"; d.style.background = "var(--s1)"; d.dataset.xrow = j;
     d.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:var(--lime);font-size:13px;letter-spacing:.06em">ADDED</b><button class="x" data-xdel aria-label="Remove this exercise">×</button></div>
@@ -1634,7 +1670,7 @@ function workoutSheet(v) {
       const kn = kgsAll.filter((v) => v !== null), kg = kn.length ? Math.max(...kn) : null, each = kn.length > 0;
       const sw = document.querySelector(`[data-swapname="${i}"]`), swName = sw && !sw.closest("[hidden]") ? sw.value.trim() : "";
       const extra = each && kgsAll && new Set(kgsAll).size > 1 ? { kgs: kgsAll } : {};
-      return swName && swName.toLowerCase() !== ex[0].toLowerCase() ? { ex: swName, was: ex[0], reps, kg, ...extra } : { ex: ex[0], reps, kg, ...extra };
+      return swName && swName.toLowerCase() !== ex[0].toLowerCase() ? { ex: swName, was: ex[0], reps, kg, ...extra } : { ex: ex[0], reps, kg, ...(ex[6] ? { was: ex[6] } : {}), ...extra };
     }).filter((e) => e.reps.length);
     for (const d of document.querySelectorAll("[data-xrow]")) {
       const name = d.querySelector("[data-xname]").value.trim(), reps = [...d.querySelectorAll("[data-xset]")].filter((x) => x.value !== "").map((x) => Math.round(clamp(x.value, 999))), kgv = d.querySelector("[data-xkg]").value;
