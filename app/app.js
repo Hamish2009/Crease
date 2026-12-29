@@ -1430,19 +1430,27 @@ function drillsCard() {
     <div style="display:flex;flex-direction:column;align-items:flex-end"><button class="x" data-act="drilldone" data-v="${i}" style="font-size:13px;font-weight:700;color:${d.done === t ? "var(--lime)" : "var(--mut)"}" aria-label="Mark ${esc(d.name)} done today">${d.done === t ? "✓ Done" : "Done?"}</button>
     <button class="x" data-act="drilldel" data-v="${i}" aria-label="Remove ${esc(d.name)}">×</button></div></div>`).join("")}</div>`;
 }
+// Every 4th week is an easier week (one less set), the way pro strength coaches plan blocks, so the body catches up.
+function deloadWeek() {
+  const ws = S.workouts.filter((w) => w.plan && w.plan !== "primer"); if (ws.length < 6) return false;
+  const first = Math.min(...ws.map((w) => +new Date(w.date || w.created_at || Date.now())));
+  const wk = Math.floor((Date.now() - first) / 6048e5);
+  return wk > 0 && wk % 4 === 3 && phase() !== "trans";
+}
 function workoutSheet(v) {
   S.openWorkout = v;
   const [pk, key] = String(v).includes(":") ? String(v).split(":") : [planKeys()[0], v];
   if (pk === "mix") buildMix();
   const p = GYM.PLANS[pk]; if (!p || !p.workouts[key]) return;
-  const [title, rawExs0] = p.workouts[key], rawExs = placeExs(rawExs0), ph = GYM.PHASES[phase()], exs = pk === "primer" ? rawExs : rawExs.map((ex) => GYM.adjust(ex, phase()));
+  const [title, rawExs0] = p.workouts[key], rawExs = placeExs(rawExs0), ph = GYM.PHASES[phase()], dl = pk !== "primer" && deloadWeek(), exs = pk === "primer" ? rawExs : rawExs.map((ex) => GYM.adjust(ex, phase())).map((ex) => (dl ? [ex[0], Math.max(2, ex[1] - 1), ...ex.slice(2)] : ex));
+  const newbie = S.workouts.filter((w) => w.plan && w.plan !== "primer").length < 6;
   const rows = exs.map((ex, i) => {
     const [name, sets, lo, hi, unit, cue] = ex, last = lastFor(name), sg = GYM.suggest(ex, last);
     const weighted = !GYM.isTime(unit) && !GYM.isDist(unit) && !/^Flexibility/.test(cue) && !/jump|sprint|hop|bound|shuttle|skip|stride|crawl|burpee|climber|run|plank|stretch|push-up|bird dog|dead bug|swing|rock|breath|start/i.test(name);
     const unitLbl = unit.startsWith("mins") ? "mins" : GYM.isTime(unit) ? "secs" : GYM.isDist(unit) ? "metres" : "reps";
-    return `<div class="card wex" data-wex="${i}" data-lo="${lo}" data-hi="${hi}" data-tgt="${S.isAdmin === false ? lo : sg.target}" data-w="${weighted ? 1 : 0}" style="background:var(--s1)"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h2 style="margin-bottom:4px"><span class="wtick" aria-hidden="true"></span>${esc(name)}</h2><button class="link" data-swap="${i}" style="font-size:14px;padding:0 4px;min-height:32px;white-space:nowrap">⇄ Swap</button></div>
+    return `<div class="card wex" data-wex="${i}" data-rest="${GYM.restFor(ex, phase())}" data-lo="${lo}" data-hi="${hi}" data-tgt="${S.isAdmin === false ? lo : sg.target}" data-w="${weighted ? 1 : 0}" style="background:var(--s1)"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h2 style="margin-bottom:4px"><span class="wtick" aria-hidden="true"></span>${esc(name)}</h2><button class="link" data-swap="${i}" style="font-size:14px;padding:0 4px;min-height:32px;white-space:nowrap">⇄ Swap</button></div>
     <label class="f" data-swapbox="${i}" hidden style="margin:0 0 8px">What did you do instead?<input data-swapname="${i}" maxlength="60" placeholder="e.g. Goblet squat"></label>
-    <p class="muted" style="margin:0 0 6px;font-size:14px">${sets} sets × ${lo}–${hi} ${esc(GYM.unitShort(unit))} · ${esc(cue)}</p>
+    <p class="muted" style="margin:0 0 6px;font-size:14px">${sets} sets × ${lo}–${hi} ${esc(GYM.unitShort(unit))}${GYM.restFor(ex, phase()) ? ` · <b style="color:var(--ink)">Rest ${GYM.restLabel(GYM.restFor(ex, phase()))}</b>` : ""} · ${esc(cue)}</p>
     ${(() => { const h = GYM.howTo && GYM.howTo(name); return h ? `<details class="howto"><summary>❓ How do I do this?</summary><ol>${h.map((c) => `<li>${esc(c)}</li>`).join("")}</ol></details>` : ""; })()}
     ${S.isAdmin === false ? `<button class="link" data-act="gympremium" style="margin:0 0 10px;font-size:14px;padding:0;min-height:32px;color:var(--gold)">🔒 What to beat this time (Premium)</button>` : `<p style="margin:0 0 10px;font-size:14px;color:${sg.up ? "var(--lime)" : "var(--soft)"}">${sg.up ? "▲ " : "→ "}${esc(sg.text)}</p>`}
     <div style="display:grid;grid-template-columns:${weighted ? "1fr 1fr 1fr" : "1fr 1fr 1fr"};gap:8px">
@@ -1460,7 +1468,11 @@ function workoutSheet(v) {
   <div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
   ${pk === "primer" ? `<div class="card" style="background:linear-gradient(135deg,#2b2408,#121a10);border:1px solid #FFD23F55;margin-bottom:12px"><div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#FFD23F">⚡ ${["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"][(gameDay() + 6) % 7]} · PRIMER DAY · GAME TOMORROW (${["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][gameDay()]})</div>
     <h2 style="margin:6px 0 4px">Prime like a pro.</h2><p class="soft" style="margin:0">Elite athletes don't rest the day before a game. They prime: loosen up, switch the fast muscles on, then stop while they feel electric. About 20 to 25 minutes. Pro-style mobility first, then fast and sharp. Low reps, full rest, never tired.</p></div>`
-  : `${whereChips()}${noGym() ? `<p class="note" style="margin:0 0 10px">🏠 No-gym version: anything that needs gym gear is swapped for a home or park version. Same sets and reps.</p>` : ""}<p class="muted" style="margin:0 0 8px">${esc(p.name)} · Session ${key}. Warm up for 5 minutes first. Type what you actually did.</p>
+  : `${whereChips()}${noGym() ? `<p class="note" style="margin:0 0 10px">🏠 No-gym version: anything that needs gym gear is swapped for a home or park version. Same sets and reps.</p>` : ""}<p class="muted" style="margin:0 0 8px">${esc(p.name)} · Session ${key}. Type what you actually did.</p>
+  ${dl ? `<p class="note" style="margin:0 0 10px;color:var(--lime)"><b>🔋 Easy week.</b> Every 4th week is one set less. Pros plan it this way so the body catches up and comes back stronger.</p>` : ""}
+  <details class="howto" style="margin:0 0 10px"><summary>🔥 5-minute warm-up first</summary><ol>${GYM.WARMUP.map((c) => `<li>${esc(c)}</li>`).join("")}</ol></details>
+  <p class="note" style="margin:0 0 10px">⏱️ Rest times are on each exercise. When you finish a set, a rest timer starts. Fast stuff gets full rest so every rep stays fast.</p>
+  ${newbie ? `<p class="note" style="margin:0 0 10px">🦵 First few weeks: legs can stay heavy for a day or two after the gym. Don't plan a big bowling session the day after.</p>` : ""}
   <p class="note" style="margin:0 0 12px;color:${ph.color}"><b>${esc(ph.name)} phase:</b> ${esc(ph.tip)}</p>`}
   <p class="note" style="margin:0 0 12px">New to an exercise? Tap "How do I do this?", start light, and get a coach or trained adult to check your form. Can't do one? Tap ⇄ Swap.</p>${rows}
   <div id="wextra"></div>
@@ -1494,6 +1506,25 @@ function workoutSheet(v) {
     else { fb.textContent = kg ? `✅ Right weight. Stay at ${kg} kg until you hit ${hi} on every set.` : `✅ Good. Get to ${hi} on every set, then add weight.`; fb.className = "wfb"; }
   };
   document.querySelectorAll("[data-ex]").forEach((x) => (x.oninput = () => check(x.dataset.ex)));
+  // Rest timer between sets.
+  let rt = null;
+  const restBar = document.createElement("div"); restBar.id = "wrest"; restBar.hidden = true;
+  restBar.innerHTML = `<style>#wrest{position:sticky;bottom:10px;z-index:5;margin:10px 0;background:#0d120b;border:2px solid var(--lime);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 40px #0009}#wrest b{font-size:28px;font-variant-numeric:tabular-nums;color:var(--lime);min-width:72px}#wrest span{flex:1;font-size:14px;color:var(--soft)}#wrest button{min-height:44px;border:0;border-radius:12px;background:var(--s2);color:var(--ink);font-weight:800;padding:0 14px}#wrest.go{background:var(--lime)}#wrest.go b,#wrest.go span{color:#000}</style><b id="wrt">1:30</b><span id="wrl">Rest</span><button type="button" id="wrskip">Skip</button>`;
+  $("wsave").before(restBar);
+  const stopRest = () => { clearInterval(rt); rt = null; restBar.hidden = true; restBar.classList.remove("go"); };
+  $("wrskip").onclick = stopRest;
+  const startRest = (secs, label) => {
+    if (!secs) return; clearInterval(rt); const end = Date.now() + secs * 1000; restBar.hidden = false; restBar.classList.remove("go"); $("wrl").textContent = label;
+    const tick = () => { const left = Math.max(0, Math.ceil((end - Date.now()) / 1000)); $("wrt").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+      if (!left) { clearInterval(rt); restBar.classList.add("go"); $("wrl").textContent = "Go. Next set."; if (navigator.vibrate) try { navigator.vibrate([200, 100, 200]); } catch (e) {} rt = setTimeout(stopRest, 6000); } };
+    tick(); rt = setInterval(tick, 250);
+  };
+  document.querySelectorAll("[data-ex]").forEach((x) => x.addEventListener("change", () => {
+    if (x.value === "") return; const i = x.dataset.ex, card = document.querySelector(`[data-wex="${i}"]`), ins = [...card.querySelectorAll(`[data-ex="${i}"]`)];
+    const left = ins.filter((y) => y.value === "").length, j = +x.dataset.set;
+    if (left > 0) startRest(+card.dataset.rest, `Rest, then set ${j + 2}`);
+    else { const nextCard = document.querySelector(`[data-wex="${+i + 1}"]`); if (nextCard) startRest(Math.min(+card.dataset.rest || 60, 90), "Rest, then the next exercise"); else stopRest(); }
+  }));
   // Typing a weight fills the empty sets after it, so they only change what's different.
   document.querySelectorAll("[data-setkg]").forEach((x) => (x.oninput = () => { const i = x.dataset.setkg, j = +x.dataset.set; document.querySelectorAll(`[data-setkg="${i}"]`).forEach((y) => { if (+y.dataset.set > j && (y.value === "" || y.dataset.auto === "1")) { y.value = x.value; y.dataset.auto = "1"; } }); x.dataset.auto = ""; check(i); }));
   document.querySelectorAll("[data-wall]").forEach((b) => (b.onclick = () => { const i = b.dataset.wall, card = document.querySelector(`[data-wex="${i}"]`); card.querySelectorAll(`[data-ex="${i}"]`).forEach((x) => { if (x.value === "") x.value = card.dataset.tgt; }); check(i); if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) {} }));
