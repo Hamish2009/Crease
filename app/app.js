@@ -4116,7 +4116,7 @@ document.addEventListener("click", async (e) => {
   }
   const a = t.dataset.act;
   if (a === "howhome") { const h = homeScreenSteps(); openSheet(`<div class="sheet-head"><h2 id="sheet-title">Add Crease to your home screen</h2><button class="close" data-close aria-label="Close">×</button></div><p class="soft" style="margin:0 0 14px">On your ${h.who === "computer" ? "phone" : h.who}:</p>${h.html}<button class="btn" data-close style="margin-top:8px">Got it</button>`); return; }
-  if (a === "tour") { welcomeSheet(); return; }
+  if (a === "tour") { if (S.profile.role === "coach") welcomeSheet(); else { S.tab = "home"; render(); setTimeout(guidedTour, 350); } return; }
   if (a === "dismiss-install") { setPref("installGuideDismissed", "1"); t.closest(".install-guide").remove(); return; }
   if (a === "checkin") checkinSheet();
   else if (a === "log") logSheet();
@@ -4266,6 +4266,46 @@ function maybeShowWelcome() {
     welcomeSheet();
   }, 0);
 }
+// Guided tour: spotlights the real buttons on screen, one at a time, with a short tip. Skippable.
+function guidedTour() {
+  const T = [
+    { sel: '.rings [data-act="checkin"]', h: "Check in each morning", t: "Tap your Recovery ring for a 20-second check-in on sleep, soreness and energy. It's private to you." },
+    { sel: ".rings", h: "Your three rings", t: "Recovery is how ready you are. Load is your overs this week against your limit. Strain is how hard today was. Tap any ring for more." },
+    { sel: '.plus[data-act="log"]', h: "Tap + after every session", t: "Nets, games, gym or fielding. It takes about 10 seconds, and Crease counts your overs for you." },
+    { sel: 'nav.tabs [data-tab="load"]', h: "Stats", t: "Your bowling load, injury risk and your training diary." },
+    { sel: 'nav.tabs [data-tab="match"]', h: "Match", t: "Pitch maps, DRS-style reviews, nets chase and bowling plans." },
+    { sel: 'nav.tabs [data-tab="gym"]', h: "Gym", t: "Gym plans built for cricketers, with rest timers and a warm-up." },
+    { sel: '[data-tab="me"]', h: "Me", t: "Your profile, age group, overs limit, parent link and reminders." },
+  ].filter((x) => document.querySelector(x.sel));
+  if (!T.length) return;
+  document.getElementById("gtour")?.remove();
+  const o = document.createElement("div"); o.id = "gtour"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-label", "App tour");
+  o.innerHTML = `<style>#gtour{position:fixed;inset:0;z-index:9999}#gtour .gh{position:fixed;border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.74),0 0 0 3px var(--lime),0 0 30px 6px rgba(200,240,49,.45);transition:all .3s ease;pointer-events:none}
+  #gtour .gc{position:fixed;left:14px;right:14px;max-width:420px;margin:0 auto;background:var(--s1,#141917);border:1px solid #2b332f;border-radius:20px;padding:16px 16px 14px;box-shadow:0 20px 60px #000c;transition:top .3s ease}
+  #gtour .gk{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--lime)}#gtour h3{margin:4px 0 6px;font-size:22px}#gtour p{margin:0 0 14px;color:var(--soft);line-height:1.45}
+  #gtour .gb{display:flex;gap:10px;align-items:center}#gtour .gb .btn{flex:1;min-height:50px;margin:0}#gtour .gs{background:none;border:0;color:var(--soft);font-weight:700;min-height:44px;padding:0 10px}</style>
+  <div class="gh"></div><div class="gc"><div class="gk"></div><h3></h3><p></p><div class="gb"><button class="gs" type="button">Skip tour</button><button class="btn" type="button" id="gnext">Next</button></div></div>`;
+  document.body.appendChild(o);
+  const hl = o.querySelector(".gh"), card = o.querySelector(".gc");
+  let i = 0;
+  const end = (log) => { o.remove(); window.removeEventListener("resize", show); setPref("tourDone", "1"); if (log) logSheet(); };
+  function show() {
+    const st = T[i], el = document.querySelector(st.sel); if (!el) { i++; return i < T.length ? show() : end(); }
+    el.scrollIntoView({ block: "center", behavior: "instant" in document.documentElement.style ? "instant" : "auto" });
+    const r = el.getBoundingClientRect(), pad = 8;
+    Object.assign(hl.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+    card.querySelector(".gk").textContent = `${i + 1} OF ${T.length}`; card.querySelector("h3").textContent = st.h; card.querySelector("p").textContent = st.t;
+    const last = i === T.length - 1; $("gnext").textContent = last ? "Log my first session" : "Next";
+    const below = r.top + r.height / 2 < innerHeight / 2;
+    card.style.top = below ? Math.min(innerHeight - 230, r.bottom + 18) + "px" : Math.max(12, r.top - 18 - card.offsetHeight) + "px";
+    $("gnext").focus();
+  }
+  o.querySelector(".gs").onclick = () => end(false);
+  $("gnext").onclick = () => { if (i === T.length - 1) return end(true); i++; show(); };
+  o.addEventListener("click", (e) => { if (e.target === o) { if (i === T.length - 1) end(false); else { i++; show(); } } });
+  window.addEventListener("resize", show);
+  show();
+}
 function finishWelcome() {
   if (S.user) setPref("onboardingDone-" + S.user.id, "1");
   setPref("signupOnboarding", "");
@@ -4317,10 +4357,7 @@ function welcomeSheet() {
   const row = (e, t, d) => `<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:52px;height:52px;border-radius:16px;background:var(--s1);display:grid;place-items:center;font-size:26px" aria-hidden="true">${e}</span><div><b style="font-size:17px">${t}</b><p class="soft" style="margin:2px 0 0;font-size:14px">${d}</p></div></div>`;
   const hs = homeScreenSteps();
   const steps = [
-    ...(coach ? [] : [{ key: "tour", html: q(`Welcome to Crease, ${first} 👋`, "Here's the app in 20 seconds.") +
-      `<video id="obvid" src="media/tour.mp4?v=1" poster="media/tour.jpg" autoplay muted playsinline preload="auto" style="display:block;height:min(46vh,400px);aspect-ratio:9/16;margin:0 auto 8px;border-radius:22px;background:#0c0f0d;box-shadow:0 0 0 2px var(--lime)" aria-label="A 20-second tour of the Crease app"></video>
-      <div style="display:flex;justify-content:center;gap:10px"><button type="button" class="link" id="obreplay" style="min-height:40px;font-weight:700">↻ Watch again</button><button type="button" class="link" id="obskipvid" style="min-height:40px;font-weight:700;color:var(--soft)">Skip video →</button></div>` }]),
-    { key: "hi", html: q(coach ? `Welcome to Crease, ${first} 👋` : "What Crease does for you", coach ? "Here's what Crease does for your squad." : "Here's how Crease works. It takes a minute to set up.") +
+    { key: "hi", html: q(`Welcome to Crease, ${first} 👋`, coach ? "Here's what Crease does for your squad." : "Here's how Crease works. It takes a minute to set up.") +
       (coach ? row("👥", "Make a squad", "Players join with a code. No messing around.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("🎤", "Talk your session notes", "Players get them straight away. Their diary stays private.")
              : row("📝", "Log every session", "Nets, games and gym. Takes 10 seconds.") + row("🔢", "Crease counts your overs", "Against Cricket Australia's junior guidelines.") + row("⚠️", "Get warned before a big week", "So you stay on the park.")) },
     ...(coach ? [] : [{ key: "age", html: q("How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
@@ -4329,23 +4366,22 @@ function welcomeSheet() {
       `<div id="obinst"></div>` + hs.html + `<p class="muted" style="margin:10px 0 0;font-size:14px">Done it, or want to do it later? Tap Next.</p>` },
     ...(pushOK ? [{ key: "notif", html: q("Turn on reminders?", coach ? "Get a heads-up when players log sessions and when a kid's near their limit." : "One a day: what's on today, and a nudge before your streak ends. Nothing spammy.") +
       `<div style="text-align:center;font-size:64px;margin:10px 0 18px" aria-hidden="true">🔔</div><button class="btn" id="obnotif" style="min-height:58px">Turn on reminders</button><p class="err" id="obnerr" role="alert"></p>` }] : []),
-    { key: "go", html: q("You're all set 🎉", coach ? "Start by making your squad. Then share the join code in your team chat." : "Best first step: log your last session. Then do a quick check-in each morning.") +
+    { key: "go", html: q("You're all set 🎉", coach ? "Start by making your squad. Then share the join code in your team chat." : "Now a quick look around the app. It takes 30 seconds, and you can skip it.") +
       `<div style="text-align:center;font-size:72px;margin:20px 0" aria-hidden="true">${coach ? "👥" : "🏏"}</div>` },
   ];
-  openSheet(wizHTML("Getting started", steps, `<button class="btn" id="obgo" data-wzsave hidden>${coach ? "Create my first squad" : "Log my first session"}</button>`));
+  openSheet(wizHTML("Getting started", steps, `<button class="btn" id="obgo" data-wzsave hidden>${coach ? "Create my first squad" : "Show me around 👀"}</button>`));
   if (installEvt && $("obinst")) {
     $("obinst").innerHTML = `<button class="btn" id="obinstall" style="min-height:58px;margin-bottom:14px">📲 Add to home screen</button>`;
     $("obinstall").onclick = async () => { try { installEvt.prompt(); const r = await installEvt.userChoice; if (r && r.outcome === "accepted") { toast("Crease is on your home screen"); installEvt = null; w.next(); } } catch (x) {} };
   }
   document.querySelectorAll("[data-obage]").forEach((b) => (b.onclick = () => { st.age = b.dataset.obage; setPref("caAge", st.age); document.querySelectorAll("[data-obage]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); setTimeout(() => w.next(), 200); }));
   const w = wizWire(steps.map((x) => x.key), { skip: (k) => k === "home" && isStandalone() });
-  if ($("obvid")) { const v = $("obvid"); v.play && v.play().catch(() => {}); $("obreplay").onclick = () => { v.currentTime = 0; v.play().catch(() => {}); }; $("obskipvid").onclick = () => { v.pause(); w.next(); }; $("wznext").addEventListener("click", () => v.pause()); }
   if ($("obnotif")) $("obnotif").onclick = async () => {
     const b = $("obnotif"); b.disabled = true;
     try { await turnOnReminders(); b.textContent = "✅ Reminders on"; setTimeout(() => w.next(), 500); }
     catch (x) { $("obnerr").textContent = x.message || "Couldn't turn reminders on. You can do it later in Me."; b.disabled = false; }
   };
-  $("obgo").onclick = () => { finishWelcome(); closeSheet(); if (coach) newSquadSheet(); else logSheet(); };
+  $("obgo").onclick = () => { finishWelcome(); closeSheet(); if (coach) newSquadSheet(); else { S.tab = "home"; render(); setTimeout(guidedTour, 350); } };
 }
 async function boot() {
   try {
