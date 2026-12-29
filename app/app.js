@@ -1096,7 +1096,50 @@ const DRILLS = {
     ["Pick up and throw (10)", "Attack the ball, pick up on the run, throw at one stump."],
     ["Diving and sliding (6)", "Only on soft grass. Get up and throw in one movement."]]],
 };
+const LEVELS = [["school", "🏫", "School cricket", ""], ["club", "🏏", "Club juniors", ""], ["rep", "⭐", "Rep cricket", "District, regional or state teams"], ["seconds", "🥈", "Second XI", "Senior grade or premier cricket"], ["firsts", "🥇", "First XI", "Senior grade or premier cricket"], ["fun", "😎", "Just for fun", ""]];
+const hardMode = () => ["rep", "senior", "seconds", "firsts"].includes(pref("cricketLevel", ""));
+// Rep and senior players: one more set on every drill, plus a pressure test scored ball by ball.
+const HARD_EXTRA = {
+  bowl: ["Pressure test (12 balls)", "Rep standard: score every ball against your target. Aim for 8 out of 12. Write your score down and beat it next time."],
+  bat: ["Pressure test (12 balls)", "Rep standard: a partner calls the shot before each ball. Middle it or it doesn't count. Aim for 8 out of 12."],
+  field: ["Pressure test (12 throws)", "Rep standard: one stump, 20 metres, on the run. Aim for 4 direct hits out of 12."],
+};
+const hardDrills = (kind, drills) => !hardMode() ? drills : drills.map(([t, d]) => [t.replace(/\((\d+) × (\d+)/, (m, a, b) => `(${+a + 1} × ${b}`), d]).concat([HARD_EXTRA[kind]]);
 const DRILL_SHORT = { swing: "Swing", seam: "Seam", spin: "Spin", yorkers: "Yorkers", pace: "Pace", batting: "Batting", fielding: "Fielding" };
+// The skill for today's skills day: their pick, or "all of them", which works through every skill a week at a time.
+function currentSkill() {
+  const p = pref("skillFocus", ""), keys = Object.keys(DRILLS);
+  if (p === "all") { const wk = Math.floor((Date.now() / 864e5 + 3) / 7); return keys[wk % keys.length]; }
+  return DRILLS[p] ? p : "";
+}
+// Skills-day reminder: put the skills session into the plan for that day, so the morning notification
+// says what to work on ("Work on: Skills session: Improve your swing").
+async function syncSkillsPush() {
+  try {
+    if (!S.user || !S.profile || S.profile.role === "coach" || S.isAdmin === false || !planKeys().length) return;
+    const days = weekDays(), mon = weekMoves().mon, t = today(), want = [];
+    days.forEach((d, i) => { const day = addDays(mon, i); if (d.kind === "skills" && day >= t) { const k = currentSkill() || "swing"; want.push({ day, text: `🎯 Skills session: ${DRILLS[k][1]}. Tap for your drills`, done: false, auto: "skills" }); } });
+    const list = S.profile.focus || [], keep = list.filter((f) => !(f.auto === "skills" && f.day >= t && !f.done));
+    const cur = list.filter((f) => f.auto === "skills" && f.day >= t && !f.done);
+    if (JSON.stringify(cur.map((f) => f.day + f.text)) === JSON.stringify(want.map((f) => f.day + f.text))) return;
+    const next = keep.concat(want).slice(-30); await Store.saveFocus(S.user.id, next); S.profile.focus = next;
+  } catch (x) {}
+}
+// After onboarding: ask once which skill they want to get better at; on a skills day, open their drills once.
+function skillsHooks() {
+  if (!S.user || !S.profile || S.profile.role === "coach" || S.isAdmin === false || S.onboardingOpen || $("sheet").hidden === false) return;
+  if (pref("onboardingDone-" + S.user.id, "") !== "1") return;
+  const td = (new Date().getDay() + 6) % 7, isSkills = planKeys().length && (weekDays()[td] || {}).kind === "skills";
+  if (!pref("skillAsked", "") && !pref("skillFocus", "")) { setPref("skillAsked", "1"); return skillPickSheet(); }
+  if (isSkills && pref("skillShown", "") !== today()) { setPref("skillShown", today()); skillsSheet(currentSkill()); }
+}
+function skillPickSheet() {
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">🎯 What skill do you want to improve?</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 12px">Crease gives you a drill session for it on your skills day, and sends you a reminder that morning. Change it any time.</p>
+  <div class="chips" style="margin:0 0 10px">${Object.entries(DRILLS).map(([k, v]) => `<button type="button" class="chip" data-skp="${k}" style="min-height:48px">${v[0]} ${DRILL_SHORT[k]}</button>`).join("")}
+  <button type="button" class="chip" data-skp="all" style="min-height:48px">🔄 All of them, a week each</button></div>`);
+  document.querySelectorAll("[data-skp]").forEach((b) => (b.onclick = () => { setPref("skillFocus", b.dataset.skp); closeSheet(); syncSkillsPush(); toast(b.dataset.skp === "all" ? "You'll work through every skill, a week each" : `Locked in: ${DRILLS[b.dataset.skp][1].toLowerCase()}`); }));
+}
 // Home card: pick a skill to get better at and get a drill session for it (Pro and Premium).
 function skillCard() {
   return `<div class="card" style="background:linear-gradient(135deg,#1d1730,#111613);border:1px solid #B48CFF44"><div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#B48CFF">🎯 SKILLS COACH</div>
@@ -1106,16 +1149,18 @@ function skillCard() {
 // Skills day: its own day for bowling or batting skills, away from heavy leg days. Pick what you want to get better at.
 function skillsSheet(focus) {
   const L = load(), over = L.acute >= L.target, room = Math.max(0, Math.round(L.target - L.acute));
-  const f = DRILLS[focus] ? focus : DRILLS[pref("skillFocus", "")] ? pref("skillFocus", "") : "swing", [e, name, kind, drills] = DRILLS[f];
+  const f = DRILLS[focus] ? focus : currentSkill() || "swing", [e, name, kind, drills0] = DRILLS[f], drills = hardDrills(kind, drills0), all = pref("skillFocus", "") === "all";
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">🎯 Skills session</h2><button class="close" data-close aria-label="Close">×</button></div>
   <p class="soft" style="margin:0 0 10px">What do you want to get better at?</p>
-  <div class="chips" role="group" aria-label="Skill to work on" style="margin:0 0 14px">${Object.entries(DRILLS).map(([k, v]) => `<button type="button" class="chip" data-skf="${k}" aria-pressed="${k === f}" style="min-height:42px">${v[0]} ${esc(DRILL_SHORT[k])}</button>`).join("")}</div>
+  <div class="chips" role="group" aria-label="Skill to work on" style="margin:0 0 14px">${Object.entries(DRILLS).map(([k, v]) => `<button type="button" class="chip" data-skf="${k}" aria-pressed="${k === f && !all}" style="min-height:42px">${v[0]} ${esc(DRILL_SHORT[k])}</button>`).join("")}<button type="button" class="chip" data-skf="all" aria-pressed="${all}" style="min-height:42px">🔄 All, a week each</button></div>
+  ${hardMode() ? `<p class="note" style="margin:-4px 0 12px;color:#B48CFF"><b>⭐ ${esc((LEVELS.find((l) => l[0] === pref("cricketLevel", "")) || [0, 0, "Rep"])[2])} level:</b> one more set on every drill, plus a pressure test.</p>` : ""}
+  ${all ? `<p class="note" style="margin:-4px 0 12px">Working through every skill, a week each. This week: ${esc(DRILLS[f][1].toLowerCase())}.</p>` : ""}
   <div class="card" style="background:var(--s1)"><h2 style="margin:0 0 10px">${e} ${esc(name)}</h2>
   ${drills.map(([t, d], i) => `<div style="padding:10px 0;${i ? "border-top:1px solid var(--s2)" : ""}"><b>${i + 1}. ${esc(t)}</b><p class="soft" style="margin:4px 0 0;font-size:14px;line-height:1.5">${esc(d)}</p></div>`).join("")}</div>
   ${kind === "bowl" ? (over ? `<p class="note" style="color:var(--coral)"><b>You're at your overs limit this week.</b> Skip the bowling drills today and do batting or fielding instead.</p>` : `<p class="note">${(() => { const balls = drills.reduce((n, d) => { const m = d[0].match(/(\d+) × (\d+) balls/), k = d[0].match(/\((\d+) balls\)/); return n + (m ? m[1] * m[2] : k ? +k[1] : 0); }, 0), ov = Math.ceil(balls / 6); return `These drills are about ${ov} over${ov === 1 ? "" : "s"}. You've got about <b>${room} overs</b> left this week under your limit.${ov > room ? " Cut the sets down so you stay under it." : ""}`; })()}</p>`) : ""}
   <p class="soft" style="font-size:14px">Quality over quantity: stop when your skills start to drop.</p>
   <button class="btn" id="sklog">Done it, log it</button>`);
-  document.querySelectorAll("[data-skf]").forEach((b) => (b.onclick = () => { setPref("skillFocus", b.dataset.skf); skillsSheet(b.dataset.skf); }));
+  document.querySelectorAll("[data-skf]").forEach((b) => (b.onclick = () => { setPref("skillFocus", b.dataset.skf); syncSkillsPush(); skillsSheet(b.dataset.skf === "all" ? currentSkill() : b.dataset.skf); }));
   $("sklog").onclick = () => logSheet(null, { kind: kind === "field" ? "field" : "nets" });
 }
 function condSheet(kind) {
@@ -2275,7 +2320,7 @@ function focusCard() {
   const soon = list.map((f, i) => ({ ...f, i })).filter((f) => !f.done && f.day > t && f.day <= addDays(t, 7));
   if (!due.length && !soon.length) return "";
   return `<div class="card" style="border:1px solid #5A4520"><h2>${due.length ? "Today's focus" : "Coming up"}</h2>
-  ${due.map((f) => `<div class="entry"><div style="flex:1"><div class="t">${esc(f.text)}</div><div class="m">${f.day < t ? "Planned for " + esc(nice(f.day)) + ", still to do" : "Planned for today"}</div></div>
+  ${due.map((f) => `<div class="entry"><div style="flex:1"><div class="t">${f.auto === "skills" ? `<button class="link" data-act="skillsday" style="padding:0;min-height:32px;text-align:left;font-weight:700">${esc(f.text)} →</button>` : esc(f.text)}</div><div class="m">${f.day < t ? "Planned for " + esc(nice(f.day)) + ", still to do" : "Planned for today"}</div></div>
     <div style="display:flex;flex-direction:column;align-items:flex-end"><button class="btn" style="width:auto;min-height:40px;padding:0 16px" data-act="focusdone" data-v="${f.i}">Done</button><button class="x" data-act="focusdel" data-v="${f.i}" aria-label="Remove">×</button></div></div>`).join("")}
   ${soon.map((f) => `<div class="entry"><div style="flex:1"><div class="t">${esc(f.text)}</div><div class="m">${esc(nice(f.day))}</div></div><button class="x" data-act="focusdel" data-v="${f.i}" aria-label="Remove">×</button></div>`).join("")}</div>`;
 }
@@ -4292,7 +4337,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "compare") compareSheet();
   else if (a === "cond") condSheet(t.dataset.v);
   else if (a === "skillsday") skillsSheet();
-  else if (a === "skill") { if (S.isAdmin === false) premiumSheet("The skills coach is part of Pro and Premium: drill sessions for swing, seam, spin, yorkers, pace, batting and fielding."); else skillsSheet(t.dataset.v); }
+  else if (a === "skill") { if (S.isAdmin === false) premiumSheet("The skills coach is part of Pro and Premium: drill sessions for swing, seam, spin, yorkers, pace, batting and fielding."); else { setPref("skillFocus", t.dataset.v); syncSkillsPush(); skillsSheet(t.dataset.v); } }
   else if (a === "sharerings") shareRingsSheet();
   else if (a === "skillstoggle") { setPref("skillsDay", pref("skillsDay", "1") === "1" ? "0" : "1"); render(); }
   else if (a === "wkmove") moveSheet(t.dataset.v);
@@ -4462,7 +4507,7 @@ async function buildProfilePlan(st) {
 function welcomeSheet() {
   const coach = S.profile.role === "coach", first = esc(String(S.profile.name || "").split(" ")[0] || "mate");
   const pushOK = Store.live && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && Notification.permission !== "denied";
-  const st = { age: pref("caAge", ""), exp: pref("gymExp", ""), cardio: (pref("cardioLikes", "") || "").split(",").filter(Boolean), goal: "", like: (pref("gymLikes", "") || "").split(",").filter(Boolean) };
+  const st = { age: pref("caAge", ""), lvl: pref("cricketLevel", ""), exp: pref("gymExp", ""), cardio: (pref("cardioLikes", "") || "").split(",").filter(Boolean), goal: "", like: (pref("gymLikes", "") || "").split(",").filter(Boolean) };
   const tile = (attr, v, e, t, d, on) => `<button type="button" class="chip" ${attr}="${v}" aria-pressed="${on}" style="display:flex;align-items:center;gap:12px;text-align:left;min-height:64px;width:100%;margin:0 0 8px;padding:10px 14px"><span style="font-size:28px" aria-hidden="true">${e}</span><span><b style="display:block;font-size:17px">${t}</b>${d ? `<span class="td" style="font-size:13px;color:var(--soft);font-weight:500">${d}</span>` : ""}</span></button>`;
   const q = (h, sub) => `<p class="mpk"></p><h2 class="mpq">${h}</h2>${sub ? `<p class="mps">${sub}</p>` : ""}`;
   const row = (e, t, d) => `<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:52px;height:52px;border-radius:16px;background:var(--s1);display:grid;place-items:center;font-size:26px" aria-hidden="true">${e}</span><div><b style="font-size:17px">${t}</b><p class="soft" style="margin:2px 0 0;font-size:14px">${d}</p></div></div>`;
@@ -4473,6 +4518,7 @@ function welcomeSheet() {
              : row("📝", "Log every session", "Nets, games and gym. Takes 10 seconds.") + row("🔢", "Crease counts your overs", "Against Cricket Australia's junior guidelines.") + row("⚠️", "Get warned before a big week", "So you stay on the park.")) },
     ...(coach ? [] : [{ key: "age", html: q("How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
       `<div class="chips tiles">${AGE_PICKS.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` },
+      { key: "level", html: q("What level do you play?", "So your skills sessions are the right difficulty.") + LEVELS.map(([k, e, t, d]) => tile("data-oblvl", k, e, t, d, pref("cricketLevel", "") === k)).join("") },
       // Training profile: Crease builds the gym plan from these answers.
       { key: "exp", html: `<style>.chip[aria-pressed="true"] .td{color:rgba(0,0,0,.68)!important}</style>` + q("Have you been to the gym before?", "So your plan starts at the right level.") + tile("data-obexp", "new", "🌱", "Never, or hardly", "We'll start simple and teach every move", st.exp === "new") + tile("data-obexp", "some", "🙂", "A few times", "I know the basics", st.exp === "some") + tile("data-obexp", "reg", "💪", "I train regularly", "Squats, deadlifts, the lot", st.exp === "reg") },
       { key: "cardio", html: q("What cardio do you enjoy?", "Pick any. Your fitness days use what you like, so training stays fun.") + CARDIO.map(([k, e, t, d]) => tile("data-obcar", k, e, t, d, st.cardio.includes(k))).join("") },
@@ -4493,7 +4539,7 @@ function welcomeSheet() {
   }
   const pickOne = (attr, key, prefKey, after) => document.querySelectorAll(`[${attr}]`).forEach((b) => (b.onclick = () => { st[key] = b.getAttribute(attr); if (prefKey) setPref(prefKey, st[key]); document.querySelectorAll(`[${attr}]`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); if (after) after(); setTimeout(() => w.next(), 200); }));
   const pickMany = (attr, key, prefKey) => document.querySelectorAll(`[${attr}]`).forEach((b) => (b.onclick = () => { const v = b.getAttribute(attr); st[key] = st[key].includes(v) ? st[key].filter((x) => x !== v) : [...st[key], v]; setPref(prefKey, st[key].join(",")); b.setAttribute("aria-pressed", String(st[key].includes(v))); }));
-  pickOne("data-obexp", "exp", "gymExp"); pickMany("data-obcar", "cardio", "cardioLikes"); pickMany("data-oblike", "like", "gymLikes");
+  pickOne("data-oblvl", "lvl", "cricketLevel"); pickOne("data-obexp", "exp", "gymExp"); pickMany("data-obcar", "cardio", "cardioLikes"); pickMany("data-oblike", "like", "gymLikes");
   document.querySelectorAll("[data-oblike]").forEach((b) => b.addEventListener("click", () => { if (st.goal) buildProfilePlan(st); }));
   pickOne("data-obgoal", "goal", null, () => buildProfilePlan(st));
   document.querySelectorAll("[data-obage]").forEach((b) => (b.onclick = () => { st.age = b.dataset.obage; setPref("caAge", st.age); document.querySelectorAll("[data-obage]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); setTimeout(() => w.next(), 200); }));
@@ -4514,6 +4560,7 @@ async function boot() {
     hideSplash(); return;
   }
   render(); hideSplash();
+  if (S.user && S.profile) { setTimeout(() => { syncSkillsPush(); skillsHooks(); }, 1500); }
   if (S.user && S.profile) { if (new URLSearchParams(location.search).get("strava")) stravaReturn(); else setTimeout(stravaDaily, 4000); }
 }
 Store.onAuth((ev) => { if (ev === "PASSWORD_RECOVERY") { S.recovering = true; location.hash = "reset"; S.user = null; render(); } });
