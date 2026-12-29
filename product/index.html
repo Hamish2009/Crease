@@ -34,6 +34,8 @@ nav .wrap{max-width:1200px;margin:0 auto;padding:0 max(5vw,16px);display:flex;al
 .vs2 figcaption{margin-top:10px;font-size:13px;color:var(--mut);text-align:center}.vs2 figcaption b{display:block;color:var(--ink);font-size:14px}
 .herocta{margin:26px auto 0;max-width:420px}.herocta a{display:flex;align-items:center;justify-content:center;min-height:58px;border-radius:999px;background:var(--lime);color:#000;font:800 18px system-ui,sans-serif;text-decoration:none;box-shadow:0 16px 50px #c8f03133}
 .herocta p{margin:10px 0 0;font-size:14px;color:var(--mut)}.herocta p b{color:var(--lime)}
+@media(min-width:900px){.hero{display:grid!important;grid-template-columns:1.05fr 1fr;grid-template-areas:"t v" "c v";column-gap:56px;align-items:center;text-align:left!important;max-width:none!important;width:min(1120px,calc(100vw - 64px));position:relative;left:50%;transform:translateX(-50%);margin:0;padding-top:56px!important}.hero h1{font-size:clamp(48px,5vw,72px)!important;line-height:1}
+.hero .htxt{grid-area:t;align-self:end}.hero .vs2{grid-area:v;margin:0!important;max-width:none}.hero .herocta{grid-area:c;align-self:start;margin:22px 0 0!important}.hero .htxt .lede{margin-left:0}}
 .hero{text-align:center;padding:clamp(48px,10vw,88px) 0 44px}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:7px 14px;color:var(--lime);font-size:14px;font-weight:800}
 h1{max-width:680px;margin:22px auto 16px;font-size:clamp(42px,9vw,76px);line-height:.98;letter-spacing:-.055em}
@@ -110,9 +112,9 @@ footer a{color:var(--mut)}
 </div></nav>
 <main>
 <section class="hero">
-<span class="tag">One app for young fast bowlers</span>
+<div class="htxt"><span class="tag">One app for young fast bowlers</span>
 <h1>Get the same edge as the pros.</h1>
-<p class="lede">Pros get their bowling action tracked in a lab. Crease does it with your phone at the nets: knee, trunk, release and speed from one ball, plus every over counted so you stay on the park.</p>
+<p class="lede">Pros get their bowling action tracked in a lab. Crease does it with your phone at the nets: knee, trunk, release and speed from one ball, plus every over counted so you stay on the park.</p></div>
 <div class="vs2">
 <figure><video src="../media/drs-demo.mp4" poster="../media/drs-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Broadcast-style ball tracking and speed, shown as a demo animation"></video><figcaption><b>TV-style tracking</b>Pitch, line and speed for every ball</figcaption></figure>
 <figure><video src="../media/nets-real.mp4" poster="../media/nets-real.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A real nets session filmed on a phone, with the bowling speed shown on screen"></video><figcaption><b>Your phone at the nets</b>A real session, filmed on a phone</figcaption></figure>
