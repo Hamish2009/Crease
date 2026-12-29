@@ -1081,6 +1081,7 @@ function condSheet(kind) {
   <p class="soft" style="margin:0 0 12px">${run ? "Bowlers need running to stay match-fit: long spells, chasing the ball, running between the wickets." : "Off-feet conditioning (bike, swim, rower) builds your engine without the pounding that hurts backs and shins. Great for fast bowlers."}</p>
   <div class="card" style="background:var(--s1)"><ol style="margin:0;padding-left:20px;line-height:1.7">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></div>
   ${run && load().acute > load().target ? `<p class="soft" style="color:var(--coral)">You're over your overs limit this week, so swap this for the bike or pool today.</p>` : ""}
+  ${(() => { const likes = cardioLikes().filter((k) => k !== "run" && CARDIO_SESSIONS[k]); if (!likes.length) return ""; return `<div class="daytitle">Or do it your way</div>` + likes.map((k) => { const c = CARDIO.find((x) => x[0] === k), st2 = CARDIO_SESSIONS[k][ph] || CARDIO_SESSIONS[k].prep; return `<div class="card" style="background:var(--s1)"><h2 style="margin:0 0 6px">${c[1]} ${esc(c[2])}</h2><ol style="margin:0;padding-left:20px;line-height:1.7">${st2.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>`; }).join(""); })()}
   <button class="btn ghost" id="condtimer" style="margin-bottom:10px">⏱ Start the timer</button>
   <button class="btn" id="condlog">Done it, log it</button>`);
   $("condtimer").onclick = () => timerSheet(run ? null : { sport: "Ride" });
@@ -1252,7 +1253,7 @@ function weekMoves() { const mon = addDays(today(), -((new Date().getDay() + 6) 
 function saveMoves(list) { const { mon } = weekMoves(); setPref("wkmoves", JSON.stringify({ [mon]: list })); }
 function weekDays() {
   if (mixOn()) buildMix();
-  const days = GYM.weekPlan(weekTarget(), phase(), gameDay(), trainDays(), pref("skillsDay", "1") === "1" ? 1 : 0).map((d) => ({ ...d }));
+  const cl = cardioLikes(), days = GYM.weekPlan(weekTarget(), phase(), gameDay(), trainDays(), pref("skillsDay", "1") === "1" ? 1 : 0).map((d) => (cl.length && !cl.includes("run") && d.kind === "run" ? { ...d, kind: "offfeet" } : { ...d }));
   for (const [from, to] of weekMoves().list) {
     const src = days[from]; if (!src || !MOVABLE.includes(src.kind)) continue;
     if (to < 0) { days[from] = { kind: "skipped" }; continue; }
@@ -4393,10 +4394,32 @@ async function turnOnReminders() {
   const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
   await Store.savePushSub(sub, { today: true, hour: 7 });
 }
+const CARDIO = [["run", "🏃", "Running", ""], ["bike", "🚴", "Cycling", "Road, trail or a spin bike"], ["swim", "🏊", "Swimming", ""], ["tennis", "🎾", "Tennis", "Or squash, badminton"], ["team", "🏉", "A team sport", "Touch, footy, basketball, soccer"], ["row", "🚣", "Rowing", "Or a rowing machine"]];
+const cardioLikes = () => (pref("cardioLikes", "") || "").split(",").filter((k) => CARDIO.some((c) => c[0] === k));
+// The same fitness job done in the cardio they enjoy. Hard phases get intervals, in-season stays short and fresh.
+const CARDIO_SESSIONS = {
+  bike: { prep: ["30 to 40 minutes, mostly easy", "In the middle: 6 × 1 minute hard, 1 minute easy"], pre: ["10 minutes easy", "10 × 30 seconds flat out, 30 seconds easy", "5 minutes easy"], comp: ["20 minutes easy spin", "Legs should feel looser after, not tired"], trans: ["Any ride you like, 30 to 60 minutes"] },
+  swim: { prep: ["10 minutes easy laps", "8 × 1 lap hard, rest 30 seconds", "5 minutes easy"], pre: ["Warm up 5 minutes", "10 × half a lap flat out, rest 30 seconds"], comp: ["20 minutes easy swimming or pool walking", "Great the day after a game"], trans: ["A fun swim or a beach day"] },
+  tennis: { prep: ["45 to 60 minutes of hitting and points", "Chase everything. It's sprint and recover, just like fielding"], pre: ["Warm up, then 6 games of points", "Run every ball down"], comp: ["30 minutes of easy rallying", "Stop before your legs feel heavy"], trans: ["Play as much as you like"] },
+  team: { prep: ["A full game or training of touch, footy, basketball or soccer", "40 to 60 minutes"], pre: ["A game of touch or basketball", "Lots of short sprints: perfect for bowlers"], comp: ["Keep it social and short, 30 minutes", "Skip it the day before a cricket game"], trans: ["Play whatever you love"] },
+  row: { prep: ["5 minutes easy", "8 × 1 minute hard, 1 minute easy", "5 minutes easy"], pre: ["10 × 30 seconds flat out, 30 seconds easy"], comp: ["15 to 20 minutes easy"], trans: ["Optional, or play another sport"] },
+};
+// Turns the onboarding answers into a personalised plan: main goal first, extra work they enjoy,
+// fewer days for gym beginners, bodyweight-only if that's what they like.
+async function buildProfilePlan(st) {
+  const goals = [st.goal];
+  if (st.like.includes("jumps") && !goals.includes("power")) goals.push("power");
+  if (st.like.includes("weights") && st.goal !== "faster" && !goals.includes("faster") && goals.length < 3) goals.push("faster");
+  const days = st.exp === "new" ? 2 : 3;
+  if (st.like.length === 1 && st.like[0] === "body") setPref("gymWhere", "home");
+  setPref("myplan", JSON.stringify({ goals, top: goals[0], days, sore: [], made: today(), start: today(), fromProfile: 1 }));
+  try { if (S.user) { await Store.setPlan(S.user.id, goals.join(",")); S.profile = { ...S.profile, gym_plan: goals.join(",") }; } } catch (x) {}
+}
 function welcomeSheet() {
   const coach = S.profile.role === "coach", first = esc(String(S.profile.name || "").split(" ")[0] || "mate");
   const pushOK = Store.live && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && Notification.permission !== "denied";
-  const st = { age: pref("caAge", "") };
+  const st = { age: pref("caAge", ""), exp: pref("gymExp", ""), cardio: (pref("cardioLikes", "") || "").split(",").filter(Boolean), goal: "", like: (pref("gymLikes", "") || "").split(",").filter(Boolean) };
+  const tile = (attr, v, e, t, d, on) => `<button type="button" class="chip" ${attr}="${v}" aria-pressed="${on}" style="display:flex;align-items:center;gap:12px;text-align:left;min-height:64px;width:100%;margin:0 0 8px;padding:10px 14px"><span style="font-size:28px" aria-hidden="true">${e}</span><span><b style="display:block;font-size:17px">${t}</b>${d ? `<span class="td" style="font-size:13px;color:var(--soft);font-weight:500">${d}</span>` : ""}</span></button>`;
   const q = (h, sub) => `<p class="mpk"></p><h2 class="mpq">${h}</h2>${sub ? `<p class="mps">${sub}</p>` : ""}`;
   const row = (e, t, d) => `<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:52px;height:52px;border-radius:16px;background:var(--s1);display:grid;place-items:center;font-size:26px" aria-hidden="true">${e}</span><div><b style="font-size:17px">${t}</b><p class="soft" style="margin:2px 0 0;font-size:14px">${d}</p></div></div>`;
   const hs = homeScreenSteps();
@@ -4405,7 +4428,13 @@ function welcomeSheet() {
       (coach ? row("👥", "Make a squad", "Players join with a code. No messing around.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("🎤", "Talk your session notes", "Players get them straight away. Their diary stays private.")
              : row("📝", "Log every session", "Nets, games and gym. Takes 10 seconds.") + row("🔢", "Crease counts your overs", "Against Cricket Australia's junior guidelines.") + row("⚠️", "Get warned before a big week", "So you stay on the park.")) },
     ...(coach ? [] : [{ key: "age", html: q("How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
-      `<div class="chips tiles">${AGE_PICKS.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` }]),
+      `<div class="chips tiles">${AGE_PICKS.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` },
+      // Training profile: Crease builds the gym plan from these answers.
+      { key: "exp", html: `<style>.chip[aria-pressed="true"] .td{color:rgba(0,0,0,.68)!important}</style>` + q("Have you been to the gym before?", "So your plan starts at the right level.") + tile("data-obexp", "new", "🌱", "Never, or hardly", "We'll start simple and teach every move", st.exp === "new") + tile("data-obexp", "some", "🙂", "A few times", "I know the basics", st.exp === "some") + tile("data-obexp", "reg", "💪", "I train regularly", "Squats, deadlifts, the lot", st.exp === "reg") },
+      { key: "cardio", html: q("What cardio do you enjoy?", "Pick any. Your fitness days use what you like, so training stays fun.") + CARDIO.map(([k, e, t, d]) => tile("data-obcar", k, e, t, d, st.cardio.includes(k))).join("") },
+      { key: "goal", html: q("What's your biggest goal?", "This comes up most in your plan.") + MP_GOALS.map(([g, l]) => { const [e, ...w2] = l.split(" "); return tile("data-obgoal", g, e, w2.join(" "), "", st.goal === g); }).join("") },
+      { key: "like", html: q("What gym training do you enjoy?", "Pick any. We'll build more of it in.") + tile("data-oblike", "weights", "🏋️", "Weights", "Squats, deadlifts, presses", st.like.includes("weights")) + tile("data-oblike", "body", "🤸", "Bodyweight", "Push-ups, lunges, core. No gym needed", st.like.includes("body")) + tile("data-oblike", "jumps", "🦘", "Jumps and sprints", "Fast and explosive", st.like.includes("jumps")) + tile("data-oblike", "mix", "🔀", "A bit of everything", "", st.like.includes("mix")) },
+    ]),
     { key: "home", html: q("Put Crease on your home screen", `Then it opens like a normal app${coach ? "" : " and can send you reminders"}. Here's how on ${hs.who === "computer" ? "your phone" : "your " + hs.who}:`) +
       `<div id="obinst"></div>` + hs.html + `<p class="muted" style="margin:10px 0 0;font-size:14px">Done it, or want to do it later? Tap Next.</p>` },
     ...(pushOK ? [{ key: "notif", html: q("Turn on reminders?", coach ? "Get a heads-up when players log sessions and when a kid's near their limit." : "One a day: what's on today, and a nudge before your streak ends. Nothing spammy.") +
@@ -4418,14 +4447,19 @@ function welcomeSheet() {
     $("obinst").innerHTML = `<button class="btn" id="obinstall" style="min-height:58px;margin-bottom:14px">📲 Add to home screen</button>`;
     $("obinstall").onclick = async () => { try { installEvt.prompt(); const r = await installEvt.userChoice; if (r && r.outcome === "accepted") { toast("Crease is on your home screen"); installEvt = null; w.next(); } } catch (x) {} };
   }
+  const pickOne = (attr, key, prefKey, after) => document.querySelectorAll(`[${attr}]`).forEach((b) => (b.onclick = () => { st[key] = b.getAttribute(attr); if (prefKey) setPref(prefKey, st[key]); document.querySelectorAll(`[${attr}]`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); if (after) after(); setTimeout(() => w.next(), 200); }));
+  const pickMany = (attr, key, prefKey) => document.querySelectorAll(`[${attr}]`).forEach((b) => (b.onclick = () => { const v = b.getAttribute(attr); st[key] = st[key].includes(v) ? st[key].filter((x) => x !== v) : [...st[key], v]; setPref(prefKey, st[key].join(",")); b.setAttribute("aria-pressed", String(st[key].includes(v))); }));
+  pickOne("data-obexp", "exp", "gymExp"); pickMany("data-obcar", "cardio", "cardioLikes"); pickMany("data-oblike", "like", "gymLikes");
+  document.querySelectorAll("[data-oblike]").forEach((b) => b.addEventListener("click", () => { if (st.goal) buildProfilePlan(st); }));
+  pickOne("data-obgoal", "goal", null, () => buildProfilePlan(st));
   document.querySelectorAll("[data-obage]").forEach((b) => (b.onclick = () => { st.age = b.dataset.obage; setPref("caAge", st.age); document.querySelectorAll("[data-obage]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); setTimeout(() => w.next(), 200); }));
-  const w = wizWire(steps.map((x) => x.key), { skip: (k) => k === "home" && isStandalone() });
+  const w = wizWire(steps.map((x) => x.key), { skip: (k) => k === "home" && isStandalone(), check: (k) => (k === "goal" && !st.goal ? "Pick your biggest goal" : "") });
   if ($("obnotif")) $("obnotif").onclick = async () => {
     const b = $("obnotif"); b.disabled = true;
     try { await turnOnReminders(); b.textContent = "✅ Reminders on"; setTimeout(() => w.next(), 500); }
     catch (x) { $("obnerr").textContent = x.message || "Couldn't turn reminders on. You can do it later in Me."; b.disabled = false; }
   };
-  $("obgo").onclick = () => { finishWelcome(); closeSheet(); if (coach) newSquadSheet(); else { S.tab = "home"; render(); setTimeout(guidedTour, 350); } };
+  $("obgo").onclick = () => { if (st.goal) buildProfilePlan(st); finishWelcome(); closeSheet(); if (coach) newSquadSheet(); else { S.tab = "home"; render(); setTimeout(guidedTour, 350); } };
 }
 async function boot() {
   try {
