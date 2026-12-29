@@ -568,7 +568,7 @@ function home() {
     ${(() => { const sv = strainOf(today()), y = strainOf(addDays(today(), -1)); return `<button class="ring" data-tab="load" aria-label="Strain today ${sv} out of 21">${ringSvg(sv / 21, strainColor(sv), `<div class="v">${sv}</div><div class="u">of 21</div>`)}
       <div class="l" style="color:${strainColor(sv)}">STRAIN</div><div class="s">${sv === 0 ? (y ? `Yesterday ${y}` : "Nothing yet today") : sv >= 14 ? "Big day" : sv >= 10 ? "Solid work" : "Light"}</div></button>`; })()}
   </div>
-  <button class="link" data-act="sharerings" style="display:block;margin:-4px auto 12px;min-height:40px;font-weight:800;color:var(--lime)">📤 Share my day to Instagram or TikTok</button>
+  <button class="link" data-act="sharerings" style="display:block;margin:-8px auto 10px;min-height:32px;padding:0 10px;font-size:13px;font-weight:700;color:var(--soft)">📤 Share my rings</button>
   ${alert}
   ${focusCard()}
   ${homeTiles()}
@@ -703,7 +703,39 @@ function wrappedBtn() {
     <span style="flex:1"><b style="font-size:18px">Your season Wrapped</b><br><span style="color:#8A8F98;font-size:14px">Strain, recovery, fastest ball, best game, streak. Made to share.</span></span><span aria-hidden="true" style="font-size:22px">→</span></button>`;
 }
 // Story-sized image (1080 x 1920) of today's recovery, load and strain rings, to share.
-async function shareRings() {
+function shareRingsSheet() {
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">📤 Share my rings</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 12px">Your recovery, load and strain today.</p>
+  <button class="btn" id="shs" style="margin-bottom:10px">🏷️ Sticker for your photo</button>
+  <p class="note" style="margin:-4px 0 14px">See-through background. In an Instagram or TikTok story, add it with the sticker or photo button and drop it on your nets or gym pic.</p>
+  <button class="btn ghost" id="shf">🖼️ Full story picture</button>`);
+  $("shs").onclick = () => shareRings(true); $("shf").onclick = () => shareRings(false);
+}
+async function stickerRings() {
+  const ck = S.checkins.find((x) => x.day === today()), rec = (() => { try { return recoveryNow(ck); } catch (x) { return null; } })();
+  const r = rec ? rec.score : null, L = load(), sv = strainOf(today());
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 520; const x = c.getContext("2d"); x.textAlign = "center";
+  const F = (w, s) => `${w} ${s}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const ring = (cx, frac, col, val, unit, label) => {
+    const cy = 210, rad = 130; x.lineCap = "round";
+    x.lineWidth = 30; x.strokeStyle = "rgba(0,0,0,.35)"; x.beginPath(); x.arc(cx, cy, rad, 0, Math.PI * 2); x.stroke();
+    x.lineWidth = 26; x.strokeStyle = "rgba(255,255,255,.18)"; x.beginPath(); x.arc(cx, cy, rad, 0, Math.PI * 2); x.stroke();
+    if (frac > 0) { x.strokeStyle = col; x.shadowColor = "rgba(0,0,0,.5)"; x.shadowBlur = 12; x.beginPath(); x.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, frac)); x.stroke(); }
+    x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 14; x.fillStyle = "#fff"; x.font = F(900, 96); x.fillText(val, cx, cy + 30); x.font = F(700, 28); x.fillText(unit, cx, cy + 72);
+    x.fillStyle = col; x.font = F(900, 38); x.fillText(label, cx, cy + rad + 70); x.shadowBlur = 0;
+  };
+  ring(190, r === null ? 0 : r / 100, r === null ? "#8a948f" : readyColor(r), r === null ? "–" : String(r), r === null ? "" : "%", "RECOVERY");
+  ring(540, L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", String(fmt(L.acute)), `of ${L.target} overs`, "LOAD");
+  ring(890, sv / 21, strainColor(sv), String(sv), "of 21", "STRAIN");
+  x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 12; x.fillStyle = "#fff"; x.font = F(900, 34); x.fillText("crease.", 540, 505); x.shadowBlur = 0;
+  return c;
+}
+async function shareRings(sticker) {
+  if (sticker) {
+    const c = await stickerRings(), file = new File([await new Promise((res) => c.toBlob(res, "image/png"))], "crease-rings-sticker.png", { type: "image/png" });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "crease-rings-sticker.png"; a.click(); toast("Sticker saved to your photos. Add it to your story."); return;
+  }
   const ck = S.checkins.find((x) => x.day === today()), rec = (() => { try { return recoveryNow(ck); } catch (x) { return null; } })();
   const r = rec ? rec.score : null, L = load(), sv = strainOf(today());
   const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const x = c.getContext("2d");
@@ -911,6 +943,7 @@ function loadView() {
   const ratioTxt = L.ratio === null ? "Log 3 weeks of bowling and Crease will compare each week with your usual, to spot risky spikes." : L.ratio > 1.5 ? "Spike: well above your usual. Ease back." : L.ratio < 0.8 ? "Lighter than usual. Build back up gradually." : "Steady. This is the sweet spot.";
   return `<div class="top"><h1 style="font-size:28px">Bowling load</h1></div>
   ${statSeg()}
+  <button class="btn ghost" data-act="sharerings" style="min-height:44px;margin:0 0 12px">📤 Share my rings (sticker or story)</button>
   ${riskCard()}
   ${caCard()}
   <div class="card"><h2>Overs, last 7 days</h2><div class="bars">${per.map((o, i) => `<div class="b"><span>${o ? fmt(o) : ""}</span><i style="height:${(o / mx) * 100}%"></i><span>${esc(new Date(days[i] + "T12:00:00").toLocaleDateString("en-AU", { weekday: "narrow" }))}</span></div>`).join("")}</div></div>
@@ -4170,7 +4203,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "compare") compareSheet();
   else if (a === "cond") condSheet(t.dataset.v);
   else if (a === "skillsday") skillsSheet();
-  else if (a === "sharerings") shareRings();
+  else if (a === "sharerings") shareRingsSheet();
   else if (a === "skillstoggle") { setPref("skillsDay", pref("skillsDay", "1") === "1" ? "0" : "1"); render(); }
   else if (a === "wkmove") moveSheet(t.dataset.v);
   else if (a === "trainday") { const d = Number(t.dataset.v), cur = trainDays(); setPref("traindays", (cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d)).sort().join(",")); render(); }
