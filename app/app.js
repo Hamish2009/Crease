@@ -635,7 +635,6 @@ function homeTiles() {
       <div class="podium" aria-hidden="true"><i style="height:26px"></i><i style="height:40px"><em>1</em></i><i style="height:18px"></i></div>
       <span class="unit">Who's fastest this week?</span></button>
   </div>
-  ${skillCard()}
   <button class="week${wkend ? " hot" : ""}" data-act="week">
     <span class="wk-l"><span class="tk" style="color:#B08CFF">WEEKLY CHECK-IN${wkend ? " · WEEKEND" : ""}</span>
     <b>${goalLine ? "Goal: " + esc(goalLine) : "How did you go this week?"}</b>
