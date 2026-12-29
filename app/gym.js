@@ -194,7 +194,7 @@ window.GYM = (() => {
     }
   };
   // Plan the week: game day, the primer the day before, recovery after, and gym days spread out between.
-  function weekPlan(perWeek, phase, gameDay, trainDays = []) { // days 0 = Monday .. 6 = Sunday
+  function weekPlan(perWeek, phase, gameDay, trainDays = [], skills = 0) { // days 0 = Monday .. 6 = Sunday
     const games = phase === "pre" || phase === "comp", days = Array.from({ length: 7 }, () => ({ kind: "rest" }));
     const g = ((gameDay % 7) + 7) % 7;
     for (const d of trainDays) if (d >= 0 && d <= 6) days[d] = { kind: "train" };
@@ -212,6 +212,16 @@ window.GYM = (() => {
     pick(days.map((d, i) => (d.kind === "rest" ? i : -1)).filter((i) => i >= 0));
     pick(days.map((d, i) => (d.kind === "train" ? i : -1)).filter((i) => i >= 0));
     for (const i of out) days[i] = { kind: days[i].kind === "train" ? "double" : "gym" };
+    // A skills day (bowling or batting) gets its own day, never the day after a gym session if it can help it,
+    // so quicks don't bowl hard on heavy legs. Always leaves at least one full rest day.
+    if (skills && phase !== "trans") {
+      const free = days.map((d, i) => (d.kind === "rest" ? i : -1)).filter((i) => i >= 0);
+      if (free.length > 1) {
+        const afterGym = (i) => ["gym", "double"].includes(days[(i + 6) % 7].kind);
+        const best = free.find((i) => !afterGym(i) && !(games && (i === (g + 6) % 7))) ?? free.find((i) => !afterGym(i)) ?? free[0];
+        days[best] = { kind: "skills" }; taken.push(best);
+      }
+    }
     // Conditioning: running keeps bowlers match-fit; off-feet (bike or swim) builds fitness without pounding backs and shins.
     const nC = { prep: 2, pre: 2, comp: 1, trans: 1 }[phase] || 1, cs = [];
     const freeC = days.map((d, i) => (d.kind === "rest" ? i : -1)).filter((i) => i >= 0);
