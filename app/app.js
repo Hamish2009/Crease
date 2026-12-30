@@ -545,13 +545,14 @@ function home() {
   const t = today(), c = S.checkins.find((x) => x.day === t), L = load();
   const rec = recoveryNow(c), rf = rec ? rec.rf : recentFeel(), r = rec ? rec.score : null;
   const first = esc(S.profile.name.split(" ")[0]);
-  const hr = new Date().getHours(), greet = hr < 12 ? "Morning" : hr < 18 ? "Arvo" : "Evening";
+  const hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   let alert = "";
   if (L.ratio !== null && L.ratio > 1.5 && L.acute >= 10) alert = `<div class="alert bad"><span class="dot" style="background:var(--coral)"></span><div><b>Big jump in overs.</b> You've bowled ${fmt(L.acute)} this week, about ${fmt(L.ratio)}× your usual. Sudden spikes are when bowlers get hurt, so ease back and talk to your coach.</div></div>`;
   else if (L.acute > L.target) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Over your weekly limit.</b> ${fmt(L.acute)} of ${L.target} overs in the last 7 days. Take a lighter few days.</div></div>`;
   else if (r !== null && r < 34) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Low recovery today.</b> Keep it light: skills, fielding or recovery. If something hurts, tell a parent or coach.</div></div>`;
   const lastS = S.sessions[0];
-  return `<div class="top">${logo}<span class="tr"><span class="hello">${greet}, ${first}</span>${meBtn()}</span></div>
+  return `<div class="top">${logo}<span class="tr">${meBtn()}</span></div>
+  <div class="greet" style="margin:2px 0 14px"><h1 style="font-size:26px;line-height:1.15;margin:0">${greet}, ${first} 👋</h1><p style="margin:4px 0 0;color:var(--mute,#9aa59f);font-size:15px">What's new for you today on Crease?</p></div>
   ${c ? "" : `<button class="cta" data-act="checkin"><span>Daily check-in<small>30 seconds · how did you sleep and feel?</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`}
   ${coachMsgCard()}
   ${playerSessionsCard()}
