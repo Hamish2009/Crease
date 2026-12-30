@@ -29,6 +29,50 @@ function planOf(sub: number, mode: string): [string, string] {
   if (sub === 40000) return ["club", "one-off"];
   return ["other", mode === "subscription" ? "subscription" : "one-off"];
 }
+// After a new paid checkout: tell the buyer where the app is and how Premium switches on (best effort, never blocks).
+const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
+const FROM_EMAIL = Deno.env.get("FROM_EMAIL") ?? "Hamish at Crease <hello@creasecricket.app>";
+const NOTIFY_EMAIL = Deno.env.get("NOTIFY_EMAIL") ?? "hamishneil62@gmail.com";
+async function sendMail(to: string, subject: string, text: string, html?: string) {
+  if (!RESEND_API_KEY) return;
+  try {
+    const r = await fetch("https://api.resend.com/emails", { method: "POST",
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: FROM_EMAIL, to: [to], subject, text, ...(html ? { html } : {}) }) });
+    if (!r.ok) console.error("Resend error", r.status, await r.text());
+  } catch (e) { console.error("Resend failed", e); }
+}
+function unlockedEmail(email: string, plan: string, name: string | null) {
+  const P = plan === "pro" ? "Pro" : "Premium", hi = name ? `Hi ${name.split(" ")[0]},` : "Hi,";
+  const url = "https://creasecricket.app/app/";
+  const text = `${hi}
+
+Thanks for buying Crease ${P}. You're all set.
+
+To use it:
+1. Open ${url} on your phone.
+2. Sign in, or create your account, with this email: ${email}
+3. ${P} switches on by itself as soon as you're signed in.
+
+Tip: add Crease to your home screen so it opens like an app (Share, then Add to Home Screen on iPhone).
+
+If you paid for your son or daughter, they should sign in with this same email, or just reply and tell me the email they use and I'll switch it over.
+
+Any trouble, reply to this email and I'll sort it.
+
+Hamish
+Crease`;
+  const html = `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:16px;line-height:1.5;color:#111;max-width:520px">
+<p>${hi}</p><p>Thanks for buying <b>Crease ${P}</b>. You're all set.</p>
+<p><b>To use it:</b></p><ol><li>Open <a href="${url}">creasecricket.app/app</a> on your phone.</li>
+<li>Sign in, or create your account, with this email: <b>${email}</b></li><li>${P} switches on by itself as soon as you're signed in.</li></ol>
+<p><a href="${url}" style="display:inline-block;background:#C8F031;color:#111;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:999px">Open Crease</a></p>
+<p style="color:#555;font-size:14px">Tip: add Crease to your home screen so it opens like an app (Share, then Add to Home Screen on iPhone).</p>
+<p>If you paid for your son or daughter, they should sign in with this same email, or just reply and tell me the email they use and I'll switch it over.</p>
+<p>Any trouble, reply to this email and I'll sort it.</p><p>Hamish<br>Crease</p></div>`;
+  return { text, html };
+}
+const esc = (v: unknown) => String(v ?? "").replace(/[<>&]/g, "");
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req) => {
@@ -47,7 +91,14 @@ Deno.serve(async (req) => {
         subscription: o.subscription ? String(o.subscription) : null,
         subscription_status: o.mode === "subscription" ? "active" : null };
       if (uid) { const { data } = await db.from("profiles").select("id").eq("id", uid).maybeSingle(); if (data) row.user_id = uid; }
+      const { data: seen } = await db.from("purchases").select("id").eq("id", o.id).maybeSingle();
       const { error } = await db.from("purchases").upsert(row, { onConflict: "id" }); if (error) throw error;
+      if (!seen && row.email && (plan === "premium" || plan === "pro")) {
+        const m = unlockedEmail(esc(row.email), plan, row.name ? esc(row.name) : null);
+        await sendMail(row.email, `You're in: how to open Crease ${plan === "pro" ? "Pro" : "Premium"}`, m.text, m.html);
+      }
+      if (!seen) await sendMail(NOTIFY_EMAIL, `New Crease sale: ${plan} ${billing}, A$${(row.amount_cents / 100).toFixed(2)}`,
+        `${row.name ?? "Someone"} (${row.email ?? "no email"}) just bought ${plan} ${billing} for A$${(row.amount_cents / 100).toFixed(2)}.`);
     } else if ((ev.type === "customer.subscription.created" || ev.type === "customer.subscription.updated" || ev.type === "customer.subscription.deleted") && o.id) {
       const status = ev.type === "customer.subscription.deleted" ? "canceled" : String(o.status ?? "unknown");
       const { error } = await db.from("purchases").update({ subscription_status: status }).eq("subscription", String(o.id));
