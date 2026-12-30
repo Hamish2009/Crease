@@ -255,13 +255,13 @@ window.GYM = (() => {
     prep: { name: "Off-season", short: "Off-season", color: "#6EA8FF", when: "3+ months before the season",
       blurb: "Build your base. Full sets, push the reps up week by week and get strong.", perWeek: 3,
       tip: "This is where you get fitter and stronger. Go up in reps or weight most weeks." },
-    pre: { name: "Pre-competition", short: "Pre-comp", color: "#F5C451", when: "The 6 to 8 weeks before the season",
+    pre: { name: "Pre-season", short: "Pre-season", color: "#F5C451", when: "The 6 to 8 weeks before the season",
       blurb: "Turn strength into speed. Fewer reps, every one fast and powerful.", perWeek: 3,
       tip: "Lower reps, full rest, move fast. Quality beats tiredness now." },
-    comp: { name: "Competition", short: "In season", color: "#46D17A", when: "During the season",
+    comp: { name: "In season", short: "In season", color: "#46D17A", when: "During the season",
       blurb: "Keep what you built. One less set, and stay fresh for games.", perWeek: 2,
       tip: "Stop a couple of reps before you're spent. No gym the day before a game." },
-    trans: { name: "Transition", short: "Transition", color: "#B48CFF", when: "Straight after the season, 2 to 4 weeks",
+    trans: { name: "Season break", short: "Break", color: "#B48CFF", when: "Straight after the season, 2 to 4 weeks",
       blurb: "Rest and recharge. Light sessions, play other sports and let niggles heal.", perWeek: 1,
       tip: "Keep it light and fun. You'll come back fresher for the next off-season." }
   };
