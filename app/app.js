@@ -572,6 +572,7 @@ function home() {
   </div>
   <button class="link" data-act="sharerings" style="display:block;margin:-8px auto 10px;min-height:32px;padding:0 10px;font-size:13px;font-weight:700;color:var(--soft)">📤 Share my rings</button>
   ${alert}
+  ${trialBanner()}
   ${roadCard()}
   ${focusCard()}
   ${homeTiles()}
@@ -1169,9 +1170,20 @@ function skillsHooks() {
   if (isSkills && pref("skillShown", "") !== today()) { setPref("skillShown", today()); skillsSheet(currentSkill()); }
 }
 // Free players: once a week, the first time they open the app, show their week and what Premium would add.
+// 7-day free Premium trial for new accounts: a banner on Home with the days left.
+function trialBanner() {
+  if (S.prem === undefined && S.user && Store.live) { S.prem = null; Store.premiumSource().then((v) => { S.prem = v; if (v && v.kind === "trial" && S.tab === "home") render(); }).catch(() => {}); }
+  if (!S.prem || S.prem.kind !== "trial" || !S.prem.ends) return "";
+  const left = Math.max(1, Math.ceil((Date.parse(S.prem.ends) - Date.now()) / 864e5));
+  return `<button class="card" data-act="trialup" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:2px solid var(--gold)"><span style="font-size:28px" aria-hidden="true">⭐</span><span style="flex:1"><b>Premium free trial · ${left} day${left === 1 ? "" : "s"} left</b><br><span class="soft" style="font-size:14px">Everything's unlocked. Tap to keep it after your free week.</span></span></button>`;
+}
 function weeklyUpsell() {
   if (!S.user || !S.profile || S.profile.role === "coach" || S.isAdmin !== false || S.onboardingOpen || $("sheet").hidden === false) return false;
   if (pref("onboardingDone-" + S.user.id, "") !== "1") return false;
+  // Free trial just finished: say so once, with the offer.
+  const age = S.user.created_at ? (Date.now() - Date.parse(S.user.created_at)) / 864e5 : 0;
+  if (age >= 7 && age < 30 && !pref("trialEndShown", "")) { setPref("trialEndShown", "1"); setPref("upsellLast", String(Date.now()));
+    premiumSheet("Your 7 days of free Premium have finished. Everything you logged is still here. Keep your gym plans, AI analysis and speed checks with Premium."); return true; }
   const now = Date.now(), first = Number(pref("upsellFirst", 0)) || 0;
   if (!first) { setPref("upsellFirst", String(now)); return false; }
   const last = Number(pref("upsellLast", 0)) || first;
@@ -4627,6 +4639,7 @@ document.addEventListener("click", async (e) => {
     ${k.doneToday ? "" : '<button class="btn" data-act="checkin" style="margin-top:16px">Check in now (30 seconds)</button>'}`); }
   else if (a === "milestones") milestonesListSheet();
   else if (a === "road") roadSheet();
+  else if (a === "trialup") premiumSheet("You're on your free week of Premium. Keep everything unlocked after it ends: gym plans, AI analysis, speed checks and the Match tab.");
   else if (a === "roadplan") roadPlanSheet();
   else if (a === "roadshare") roadShare();
   else if (a === "goaladd" || a === "goaldone" || a === "goaldel") {
@@ -4809,7 +4822,7 @@ function welcomeSheet() {
       `<div id="obinst"></div>` + hs.html + `<p class="muted" style="margin:10px 0 0;font-size:14px">Done it, or want to do it later? Tap Next.</p>` },
     ...(pushOK ? [{ key: "notif", html: q("Turn on reminders?", coach ? "Get a heads-up when players log sessions and when a kid's near their limit." : "One a day: what's on today, and a nudge before your streak ends. Nothing spammy.") +
       `<div style="text-align:center;font-size:64px;margin:10px 0 18px" aria-hidden="true">🔔</div><button class="btn" id="obnotif" style="min-height:58px">Turn on reminders</button><p class="err" id="obnerr" role="alert"></p>` }] : []),
-    { key: "go", html: q("You're all set 🎉", coach ? "Start by making your squad. Then share the join code in your team chat." : "Now a quick look around the app. It takes 30 seconds, and you can skip it.") +
+    { key: "go", html: q("You're all set 🎉", coach ? "Start by making your squad. Then share the join code in your team chat." : "Your first 7 days of Premium are free, so everything is unlocked. Now a quick look around the app. It takes 30 seconds, and you can skip it.") +
       `<div style="text-align:center;font-size:72px;margin:20px 0" aria-hidden="true">${coach ? "👥" : "🏏"}</div>` },
   ];
   openSheet(wizHTML("Getting started", steps, `<button class="btn" id="obgo" data-wzsave hidden>${coach ? "Create my first squad" : "Show me around 👀"}</button>`));
@@ -4837,7 +4850,7 @@ function welcomeSheet() {
 async function boot() {
   try {
     S.user = await Store.user();
-    if (S.user) { S.profile = await Store.getProfile(S.user.id); if (S.profile) await refresh(); S.isAdmin = await Store.unlimited().catch(() => undefined); }
+    if (S.user) { S.profile = await Store.getProfile(S.user.id); if (S.profile) await refresh(); S.isAdmin = await Store.unlimited().catch(() => undefined); S.prem = await Store.premiumSource().catch(() => null); }
   } catch (x) {
     $("root").innerHTML = `<div class="auth"><h1>Can't connect.</h1><p class="lede">${esc(x.message || "Check your internet and try again.")}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
     hideSplash(); return;

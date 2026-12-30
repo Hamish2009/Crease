@@ -119,7 +119,7 @@ footer a{color:var(--mut)}
 <figure><video src="../media/drs-demo.mp4" poster="../media/drs-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Broadcast-style ball tracking and speed, shown as a demo animation"></video><figcaption><b>TV-style tracking</b>Pitch, line and speed for every ball</figcaption></figure>
 <figure><video src="../media/nets-real.mp4" poster="../media/nets-real.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A real nets session filmed on a phone, with the bowling speed shown on screen"></video><figcaption><b>Your phone at the nets</b>A real session, filmed on a phone</figcaption></figure>
 </div>
-<div class="herocta"><a href="#sale" id="hero-buy">Get Premium · A$119.20 first year</a><p id="hero-deal"><b>Founding 20% off</b> ends 31 January. Usually A$149 a year. Cancel any time.</p></div>
+<div class="herocta"><a href="#sale" id="hero-buy">Get Premium · A$119.20 first year</a><a href="../app/" id="hero-trial" style="background:transparent;border:2px solid var(--lime);color:var(--lime);margin-top:10px">Or try 7 days of Premium free</a><p id="hero-deal"><b>Founding 20% off</b> ends 31 January. Usually A$149 a year. Cancel any time.</p></div>
 <script>if(Date.now()>Date.parse('2027-02-01T00:00:00+10:00')){document.getElementById('hero-buy').textContent='Get Premium';document.getElementById('hero-deal').textContent='Secure checkout by Stripe. Cancel any time.';}</script>
 </section>
 <section class="offer" id="sale" aria-labelledby="offer-title">
@@ -189,7 +189,7 @@ footer a{color:var(--mut)}
 const END=Date.parse('2027-01-31T23:59:59+10:00');
 const BUY={pro:['https://buy.stripe.com/00weVces552p0PHdzT57W00','https://buy.stripe.com/9B6bJ01FjeCZ41T3Zj57W01'],premium:['https://buy.stripe.com/4gM9AS0BfdyV1TLbrL57W02','https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03'],family:'https://buy.stripe.com/14A4gy4Rv9iF8i98fz57W06'};
 const PLANS={
-free:{name:'Free',description:'Free forever. A solid foundation for training.',features:['Training diary and daily check-ins','Bowling load and overs limit','Injury-risk warnings','Parent view link']},
+free:{name:'Free',description:'Free forever, and every new account starts with 7 days of Premium free. No card needed.',features:['Training diary and daily check-ins','Bowling load and overs limit','Injury-risk warnings','Parent view link']},
 pro:{name:'Pro',description:'More tools to plan training and prepare for game day.',features:['Everything in Free','Gym plans for every phase of the season','Game-day primer and meal plan','Live pitch map at nets','Bowling plans and field settings']},
 premium:{name:'Premium',description:'Advanced analysis and speed checks for a deeper view of progress.',features:['Everything in Pro','Unlimited AI analysis and speed checks','Biomechanics at release','3D replay of your action','DRS-style LBW reviews','Then vs now and Season Wrapped']},
 family:{name:'Family',description:'Premium for up to 4 players in one family, on one yearly payment.',features:['Everything in Premium, for up to 4 players','One payment, one account to manage','Add or swap players any time in the app','A$62.25 a player per year with 4 players']},
@@ -218,7 +218,7 @@ priceNote.textContent=discounted?'First year with FOUNDING20 (usually A$'+money(
 description.textContent=plan.description;
 features.replaceChildren(...plan.features.map(text=>{const li=document.createElement('li');li.textContent=text;return li}));
 actions.replaceChildren();
-if(key==='free')addAction('Start free','../app/');
+if(key==='free')addAction('Try 7 days of Premium free','../app/');
 if(key==='pro')addAction('Checkout '+period,BUY.pro[period==='monthly'?0:1]+(discounted?'?prefilled_promo_code=founding20':''),true);
 if(key==='premium')addAction('Checkout '+period,BUY.premium[period==='monthly'?0:1]+(discounted?'?prefilled_promo_code=founding20':''),true);
 if(key==='family')addAction('Checkout family',BUY.family,true);
