@@ -974,6 +974,7 @@ function me() {
   <button class="btn danger" data-act="wipe">Delete all my Crease data</button>
   <p class="note" style="margin:12px 0 0;text-align:center"><a href="../privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="../terms.html" target="_blank" rel="noopener">Terms of use</a></p></div>
   <button class="btn ghost" data-act="milestones" style="margin-bottom:8px">🏆 My milestones</button>
+  ${S.prem && S.prem.kind === "full" && !(S.profile && S.profile.role === "coach") ? `<a class="btn ghost" href="https://billing.stripe.com/p/login/00weVces552p0PHdzT57W00" target="_blank" rel="noopener" style="margin-bottom:8px;display:flex;justify-content:center;text-decoration:none">💳 Manage or cancel my plan</a>` : ""}
   <button class="btn ghost" data-act="tour" style="margin-bottom:8px">👋 How Crease works</button>
   <button class="btn ghost" data-act="out">Sign out</button>
   <p class="note" style="text-align:center;margin-top:16px">Crease v0.1 · early access</p>`;
