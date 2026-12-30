@@ -3507,6 +3507,44 @@ const weekStart = (d = today()) => { const x = new Date(d + "T12:00:00"); const 
 const BETTER = { relRatio: 1, kneeFfc: 1, collapse: -1, headOff: -1, trunk: -1, bob: -1, headOver: -1, stride: 1, ball: 1, hand: 1, runup: 1 };
 const LABEL = { relRatio: ["Release height", (v) => Math.round(v * 100) + "%"], kneeFfc: ["Front knee at landing", (v) => Math.round(v) + "°"], collapse: ["Front-leg bend", (v) => Math.round(v) + "°"], headOff: ["Head behind front foot", (v) => Math.round(v * 100) + "%"], trunk: ["Side lean", (v) => Math.round(v) + "°"],
   bob: ["Head movement", (v) => Math.round(v * 100) + "%"], headOver: ["Head past front knee", (v) => Math.round(v * 100) + "%"], stride: ["Stride", (v) => Math.round(v * 100) + "%"], ball: ["Ball speed (AI)", (v) => Math.round(v) + " km/h"], hand: ["Hand speed", (v) => Math.round(v) + " km/h"], runup: ["Run-up speed", (v) => Math.round(v) + " km/h"] };
+// Gym progress for the weekly check-in: each lift's best per week (last 8 weeks) as a little graph, plus what to improve.
+function gymProgress() {
+  const ws = weekStart(), weeks = []; for (let i = 7; i >= 0; i--) weeks.push(addDays(ws, -7 * i));
+  const wkOf = (d) => { for (let i = weeks.length - 1; i >= 0; i--) if (d >= weeks[i]) return i; return -1; };
+  const by = {};
+  for (const w of S.workouts || []) {
+    const wi = wkOf(w.day); if (wi < 0 || !Array.isArray(w.sets)) continue;
+    for (const e of w.sets) {
+      if (!e || !e.ex || !Array.isArray(e.reps) || !e.reps.length) continue;
+      const top = Math.max(...e.reps), kg = num(e.kg);
+      // Weighted lifts: estimated 1-rep max (kg x (1 + reps/30)). Bodyweight: most reps in a set.
+      const v = kg ? Math.round(kg * (1 + top / 30) * 10) / 10 : top, unit = kg ? "kg" : "reps";
+      const k = e.ex; by[k] = by[k] || { unit, pts: Array(8).fill(null), n: 0 };
+      if (by[k].unit !== unit) continue;
+      by[k].pts[wi] = Math.max(by[k].pts[wi] || 0, v); by[k].n++;
+    }
+  }
+  const lifts = Object.entries(by).filter(([, d]) => d.pts.filter((x) => x !== null).length >= 2).sort((a, b) => b[1].n - a[1].n).slice(0, 4);
+  const trend = (pts) => { const xs = pts.map((v, i) => [i, v]).filter(([, v]) => v !== null); const last = xs.slice(-2), prev = xs.slice(-5, -2);
+    if (!prev.length) return xs[xs.length - 1][1] > xs[0][1] ? 1 : xs[xs.length - 1][1] < xs[0][1] ? -1 : 0;
+    const a = Math.max(...last.map((x) => x[1])), b = Math.max(...prev.map((x) => x[1])); return a > b * 1.01 ? 1 : a < b * 0.97 ? -1 : 0; };
+  const spark = (pts) => { const v = pts.filter((x) => x !== null), lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1;
+    const P = pts.map((x, i) => x === null ? null : [8 + i * (284 / 7), 54 - ((x - lo) / r) * 44]).filter(Boolean);
+    return `<svg viewBox="0 0 300 62" width="100%" height="62" aria-hidden="true"><polyline points="${P.map((p) => p.join(",")).join(" ")}" fill="none" stroke="var(--lime)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${P.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === P.length - 1 ? 5 : 3}" fill="var(--lime)"/>`).join("")}</svg>`; };
+  // Consistency: gym days done this week vs the plan.
+  let target = 2; try { const m = JSON.parse(pref("myplan", "null")); if (m && m.days) target = m.days; } catch (e) {}
+  const doneWk = (S.workouts || []).filter((w) => w.day >= ws).length;
+  const tips = [];
+  if (!lifts.length) return `<div class="card" style="background:var(--s1)"><h2>📈 Gym progress</h2><p class="soft" style="margin:0">Log a couple of gym sessions with your reps and weights and your graphs show up here, week by week.</p></div>`;
+  const rows = lifts.map(([name, d]) => { const t = trend(d.pts), last = d.pts.filter((x) => x !== null).slice(-1)[0];
+    const boom = /jump|hop|bound|throw|slam|sprint|skip|landing/i.test(name);
+    if (t === 0 && !boom) tips.push(`<b>${esc(name)}</b> has stalled. Next time add ${d.unit === "kg" ? "2.5 kg" : "1 rep a set"}.`);
+    if (t < 0) tips.push(`<b>${esc(name)}</b> dropped. Check your sleep and soreness, then build back up.`);
+    return `<div style="padding:10px 0;border-top:1px solid var(--s2)"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(name)}</b><span style="font-size:14px">${t > 0 ? `<span style="color:var(--lime)">▲ going up</span>` : t < 0 ? `<span style="color:var(--coral)">▼ dropped</span>` : `<span class="muted">${boom ? "steady" : "stalled"}</span>`} · ${fmt(last)} ${d.unit === "kg" ? "kg est. max" : "reps"}</span></div>${spark(d.pts)}</div>`; });
+  if (doneWk < target) tips.push(`You've done <b>${doneWk} of ${target}</b> gym sessions this week. Consistency is what makes the numbers go up.`);
+  return `<div class="card" style="background:var(--s1)"><h2>📈 Gym progress</h2><p class="muted" style="margin:0 0 4px;font-size:13px">Your best each week, last 8 weeks</p>${rows.join("")}
+  <h2 style="margin:14px 0 6px;font-size:17px">Where to improve</h2>${tips.length ? tips.map((t) => `<p style="margin:0 0 6px;font-size:15px">• ${t}</p>`).join("") : `<p style="margin:0;font-size:15px">Everything's going up. Keep doing what you're doing. 💪</p>`}</div>`;
+}
 async function weekSheet() {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Weekly check-in</h2><button class="close" data-close aria-label="Close">×</button></div><p class="muted" style="text-align:center">Loading your week…</p>`);
   const ws = weekStart(), lws = addDays(ws, -7), prevStart = addDays(ws, -56);
@@ -3549,6 +3587,7 @@ async function weekSheet() {
   $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Weekly check-in</h2><button class="close" data-close aria-label="Close">×</button></div>
     <p class="muted" style="margin-top:0">This week (from ${nice(ws)}) vs last week</p>
     <div class="card" style="background:var(--s1)"><h2>Training</h2>${row("Sessions", sessions)}${row("Overs bowled", overs)}${row("Gym workouts", gym)}${row("Fastest ball", fast, " km/h")}${lb}</div>
+    ${gymProgress()}
     ${tech}
     ${bestWhen()}
     ${lastGoal ? `<div class="card" style="background:var(--s1)"><h2>Last week's goal</h2><p style="margin:0 0 10px">"${esc(lastGoal)}"</p><div style="display:flex;gap:8px">${["Nailed it", "Partly", "Not this time"].map((x) => `<button class="btn ${goal.result === x ? "" : "ghost"}" data-gr="${x}" style="flex:1;min-height:44px;font-size:14px">${x}</button>`).join("")}</div></div>` : ""}
