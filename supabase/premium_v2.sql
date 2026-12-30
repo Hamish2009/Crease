@@ -2,6 +2,9 @@
 -- Fixes: paying customers (Premium or Pro, monthly, yearly or one-off) are unlocked, matched by their
 -- account or by the email they paid with. Adds gift emails, so someone can be given Premium before they sign up.
 
+-- The Stripe webhook saves each subscription's status here; older setups are missing the column.
+alter table public.purchases add column if not exists subscription_status text;
+
 create table if not exists public.premium_gifts (
   email text primary key check (email = lower(email) and position('@' in email) > 1),
   note text check (char_length(note) <= 120),
