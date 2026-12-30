@@ -1964,7 +1964,14 @@ const PAY = {
   prem_y: "https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03",
 };
 // The account id rides along so a payment can be matched to the right player.
-const payUrl = (k) => PAY[k] + (S.user && /^[\w-]{1,200}$/.test(S.user.id) ? "?client_reference_id=" + S.user.id : "");
+const FOUNDING_END = Date.parse("2027-02-01T00:00:00+10:00");
+const payUrl = (k) => {
+  const q = [];
+  if (S.user && /^[\w-]{1,200}$/.test(S.user.id)) q.push("client_reference_id=" + S.user.id);
+  // Yearly plans get the real founding code filled in until it ends on 31 Jan.
+  if (/_y$/.test(k) && Date.now() < FOUNDING_END) q.push("prefilled_promo_code=FOUNDING20");
+  return PAY[k] + (q.length ? "?" + q.join("&") : "");
+};
 // ---------- batting contact point ----------
 // The batter picks the frame where bat meets ball and taps the ball. Body tracking gives the feet, knees,
 // hips and head, so Crease can say front or back foot, how far in front of the foot, and if the head was over it.
@@ -2112,7 +2119,7 @@ function premiumSheet(why) {
   ${b("prem_m", "Premium monthly", "A$19.99", 1)}${b("prem_y", "Premium yearly", "A$149")}
   <p class="soft" style="margin:16px 0 0;font-size:14px">Just want the gym plans, game-day primer and pitch map? Pro:</p>
   ${b("pro_m", "Pro monthly", "A$9.99")}${b("pro_y", "Pro yearly", "A$79")}
-  <p class="note" style="margin-top:14px">Under 18? Ask a parent to pay. Founding member? Enter code <b>FOUNDING20</b> at checkout for 20% off your first year. Payment is handled by Stripe, and your plan is switched on within a day of paying. Cancel any time.</p>`);
+  <p class="note" style="margin-top:14px">Under 18? Ask a parent to pay. ${Date.now() < FOUNDING_END ? "Yearly plans get 20% off your first year with code <b>FOUNDING20</b> (filled in for you) until 31 January." : ""} Payment is handled by Stripe, and Premium switches on as soon as the payment goes through (use the same email as your Crease account). Cancel any time.</p>`);
 }
 
 // ---------- coach accounts ----------
