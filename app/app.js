@@ -139,7 +139,7 @@ function render() {
     ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}
   </div></nav>`;
   maybeShowWelcome();
-  if (S.tab === "me") { notifCard().catch(() => {}); stravaCard().catch(() => {}); parentCard().catch(() => {}); }
+  if (S.tab === "me") { notifCard().catch(() => {}); stravaCard().catch(() => {}); parentCard().catch(() => {}); familyCard().catch(() => {}); }
   if (S.tab === "home") setTimeout(loadParty, 450);
   if ($("gday")) $("gday").onchange = (ev) => { setPref("gameday", ev.target.value); render(); };
 }
@@ -966,6 +966,7 @@ function me() {
   <div class="card"><h2>Add Crease to your home screen</h2><p class="soft" style="margin:0">iPhone: tap Share, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
   ${S.isAdmin ? `<div class="card" style="border:2px solid var(--lime)"><h2 style="color:var(--lime)">⭐ Founding member</h2><p class="soft" style="margin:0">You joined early, so everything in Crease is free for you: AI analysis, speed checks, pitch maps and whatever comes next. Thanks for being one of the first.</p></div>` : ""}
   <div class="card" id="notifcard"><h2>Reminders</h2><p class="muted" style="margin:0">Loading…</p></div>
+  <div id="familycard"></div>
   <div id="parentcard"></div>
   <div id="stravacard"></div>
   <div class="card"><h2>Your privacy</h2><p class="soft" style="margin:0 0 14px">Your check-ins, sleep and diary are private to you. Nobody else can see them.</p>
@@ -1940,7 +1941,17 @@ function workoutSheet(v) {
   document.querySelectorAll("[data-ex]").forEach((x) => x.addEventListener("change", () => {
     if (x.value === "") return; const i = x.dataset.ex, card = document.querySelector(`[data-wex="${i}"]`), ins = [...card.querySelectorAll(`[data-ex="${i}"]`)];
     const left = ins.filter((y) => y.value === "").length, j = +x.dataset.set;
-    if (left > 0) startRest(+card.dataset.rest, `Rest, then set ${j + 2}`);
+    // Beat the top of the rep range? Bump the next set by 2.5 kg straight away.
+    let bump = "";
+    if (card.dataset.w === "1" && Number(x.value) > +card.dataset.hi && j + 1 < ins.length) {
+      const kIn = card.querySelector(`[data-setkg="${i}"][data-set="${j}"]`), kNow = kIn ? Number(kIn.value) : 0;
+      if (kNow > 0) {
+        const up = kNow + 2.5;
+        card.querySelectorAll(`[data-setkg="${i}"]`).forEach((y) => { if (+y.dataset.set > j && (y.value === "" || y.dataset.auto === "1" || Number(y.value) <= kNow)) { y.value = up; y.dataset.auto = "1"; } });
+        bump = `💪 ${x.value} reps! Set ${j + 2}: go up to ${up} kg`; check(i);
+      }
+    }
+    if (left > 0) startRest(+card.dataset.rest, bump || `Rest, then set ${j + 2}`);
     else { const nextCard = document.querySelector(`[data-wex="${+i + 1}"]`); if (nextCard) startRest(Math.min(+card.dataset.rest || 60, 90), "Rest, then the next exercise"); else stopRest(); }
   }));
   // Typing a weight fills the empty sets after it, so they only change what's different.
@@ -2132,6 +2143,7 @@ const PAY = {
   pro_y: "https://buy.stripe.com/9B6bJ01FjeCZ41T3Zj57W01",
   prem_m: "https://buy.stripe.com/4gM9AS0BfdyV1TLbrL57W02",
   prem_y: "https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03",
+  family: "https://buy.stripe.com/14A4gy4Rv9iF8i98fz57W06",
 };
 // The account id rides along so a payment can be matched to the right player.
 const FOUNDING_END = Date.parse("2027-02-01T00:00:00+10:00");
@@ -2289,6 +2301,8 @@ function premiumSheet(why) {
   ${b("prem_m", "Premium monthly", "A$19.99", 1)}${b("prem_y", "Premium yearly", Date.now() < FOUNDING_END ? "A$119.20 first year (usually A$149)" : "A$149")}
   <p class="soft" style="margin:16px 0 0;font-size:14px">Just want the gym plans, game-day primer and pitch map? Pro:</p>
   ${b("pro_m", "Pro monthly", "A$9.99")}${b("pro_y", "Pro yearly", Date.now() < FOUNDING_END ? "A$63.20 first year (usually A$79)" : "A$79")}
+  <p class="soft" style="margin:16px 0 0;font-size:14px">Two or more cricketers at home? Family: Premium for up to 4 players.</p>
+  ${b("family", "Family yearly", "A$249 (up to 4 players)")}
   <p class="note" style="margin-top:14px">Under 18? Ask a parent to pay. ${Date.now() < FOUNDING_END ? "Yearly plans get 20% off your first year with code <b>FOUNDING20</b> (filled in for you) until 31 January." : ""} Payment is handled by Stripe, and Premium switches on as soon as the payment goes through (use the same email as your Crease account). Cancel any time.</p>`);
 }
 
@@ -3412,6 +3426,19 @@ async function notifCard() {
 
 // ---------- Strava: runs, rides and swims flow into the diary ----------
 // Parent view: a private, read-only link for mum or dad (workload and injury risk only).
+// Family plan: shown only to the person who paid for it. They add up to 4 players by email.
+async function familyCard() {
+  const el = $("familycard"); if (!el || !Store.myFamily) return;
+  let f = null; try { f = await Store.myFamily(); } catch (x) {}
+  if (!f) { el.innerHTML = ""; return; }
+  const list = f.members || [];
+  el.innerHTML = `<div class="card"><h2>👨‍👩‍👦 Family plan</h2><p class="soft" style="margin:0 0 10px">Add up to ${f.max} players. Each gets Premium as soon as they sign in to Crease with that email.</p>
+  ${list.map((m) => `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--s2)"><span style="flex:1;overflow-wrap:anywhere">${esc(m)}</span><button class="x" data-famdel="${esc(m)}" aria-label="Remove ${esc(m)}">×</button></div>`).join("")}
+  ${list.length < f.max ? `<div style="display:flex;gap:8px;margin-top:10px"><input id="famemail" type="email" inputmode="email" autocomplete="off" placeholder="Player's email" style="flex:1"><button class="btn" id="famadd" style="width:auto;min-width:80px">Add</button></div>` : `<p class="muted" style="margin:10px 0 0;font-size:14px">All ${f.max} spots used. Remove one to swap a player.</p>`}
+  <p class="muted" style="margin:8px 0 0;font-size:13px">${list.length} of ${f.max} added</p></div>`;
+  if ($("famadd")) $("famadd").onclick = async () => { const v = $("famemail").value.trim(); if (!v) return toast("Type their email first"); try { await Store.addFamily(v); toast("Added. They get Premium when they sign in."); familyCard(); } catch (x) { toast(x.message || "Couldn't add. Try again."); } };
+  el.querySelectorAll("[data-famdel]").forEach((b) => (b.onclick = async () => { try { await Store.removeFamily(b.dataset.famdel); toast("Removed"); familyCard(); } catch (x) { toast("Couldn't remove. Try again."); } }));
+}
 async function parentCard() {
   const el = $("parentcard"); if (!el || (S.profile && S.profile.role === "coach")) return;
   let tok = null; try { tok = await Store.parentLink(); } catch (x) {}

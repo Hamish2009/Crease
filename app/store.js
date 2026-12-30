@@ -161,6 +161,10 @@ window.Store = (() => {
     if (!live) { const d = demo(); d.profile = { ...d.profile, analyses_used: n }; save(d); return; }
     const { error } = await sb.from("profiles").update({ analyses_used: n }).eq("id", id); fail(error);
   }
+  // Family plan: the payer adds up to 4 players by email (see supabase/family.sql).
+  async function myFamily() { if (!live) return null; const { data, error } = await sb.rpc("my_family"); if (error) return null; return data; }
+  async function addFamily(email) { const { data, error } = await sb.rpc("add_family_member", { p_email: email }); fail(error); return data; }
+  async function removeFamily(email) { const { data, error } = await sb.rpc("remove_family_member", { p_email: email }); fail(error); return data; }
   // Admins and founding members get everything free.
   async function unlimited() {
     if (!live) return false;
@@ -354,5 +358,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, deleteSpeed, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad, coachSessions, saveCoachSession, pushSessionNote, deleteCoachSession, sessionFeedback, saveFeedback };
+  return { live, myFamily, addFamily, removeFamily, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, deleteSpeed, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad, coachSessions, saveCoachSession, pushSessionNote, deleteCoachSession, sessionFeedback, saveFeedback };
 })();

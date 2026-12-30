@@ -129,6 +129,7 @@ footer a{color:var(--mut)}
 <label class="plan-option" data-plan="free"><input type="radio" name="plan" value="free"><strong>Free</strong><span>Start at no cost</span></label>
 <label class="plan-option" data-plan="pro"><input type="radio" name="plan" value="pro"><strong>Pro</strong><span>Tools for training</span></label>
 <label class="plan-option" data-plan="premium"><input type="radio" name="plan" value="premium" checked><strong>Premium</strong><span>All player features</span><span class="popular">Most popular</span></label>
+<label class="plan-option" data-plan="family"><input type="radio" name="plan" value="family"><strong>Family</strong><span>Up to 4 players</span></label>
 <label class="plan-option" data-plan="club"><input type="radio" name="plan" value="club"><strong>Club</strong><span>For teams and coaches</span></label>
 </fieldset>
 <div class="billing-toggle" id="billing-toggle" role="group" aria-label="Billing frequency">
@@ -186,11 +187,12 @@ footer a{color:var(--mut)}
 <script src="../data.js?v=10"></script>
 <script>
 const END=Date.parse('2027-01-31T23:59:59+10:00');
-const BUY={pro:['https://buy.stripe.com/00weVces552p0PHdzT57W00','https://buy.stripe.com/9B6bJ01FjeCZ41T3Zj57W01'],premium:['https://buy.stripe.com/4gM9AS0BfdyV1TLbrL57W02','https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03']};
+const BUY={pro:['https://buy.stripe.com/00weVces552p0PHdzT57W00','https://buy.stripe.com/9B6bJ01FjeCZ41T3Zj57W01'],premium:['https://buy.stripe.com/4gM9AS0BfdyV1TLbrL57W02','https://buy.stripe.com/14A6oG2JndyVgOF3Zj57W03'],family:'https://buy.stripe.com/14A4gy4Rv9iF8i98fz57W06'};
 const PLANS={
 free:{name:'Free',description:'Free forever. A solid foundation for training.',features:['Training diary and daily check-ins','Bowling load and overs limit','Injury-risk warnings','Parent view link']},
 pro:{name:'Pro',description:'More tools to plan training and prepare for game day.',features:['Everything in Free','Gym plans for every phase of the season','Game-day primer and meal plan','Live pitch map at nets','Bowling plans and field settings']},
 premium:{name:'Premium',description:'Advanced analysis and speed checks for a deeper view of progress.',features:['Everything in Pro','Unlimited AI analysis and speed checks','Biomechanics at release','3D replay of your action','DRS-style LBW reviews','Then vs now and Season Wrapped']},
+family:{name:'Family',description:'Premium for up to 4 players in one family, on one yearly payment.',features:['Everything in Premium, for up to 4 players','One payment, one account to manage','Add or swap players any time in the app','A$62.25 a player per year with 4 players']},
 club:{name:'Club',description:'Bring Premium tools to your teams, with coaches’ squad features.',features:['Premium for every player','Squads, team sheets and scorecards','Weekly game plans','Squad load at a glance','Messages to players and parents']}
 };
 let content=window.Crease?{...Crease.DEFAULT_CONTENT}:{pro_price:9.99,pro_yearly_price:79,monthly_price:19.99,yearly_price:149,club_price:700};
@@ -207,18 +209,19 @@ function renderPlan(){
 const key=document.querySelector('#plan-select input:checked').value,plan=PLANS[key],offerAvailable=(key==='pro'||key==='premium')&&Date.now()<END,discounted=offerAvailable&&period==='yearly',yearlyPrice=key==='pro'?Number(content.pro_yearly_price):Number(content.yearly_price),displayPrice=discounted?Math.round(yearlyPrice*80)/100:yearlyPrice;
 const price=document.getElementById('plan-price'),priceNote=document.getElementById('plan-price-note'),description=document.getElementById('plan-description'),actions=document.getElementById('plan-actions'),features=document.getElementById('plan-features');
 document.getElementById('offer-title').textContent=discounted?'Founding offer · 20% off your first year':offerAvailable?'Founding offer ends 31 January':'Your selected Crease plan';
-document.getElementById('billing-toggle').hidden=key==='free'||key==='club';
+document.getElementById('billing-toggle').hidden=key==='free'||key==='club'||key==='family';
 document.querySelectorAll('.billing-toggle button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.period===period)));
 document.querySelector('.timer').hidden=!offerAvailable;
 document.getElementById('plan-info-title').textContent=plan.name;
-price.textContent=key==='free'?'A$0':key==='pro'?'A$'+money(period==='yearly'?displayPrice:content.pro_price)+(period==='yearly'?' / year':' / month'):key==='premium'?'A$'+money(period==='yearly'?displayPrice:content.monthly_price)+(period==='yearly'?' / year':' / month'):'From A$400 / season';
-priceNote.textContent=discounted?'First year with FOUNDING20 (usually A$'+money(yearlyPrice)+' / year)':offerAvailable?'The 20% founding discount is available on yearly billing.':key==='pro'&&period==='yearly'?'Billed yearly.':key==='pro'?'Also A$'+money(content.pro_yearly_price)+' / year':key==='premium'&&period==='yearly'?'Billed yearly.':key==='premium'?'Also A$'+money(content.yearly_price)+' / year':key==='club'?'A$400, A$'+money(content.club_price)+' or A$1,200, depending on club size. Founding clubs get their first month free and 20% off.':plan.description;
+price.textContent=key==='free'?'A$0':key==='pro'?'A$'+money(period==='yearly'?displayPrice:content.pro_price)+(period==='yearly'?' / year':' / month'):key==='premium'?'A$'+money(period==='yearly'?displayPrice:content.monthly_price)+(period==='yearly'?' / year':' / month'):key==='family'?'A$'+money(content.family_price||249)+' / year':'From A$400 / season';
+priceNote.textContent=discounted?'First year with FOUNDING20 (usually A$'+money(yearlyPrice)+' / year)':offerAvailable?'The 20% founding discount is available on yearly billing.':key==='pro'&&period==='yearly'?'Billed yearly.':key==='pro'?'Also A$'+money(content.pro_yearly_price)+' / year':key==='premium'&&period==='yearly'?'Billed yearly.':key==='premium'?'Also A$'+money(content.yearly_price)+' / year':key==='family'?'Billed yearly. Premium for up to 4 players.':key==='club'?'A$400, A$'+money(content.club_price)+' or A$1,200, depending on club size. Founding clubs get their first month free and 20% off.':plan.description;
 description.textContent=plan.description;
 features.replaceChildren(...plan.features.map(text=>{const li=document.createElement('li');li.textContent=text;return li}));
 actions.replaceChildren();
 if(key==='free')addAction('Start free','../app/');
 if(key==='pro')addAction('Checkout '+period,BUY.pro[period==='monthly'?0:1]+(discounted?'?prefilled_promo_code=founding20':''),true);
 if(key==='premium')addAction('Checkout '+period,BUY.premium[period==='monthly'?0:1]+(discounted?'?prefilled_promo_code=founding20':''),true);
+if(key==='family')addAction('Checkout family',BUY.family,true);
 if(key==='club')addAction('Enquire about Club','mailto:hello@creasecricket.app?subject=Crease%20Club%20plans');
 document.getElementById('deadline').textContent=offerAvailable?'Offer ends 31 January 2027. Secure checkout by Stripe. Cancel any time.':key==='club'?'Contact us to find the right option for your club.':'Secure checkout by Stripe for paid plans. Cancel any time.';
 const comparisonName=document.getElementById('comparison-crease-name');
@@ -242,6 +245,11 @@ comparisonPrice.textContent=period==='yearly'?(discounted?'A$'+money(displayPric
 comparisonAnalysis.textContent='Unlimited AI analysis and speed checks';
 comparisonTeams.textContent='Player, family and coach features in one plan';
 comparisonOtherPrice.textContent='Several separate subscriptions or hardware fees may apply';
+}else if(key==='family'){
+comparisonPrice.textContent='A$'+money(content.family_price||249)+' / year for up to 4 players';
+comparisonAnalysis.textContent='Unlimited AI analysis and speed checks for every player';
+comparisonTeams.textContent='Player, family and coach features for the whole family';
+comparisonOtherPrice.textContent='Most apps charge per player';
 }else{
 comparisonPrice.textContent='A$400 to A$1,200 / season';
 comparisonAnalysis.textContent='Premium analysis for every player';
@@ -251,6 +259,7 @@ comparisonOtherPrice.textContent='Team, scoring and coaching plans are usually p
 }
 document.getElementById('plan-select').addEventListener('change',renderPlan);
 document.getElementById('billing-toggle').addEventListener('click',event=>{const button=event.target.closest('[data-period]');if(button){period=button.dataset.period;renderPlan()}});
+{const q=new URLSearchParams(location.search).get('plan');const r=q&&document.querySelector('#plan-select input[value="'+q.replace(/[^a-z]/g,'')+'"]');if(r)r.checked=true;}
 renderPlan();
 if(window.Crease)Crease.getContent().then(value=>{content=value;renderPlan()}).catch(error=>console.error('Could not load current Crease plan prices.',error));
 if(window.Crease){

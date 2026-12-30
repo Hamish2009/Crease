@@ -22,10 +22,11 @@ async function verify(raw: string, header: string): Promise<boolean> {
   return sigs.some((s) => s.length === hex.length && [...s].every((c, i) => c === hex[i]));
 }
 
-// Prices (AUD cents, before any code): Premium 1999/mo or 14900/yr, Pro 999/mo or 7900/yr, Club 40000 one-off.
+// Prices (AUD cents, before any code): Premium 1999/mo or 14900/yr, Pro 999/mo or 7900/yr, Family 24900/yr (up to 4 players), Club 40000 one-off.
 function planOf(sub: number, mode: string): [string, string] {
   if (sub === 1999) return ["premium", "monthly"]; if (sub === 14900) return ["premium", "yearly"];
   if (sub === 999) return ["pro", "monthly"]; if (sub === 7900) return ["pro", "yearly"];
+  if (sub === 24900) return ["family", "yearly"];
   if (sub === 40000) return ["club", "one-off"];
   return ["other", mode === "subscription" ? "subscription" : "one-off"];
 }
@@ -43,7 +44,7 @@ async function sendMail(to: string, subject: string, text: string, html?: string
   } catch (e) { console.error("Resend failed", e); }
 }
 function unlockedEmail(email: string, plan: string, name: string | null) {
-  const P = plan === "pro" ? "Pro" : "Premium", hi = name ? `Hi ${name.split(" ")[0]},` : "Hi,";
+  const P = plan === "pro" ? "Pro" : plan === "family" ? "Family" : "Premium", hi = name ? `Hi ${name.split(" ")[0]},` : "Hi,";
   const url = "https://creasecricket.app/app/";
   const text = `${hi}
 
@@ -56,7 +57,7 @@ To use it:
 
 Tip: add Crease to your home screen so it opens like an app (Share, then Add to Home Screen on iPhone).
 
-If you paid for your son or daughter, they should sign in with this same email, or just reply and tell me the email they use and I'll switch it over.
+${plan === "family" ? "Family plan: once you're signed in, go to Me, then Family plan, and add up to 4 players' emails. Each of them gets Premium as soon as they sign in with that email." : "If you paid for your son or daughter, they should sign in with this same email, or just reply and tell me the email they use and I'll switch it over."}
 
 Any trouble, reply to this email and I'll sort it.
 
@@ -68,7 +69,7 @@ Crease`;
 <li>Sign in, or create your account, with this email: <b>${email}</b></li><li>${P} switches on by itself as soon as you're signed in.</li></ol>
 <p><a href="${url}" style="display:inline-block;background:#C8F031;color:#111;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:999px">Open Crease</a></p>
 <p style="color:#555;font-size:14px">Tip: add Crease to your home screen so it opens like an app (Share, then Add to Home Screen on iPhone).</p>
-<p>If you paid for your son or daughter, they should sign in with this same email, or just reply and tell me the email they use and I'll switch it over.</p>
+<p>${plan === "family" ? "<b>Family plan:</b> once you're signed in, go to <b>Me</b>, then <b>Family plan</b>, and add up to 4 players' emails. Each of them gets Premium as soon as they sign in with that email." : "If you paid for your son or daughter, they should sign in with this same email, or just reply and tell me the email they use and I'll switch it over."}</p>
 <p>Any trouble, reply to this email and I'll sort it.</p><p>Hamish<br>Crease</p></div>`;
   return { text, html };
 }
@@ -93,9 +94,9 @@ Deno.serve(async (req) => {
       if (uid) { const { data } = await db.from("profiles").select("id").eq("id", uid).maybeSingle(); if (data) row.user_id = uid; }
       const { data: seen } = await db.from("purchases").select("id").eq("id", o.id).maybeSingle();
       const { error } = await db.from("purchases").upsert(row, { onConflict: "id" }); if (error) throw error;
-      if (!seen && row.email && (plan === "premium" || plan === "pro")) {
+      if (!seen && row.email && (plan === "premium" || plan === "pro" || plan === "family")) {
         const m = unlockedEmail(esc(row.email), plan, row.name ? esc(row.name) : null);
-        await sendMail(row.email, `You're in: how to open Crease ${plan === "pro" ? "Pro" : "Premium"}`, m.text, m.html);
+        await sendMail(row.email, `You're in: how to open Crease ${plan === "pro" ? "Pro" : plan === "family" ? "Family" : "Premium"}`, m.text, m.html);
       }
       if (!seen) await sendMail(NOTIFY_EMAIL, `New Crease sale: ${plan} ${billing}, A$${(row.amount_cents / 100).toFixed(2)}`,
         `${row.name ?? "Someone"} (${row.email ?? "no email"}) just bought ${plan} ${billing} for A$${(row.amount_cents / 100).toFixed(2)}.`);
