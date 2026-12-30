@@ -1125,7 +1125,37 @@ async function syncSkillsPush() {
   } catch (x) {}
 }
 // After onboarding: ask once which skill they want to get better at; on a skills day, open their drills once.
+// After their game: ask how many overs they bowled, so the game counts toward their load without a full log.
+// Shows from 3pm on game day, or the next day, until they answer or say they didn't play.
+function gameOversPrompt() {
+  if (!S.user || !S.profile || S.profile.role === "coach" || S.onboardingOpen || $("sheet").hidden === false) return false;
+  if (["batter", "keeper"].includes(S.profile.skill)) return false; // only bowlers get asked
+  const gd = gameDay(), td = (new Date().getDay() + 6) % 7, h = new Date().getHours();
+  let day = null;
+  if (td === gd && h >= 15) day = today(); else if ((gd + 1) % 7 === td) day = addDays(today(), -1);
+  if (!day || pref("gameAsked", "") === day) return false;
+  if (S.sessions.some((x) => x.day === day && x.kind === "match")) return false;
+  let ov = 0;
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">🏏 How was the game?</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 14px">How many overs did you bowl ${day === today() ? "today" : "yesterday"}? It goes straight into your bowling load.</p>
+  <div style="display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 18px">
+    <button type="button" class="chip" id="gom" aria-label="One less over" style="width:64px;height:64px;font-size:30px;justify-content:center">−</button>
+    <div style="text-align:center;min-width:110px"><b id="gov" style="font-size:64px;line-height:1">0</b><div class="soft">overs</div></div>
+    <button type="button" class="chip" id="gop" aria-label="One more over" style="width:64px;height:64px;font-size:30px;justify-content:center">+</button></div>
+  <button class="btn" id="gosave">Save</button>
+  <div style="display:flex;justify-content:center;gap:14px;margin-top:10px"><button type="button" class="link" id="gobat" style="min-height:44px">I didn't bowl</button><button type="button" class="link" id="gonone" style="min-height:44px;color:var(--soft)">No game this week</button></div>`);
+  const show = () => { $("gov").textContent = ov; };
+  $("gom").onclick = () => { ov = Math.max(0, ov - 1); show(); }; $("gop").onclick = () => { ov = Math.min(30, ov + 1); show(); };
+  const done = async (overs) => {
+    setPref("gameAsked", day);
+    if (overs !== null) { try { await Store.addSession({ day, kind: "match", minutes: null, overs, effort: null, went_well: overs ? `Game: ${overs} overs` : "Game: didn't bowl" }); S.sessions = await Store.sessions(addDays(today(), -120)); } catch (x) { toast("Couldn't save. Try again."); return; } }
+    closeSheet(); render(); toast(overs ? `Saved: ${overs} overs from the game` : overs === 0 ? "Saved. Nice work today" : "No worries");
+  };
+  $("gosave").onclick = () => done(ov); $("gobat").onclick = () => done(0); $("gonone").onclick = () => done(null);
+  return true;
+}
 function skillsHooks() {
+  if (gameOversPrompt()) return;
   if (!S.user || !S.profile || S.profile.role === "coach" || S.isAdmin === false || S.onboardingOpen || $("sheet").hidden === false) return;
   if (pref("onboardingDone-" + S.user.id, "") !== "1") return;
   const td = (new Date().getDay() + 6) % 7, isSkills = planKeys().length && (weekDays()[td] || {}).kind === "skills";
