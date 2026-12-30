@@ -1208,18 +1208,29 @@ function roadKind(t) {
   return "team";
 }
 const ROAD = {
-  wickets: { skill: "yorkers", e: "🎯", focus: ["Hit your length 4 balls in 6 at nets (lengths drill)", "One wicket ball you trust: yorker or the one that moves", "Build overs safely so you're fresh to bowl long spells"] },
-  runs: { skill: "batting", e: "🏏", focus: ["Bat time: survive the first 20 balls in every net", "Know your scoring areas and rotate the strike", "Fitness to bat long: legs and running between wickets"] },
-  pace: { skill: "pace", e: "⚡", focus: ["Power in the gym: jumps and strength, twice a week", "Run-up rhythm and a strong front-leg brace", "Speed check every 2 weeks to track it"] },
-  field: { skill: "fielding", e: "🧤", focus: ["Catching every session: 30 catches, both hands", "Quick feet and a flat, hard throw", "Fitness so you stay sharp all day"] },
-  team: { skill: "all", e: "⭐", focus: ["Be the most consistent at training: never miss a session", "One clear strength coaches notice (your stock ball or shot)", "Fit and fresh: build your overs and gym steadily"] },
+  wickets: { aims: ["Built to bowl longer spells without fading", "Stronger legs and core for your run-up", "Fresh on game day, inside your limit"], skill: "yorkers", e: "🎯", focus: ["Hit your length 4 balls in 6 at nets (lengths drill)", "One wicket ball you trust: yorker or the one that moves", "Build overs safely so you're fresh to bowl long spells"] },
+  runs: { aims: ["Fitter to bat longer innings", "Quicker running between wickets", "More power from stronger legs and core"], skill: "batting", e: "🏏", focus: ["Bat time: survive the first 20 balls in every net", "Know your scoring areas and rotate the strike", "Fitness to bat long: legs and running between wickets"] },
+  pace: { aims: ["More power through the crease", "A stronger front-leg brace", "Your speed tracked every 2 weeks"], skill: "pace", e: "⚡", focus: ["Power in the gym: jumps and strength, twice a week", "Run-up rhythm and a strong front-leg brace", "Speed check every 2 weeks to track it"] },
+  field: { aims: ["Safer hands, both sides", "Faster across the ground", "Sharp from the first over to the last"], skill: "fielding", e: "🧤", focus: ["Catching every session: 30 catches, both hands", "Quick feet and a flat, hard throw", "Fitness so you stay sharp all day"] },
+  team: { aims: ["Fitter and stronger than when you started", "Training coaches notice", "Fresh and on the park when selection comes"], skill: "all", e: "⭐", focus: ["Be the most consistent at training: never miss a session", "One clear strength coaches notice (your stock ball or shot)", "Fit and fresh: build your overs and gym steadily"] },
 };
+// Road to your first game: a countdown, and what the plan is doing at each stage.
+function firstMatch() { const d = pref("firstMatch", ""); return /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today() ? d : ""; }
+function matchStage(d) {
+  const n = Math.round((Date.parse(d) - Date.parse(today())) / 864e5);
+  if (n <= 0) return { n, e: "🏏", t: "Game day! Do your primer and enjoy it." };
+  if (n <= 3) return { n, e: "🧊", t: "Freshen up: light sessions and good sleep, so you're sharp on the day." };
+  if (n <= 14) return { n, e: "🎯", t: "Sharpen up: match-like nets and skills, gym kept short and fast." };
+  return { n, e: "📈", t: "Build: overs and gym going up steadily, inside your limit." };
+}
+function firstMatchLine() { const d = firstMatch(); if (!d) return ""; const m = matchStage(d);
+  return `<div style="margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--s2)"><b>${m.e} ${m.n <= 0 ? "First game today" : `First game in ${m.n} day${m.n === 1 ? "" : "s"}`}</b> · ${esc(nice(d))}<br><span class="soft" style="font-size:14px">${esc(m.t)}</span></div>`; }
 function road() { try { const r = JSON.parse(pref("roadGoal", "null")); return r && r.text ? r : null; } catch (e) { return null; } }
 function roadPlan(text, lvl) {
   const kind = roadKind(text), R = ROAD[kind];
   let days = 2; try { const m = JSON.parse(pref("myplan", "null")); if (m && m.days) days = m.days; } catch (e) {}
   const lv = LEVELS.find((l) => l[0] === lvl), up = LEVELS.find((l) => l[0] === NEXT_LEVEL[lvl]);
-  return { kind, e: R.e, skill: R.skill, focus: R.focus, days, gym: days * 8, skills: 8, checkins: 40, lvl: lv ? lv[2] : "", up: up ? up[2] : "" };
+  return { kind, e: R.e, skill: R.skill, focus: R.focus, aims: R.aims, days, gym: days * 8, skills: 8, checkins: 40, lvl: lv ? lv[2] : "", up: up ? up[2] : "" };
 }
 function roadPlanHTML(text, lvl) {
   const P = roadPlan(text, lvl), pb = num(S.profile && S.profile.speed_pb);
@@ -1230,6 +1241,7 @@ function roadPlanHTML(text, lvl) {
   ${li("🏋️", `<b>${P.gym} gym sessions</b> (${P.days} a week)`)}${li("🎯", `<b>${P.skills} skills sessions</b> on what gets you there`)}${li("📈", "Your overs built up safely, inside your limit")}${li("✅", `<b>${P.checkins} check-ins</b>, so Crease knows when to push and when to rest`)}
   ${pb ? li("⚡", `Speed now: <b>${Math.round(pb)} km/h</b>. Target: <b>${Math.round(pb) + 3} km/h</b>`) : P.kind === "pace" ? li("⚡", "Do a speed check in week 1 to set your number") : ""}
   <p class="mpk" style="margin:12px 0 0">WHAT TO WORK ON</p>${P.focus.map((f) => li("•", esc(f))).join("")}
+  <p class="mpk" style="margin:12px 0 0">WHERE YOU'RE AIMING IN 8 WEEKS</p>${P.aims.map((f) => li("🏁", esc(f))).join("")}${firstMatchLine()}
   <p class="muted" style="margin:10px 0 0;font-size:13px">Your ready meter fills as you stick to the plan. It's a target, not a promise: the work is up to you.</p></div>`;
 }
 async function saveRoad(text, lvl) {
@@ -1262,6 +1274,7 @@ function roadCard() {
   <div style="height:14px;border-radius:7px;background:var(--s2);overflow:hidden"><div style="height:100%;width:${m.score}%;background:${col};border-radius:7px"></div></div>
   <p class="soft" style="margin:8px 0 0;font-size:14px"><b style="color:${col}">${m.score}% ready</b> · ${m.gym} gym · ${m.skills} cricket sessions · ${m.ck} check-ins so far</p>
   <p style="margin:10px 0 0;font-size:14px">This week: ${esc(m.P.focus[(m.week - 1) % m.P.focus.length])}</p>
+  ${firstMatchLine()}
   <div style="display:flex;gap:8px;margin-top:12px"><button class="btn ghost" data-act="roadplan" style="min-height:44px">See my plan</button><button class="btn ghost" data-act="roadshare" style="min-height:44px">📤 Share</button></div></div>`;
 }
 function roadSheet() {
@@ -1270,11 +1283,12 @@ function roadSheet() {
   <p class="soft" style="margin:0 0 10px">What do you want to do this season? Write it your way.</p>
   <input id="rdtext" maxlength="80" placeholder="e.g. Take my first 5-for" value="${esc(r ? r.text : "")}" style="width:100%">
   <div class="chips" style="margin:10px 0">${ROAD_PICKS.map((g) => `<button type="button" class="chip" data-rdpick="${esc(g)}">${esc(g)}</button>`).join("")}</div>
+  <label class="f" style="margin:6px 0 10px">When's your first game? (optional)<input id="rdmatch" type="date" min="${today()}" value="${esc(firstMatch())}"></label>
   <div id="rdplan"></div><button class="btn" id="rdsave" style="margin-top:14px">Start my 8 weeks</button>`);
   const upd = () => { const t = $("rdtext").value.trim(); $("rdplan").innerHTML = t ? roadPlanHTML(t, lvl) : ""; };
   document.querySelectorAll("[data-rdpick]").forEach((b) => (b.onclick = () => { $("rdtext").value = b.dataset.rdpick; upd(); }));
-  $("rdtext").oninput = upd; upd();
-  $("rdsave").onclick = async () => { const t = $("rdtext").value.trim(); if (!t) return toast("Write your goal first"); await saveRoad(t, lvl); closeSheet(); render(); toast("Your 8 weeks start today. Let's go."); };
+  $("rdtext").oninput = upd; $("rdmatch").onchange = () => { setPref("firstMatch", $("rdmatch").value || ""); upd(); }; upd();
+  $("rdsave").onclick = async () => { const t = $("rdtext").value.trim(); if (!t) return toast("Write your goal first"); setPref("firstMatch", $("rdmatch").value || ""); await saveRoad(t, lvl); closeSheet(); render(); toast("Your 8 weeks start today. Let's go."); };
 }
 function roadPlanSheet() { const r = road(); if (!r) return roadSheet(); openSheet(`<div class="sheet-head"><h2>My plan</h2><button class="x" data-close aria-label="Close">×</button></div>${roadPlanHTML(r.text, r.lvl)}`); }
 function roadShare() { const r = road(); if (!r) return; const m = roadMeter(r); shareMilestone({ e: m.P.e, t: `Road to: ${r.text}`, d: `Week ${m.week} of 8 · ${m.score}% ready` }); }
@@ -4815,7 +4829,7 @@ function welcomeSheet() {
       { key: "goal", html: q("What's your biggest goal?", "This comes up most in your plan.") + MP_GOALS.map(([g, l]) => { const [e, ...w2] = l.split(" "); return tile("data-obgoal", g, e, w2.join(" "), "", st.goal === g); }).join("") },
       { key: "like", html: q("What gym training do you enjoy?", "Pick any. We'll build more of it in.") + tile("data-oblike", "weights", "🏋️", "Weights", "Squats, deadlifts, presses", st.like.includes("weights")) + tile("data-oblike", "body", "🤸", "Bodyweight", "Push-ups, lunges, core. No gym needed", st.like.includes("body")) + tile("data-oblike", "jumps", "🦘", "Jumps and sprints", "Fast and explosive", st.like.includes("jumps")) + tile("data-oblike", "mix", "🔀", "A bit of everything", "", st.like.includes("mix")) },
       { key: "dream", html: q("What's your big cricket goal?", "Write it your way. Crease builds your next 8 weeks around it.") +
-        `<input id="obdream" maxlength="80" placeholder="e.g. Take my first 5-for" style="width:100%;margin-bottom:10px"><div class="chips">${ROAD_PICKS.map((g) => `<button type="button" class="chip" data-obdream="${esc(g)}">${esc(g)}</button>`).join("")}</div>` },
+        `<input id="obdream" maxlength="80" placeholder="e.g. Take my first 5-for" style="width:100%;margin-bottom:10px"><label class="f" style="margin:0 0 12px">When's your first game? (optional)<input id="obmatch" type="date" min="${today()}"></label><div class="chips">${ROAD_PICKS.map((g) => `<button type="button" class="chip" data-obdream="${esc(g)}">${esc(g)}</button>`).join("")}</div>` },
       { key: "road", html: `<div id="obroad"></div>` },
     ]),
     { key: "home", html: q("Put Crease on your home screen", `Then it opens like a normal app${coach ? "" : " and can send you reminders"}. Here's how on ${hs.who === "computer" ? "your phone" : "your " + hs.who}:`) +
@@ -4839,7 +4853,7 @@ function welcomeSheet() {
   document.querySelectorAll("[data-obdream]").forEach((b) => (b.onclick = () => { $("obdream").value = b.dataset.obdream; document.querySelectorAll("[data-obdream]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   const w = wizWire(steps.map((x) => x.key), { skip: (k) => k === "home" && isStandalone(),
     check: (k) => (k === "goal" && !st.goal ? "Pick your biggest goal" : k === "dream" && !($("obdream").value || "").trim() ? "Write your goal, or tap one" : ""),
-    onStep: (k) => { if (k === "road" && $("obroad")) { const t = ($("obdream").value || "").trim(); $("obroad").innerHTML = roadPlanHTML(t, st.lvl || pref("cricketLevel", "")); saveRoad(t, st.lvl || pref("cricketLevel", "")); } } });
+    onStep: (k) => { if (k === "road" && $("obroad")) { if ($("obmatch")) setPref("firstMatch", $("obmatch").value || ""); const t = ($("obdream").value || "").trim(); $("obroad").innerHTML = roadPlanHTML(t, st.lvl || pref("cricketLevel", "")); saveRoad(t, st.lvl || pref("cricketLevel", "")); } } });
   if ($("obnotif")) $("obnotif").onclick = async () => {
     const b = $("obnotif"); b.disabled = true;
     try { await turnOnReminders(); b.textContent = "✅ Reminders on"; setTimeout(() => w.next(), 500); }
