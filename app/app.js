@@ -1431,7 +1431,7 @@ function gymView() {
     <div style="text-align:left;line-height:1.9;margin:0 auto 14px;max-width:320px">
       ✅ Plans: bowl faster, hit sixes, fitness, explosive power and more<br>
       ✅ Pick a few and they blend into your Crease Mix<br>
-      ✅ Season phases: preparatory, pre-comp, in season, transition<br>
+      ✅ Season phases: off-season, pre-comp, in season, transition<br>
       ✅ Your week planned around games and training nights<br>
       ✅ Elite primer the day before you play<br>
       ✅ Game-week meal plan<br>
@@ -4373,7 +4373,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "trainday") { const d = Number(t.dataset.v), cur = trainDays(); setPref("traindays", (cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d)).sort().join(",")); render(); }
   else if (a === "matchpremium") premiumSheet("Pro and Premium unlock the Match tab: the live pitch map, DRS reviews, nets chase, bowling plans and fields, plus AI analysis and speed checks.");
   else if (a === "gympremium3") premiumSheet("Premium unlocks the whole Gym: cricket gym plans, season phases, your week planned around games and training, the elite game primer, the meal plan, and exactly what to beat every session.");
-  else if (a === "gympremium2") premiumSheet("Premium plans your season: pick your phase (preparatory, pre-competition, competition or transition) and Crease lays out your week around game day, with an elite primer (flexibility, power and speed) the day before you play. It also unlocks the Explosive power plan.");
+  else if (a === "gympremium2") premiumSheet("Premium plans your season: pick your phase (off-season, pre-competition, competition or transition) and Crease lays out your week around game day, with an elite primer (flexibility, power and speed) the day before you play. It also unlocks the Explosive power plan.");
   else if (a === "phase") { if (S.isAdmin === false) return premiumSheet("Season phases are part of Premium. Crease changes your sets and sessions for each part of the season, and plans your week around game day."); const v = t.dataset.v; setPref("phase", v); render(); toast(GYM.PHASES[v].name + " phase"); }
   else if (a === "gympremium") premiumSheet("Free gets you one gym plan. Premium lets you combine plans (like Bowl faster + Anaerobic) and tells you exactly what to beat each session, based on last time.");
   else if (a === "streakinfo") { const k = streak(); openSheet(`<div class="top"><h1 style="font-size:26px">🔥 ${k.n}-day streak</h1><button class="x" data-close aria-label="Close" style="font-size:22px">×</button></div>

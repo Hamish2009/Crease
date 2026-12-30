@@ -252,7 +252,7 @@ window.GYM = (() => {
   };
   // Season phases (periodisation). Each one changes how much you do, not what you do.
   const PHASES = {
-    prep: { name: "Preparatory", short: "Prep", color: "#6EA8FF", when: "Off-season, 3+ months out",
+    prep: { name: "Off-season", short: "Off-season", color: "#6EA8FF", when: "3+ months before the season",
       blurb: "Build your base. Full sets, push the reps up week by week and get strong.", perWeek: 3,
       tip: "This is where you get fitter and stronger. Go up in reps or weight most weeks." },
     pre: { name: "Pre-competition", short: "Pre-comp", color: "#F5C451", when: "The 6 to 8 weeks before the season",
@@ -263,7 +263,7 @@ window.GYM = (() => {
       tip: "Stop a couple of reps before you're spent. No gym the day before a game." },
     trans: { name: "Transition", short: "Transition", color: "#B48CFF", when: "Straight after the season, 2 to 4 weeks",
       blurb: "Rest and recharge. Light sessions, play other sports and let niggles heal.", perWeek: 1,
-      tip: "Keep it light and fun. You'll come back fresher for the next preparatory phase." }
+      tip: "Keep it light and fun. You'll come back fresher for the next off-season." }
   };
   function adjust(ex, phase) { // returns the exercise as it should be done in this phase
     const [n, sets, lo, hi, unit, cue] = ex;
