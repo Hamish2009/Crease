@@ -1157,11 +1157,27 @@ function gameOversPrompt() {
 }
 function skillsHooks() {
   if (gameOversPrompt()) return;
+  if (weeklyUpsell()) return;
   if (!S.user || !S.profile || S.profile.role === "coach" || S.isAdmin === false || S.onboardingOpen || $("sheet").hidden === false) return;
   if (pref("onboardingDone-" + S.user.id, "") !== "1") return;
   const td = (new Date().getDay() + 6) % 7, isSkills = planKeys().length && (weekDays()[td] || {}).kind === "skills";
   if (!pref("skillAsked", "") && !pref("skillFocus", "")) { setPref("skillAsked", "1"); return skillPickSheet(); }
   if (isSkills && pref("skillShown", "") !== today()) { setPref("skillShown", today()); skillsSheet(currentSkill()); }
+}
+// Free players: once a week, the first time they open the app, show their week and what Premium would add.
+function weeklyUpsell() {
+  if (!S.user || !S.profile || S.profile.role === "coach" || S.isAdmin !== false || S.onboardingOpen || $("sheet").hidden === false) return false;
+  if (pref("onboardingDone-" + S.user.id, "") !== "1") return false;
+  const now = Date.now(), first = Number(pref("upsellFirst", 0)) || 0;
+  if (!first) { setPref("upsellFirst", String(now)); return false; }
+  const last = Number(pref("upsellLast", 0)) || first;
+  if (now - last < 7 * 864e5) return false;
+  setPref("upsellLast", String(now));
+  const t = new Date(), wk = []; for (let i = 0; i < 7; i++) { const d = new Date(t); d.setDate(t.getDate() - i); wk.push(d.toLocaleDateString("en-CA")); }
+  const ss = S.sessions.filter((x) => wk.includes(x.day)), ov = ss.reduce((n, x) => n + (Number(x.overs) || 0), 0);
+  const recap = ss.length ? `Your week: ${ss.length} session${ss.length === 1 ? "" : "s"}${ov ? ` and ${fmt(ov)} overs` : ""}. Nice work.` : "New week, fresh start.";
+  premiumSheet(`${recap} Want to get more out of it? Upgrade to Premium for your full gym plan, the Match tab, AI bowling analysis and speed checks.`);
+  return true;
 }
 function skillPickSheet() {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">🎯 What skill do you want to improve?</h2><button class="close" data-close aria-label="Close">×</button></div>
@@ -2116,9 +2132,9 @@ function premiumSheet(why) {
   const b = (k, label, price, hi) => `<a class="btn${hi ? "" : " ghost"}" href="${payUrl(k)}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;text-decoration:none"><span>${label}</span><span>${price}</span></a>`;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Go Premium</h2><button class="close" data-close aria-label="Close">×</button></div>
   <p class="soft">${why || "AI analysis is part of Premium."} Premium gives you unlimited AI analysis and speed checks, biomechanics, 3D replay and DRS reviews, plus all the gym plans with "beat last time" targets.</p>
-  ${b("prem_m", "Premium monthly", "A$19.99", 1)}${b("prem_y", "Premium yearly", "A$149")}
+  ${b("prem_m", "Premium monthly", "A$19.99", 1)}${b("prem_y", "Premium yearly", Date.now() < FOUNDING_END ? "A$119.20 first year (usually A$149)" : "A$149")}
   <p class="soft" style="margin:16px 0 0;font-size:14px">Just want the gym plans, game-day primer and pitch map? Pro:</p>
-  ${b("pro_m", "Pro monthly", "A$9.99")}${b("pro_y", "Pro yearly", "A$79")}
+  ${b("pro_m", "Pro monthly", "A$9.99")}${b("pro_y", "Pro yearly", Date.now() < FOUNDING_END ? "A$63.20 first year (usually A$79)" : "A$79")}
   <p class="note" style="margin-top:14px">Under 18? Ask a parent to pay. ${Date.now() < FOUNDING_END ? "Yearly plans get 20% off your first year with code <b>FOUNDING20</b> (filled in for you) until 31 January." : ""} Payment is handled by Stripe, and Premium switches on as soon as the payment goes through (use the same email as your Crease account). Cancel any time.</p>`);
 }
 
