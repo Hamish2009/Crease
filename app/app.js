@@ -572,6 +572,7 @@ function home() {
   </div>
   <button class="link" data-act="sharerings" style="display:block;margin:-8px auto 10px;min-height:32px;padding:0 10px;font-size:13px;font-weight:700;color:var(--soft)">📤 Share my rings</button>
   ${alert}
+  ${roadCard()}
   ${focusCard()}
   ${homeTiles()}
   <div class="card"><h2>This week</h2><div class="stats">
@@ -1181,6 +1182,89 @@ function weeklyUpsell() {
   premiumSheet(`${recap} Want to get more out of it? Upgrade to Premium for your full gym plan, the Match tab, AI bowling analysis and speed checks.`);
   return true;
 }
+// ---------- Road to my goal: the player's own goal, an 8-week plan built from it, and a ready meter ----------
+const ROAD_PICKS = ["Take my first 5-for", "Score my first 100", "Make the next team up", "Bowl my fastest ever"];
+const NEXT_LEVEL = { school: "club", club: "rep", rep: "seconds", seconds: "firsts" };
+function roadKind(t) {
+  t = String(t || "").toLowerCase();
+  if (/5.?for|five.?for|fifer|wicket|hat.?trick|bowl(ing)? (out|figures)/.test(t)) return "wickets";
+  if (/\b(100|50|hundred|fifty|ton|century|runs?|score|bat)/.test(t)) return "runs";
+  if (/fast|speed|km|quick|pace/.test(t)) return "pace";
+  if (/catch|field|keep/.test(t)) return "field";
+  if (/team|xi|11|rep|select|pick|grade|squad|district|state/.test(t)) return "team";
+  return "team";
+}
+const ROAD = {
+  wickets: { skill: "yorkers", e: "🎯", focus: ["Hit your length 4 balls in 6 at nets (lengths drill)", "One wicket ball you trust: yorker or the one that moves", "Build overs safely so you're fresh to bowl long spells"] },
+  runs: { skill: "batting", e: "🏏", focus: ["Bat time: survive the first 20 balls in every net", "Know your scoring areas and rotate the strike", "Fitness to bat long: legs and running between wickets"] },
+  pace: { skill: "pace", e: "⚡", focus: ["Power in the gym: jumps and strength, twice a week", "Run-up rhythm and a strong front-leg brace", "Speed check every 2 weeks to track it"] },
+  field: { skill: "fielding", e: "🧤", focus: ["Catching every session: 30 catches, both hands", "Quick feet and a flat, hard throw", "Fitness so you stay sharp all day"] },
+  team: { skill: "all", e: "⭐", focus: ["Be the most consistent at training: never miss a session", "One clear strength coaches notice (your stock ball or shot)", "Fit and fresh: build your overs and gym steadily"] },
+};
+function road() { try { const r = JSON.parse(pref("roadGoal", "null")); return r && r.text ? r : null; } catch (e) { return null; } }
+function roadPlan(text, lvl) {
+  const kind = roadKind(text), R = ROAD[kind];
+  let days = 2; try { const m = JSON.parse(pref("myplan", "null")); if (m && m.days) days = m.days; } catch (e) {}
+  const lv = LEVELS.find((l) => l[0] === lvl), up = LEVELS.find((l) => l[0] === NEXT_LEVEL[lvl]);
+  return { kind, e: R.e, skill: R.skill, focus: R.focus, days, gym: days * 8, skills: 8, checkins: 40, lvl: lv ? lv[2] : "", up: up ? up[2] : "" };
+}
+function roadPlanHTML(text, lvl) {
+  const P = roadPlan(text, lvl), pb = num(S.profile && S.profile.speed_pb);
+  const li = (e, t) => `<div style="display:flex;gap:12px;align-items:flex-start;padding:8px 0"><span style="font-size:22px;flex:none">${e}</span><span>${t}</span></div>`;
+  return `<div class="card" style="margin:0;border:2px solid var(--lime)"><p class="mpk" style="margin:0 0 4px">YOUR ROAD TO</p><h2 style="margin:0 0 8px;font-size:24px">${P.e} ${esc(text)}</h2>
+  ${P.up ? `<p class="soft" style="margin:0 0 6px">Now: <b>${esc(P.lvl)}</b> · Aim for the end of the season: <b>${esc(P.up)}</b></p>` : ""}
+  <p class="mpk" style="margin:12px 0 0">YOUR NEXT 8 WEEKS</p>
+  ${li("🏋️", `<b>${P.gym} gym sessions</b> (${P.days} a week)`)}${li("🎯", `<b>${P.skills} skills sessions</b> on what gets you there`)}${li("📈", "Your overs built up safely, inside your limit")}${li("✅", `<b>${P.checkins} check-ins</b>, so Crease knows when to push and when to rest`)}
+  ${pb ? li("⚡", `Speed now: <b>${Math.round(pb)} km/h</b>. Target: <b>${Math.round(pb) + 3} km/h</b>`) : P.kind === "pace" ? li("⚡", "Do a speed check in week 1 to set your number") : ""}
+  <p class="mpk" style="margin:12px 0 0">WHAT TO WORK ON</p>${P.focus.map((f) => li("•", esc(f))).join("")}
+  <p class="muted" style="margin:10px 0 0;font-size:13px">Your ready meter fills as you stick to the plan. It's a target, not a promise: the work is up to you.</p></div>`;
+}
+async function saveRoad(text, lvl) {
+  text = String(text || "").trim().slice(0, 80); if (!text) return;
+  const P = roadPlan(text, lvl);
+  setPref("roadGoal", JSON.stringify({ text, kind: P.kind, lvl: lvl || "", start: today(), weeks: 8 }));
+  if (!pref("skillFocus", "")) setPref("skillFocus", P.skill);
+  const list = (S.profile.goals || []).slice();
+  if (!list.some((g) => !g.done && g.text.toLowerCase() === text.toLowerCase())) { list.push({ text, when: "season", made: today(), done: false }); try { await Store.saveGoals(S.user.id, list); S.profile.goals = list; } catch (e) { /* goals table not ready: the road still works */ } }
+}
+// How well they've stuck to the plan so far (0 to 100): gym, skills and check-ins against what the plan asked for.
+function roadMeter(r) {
+  const P = roadPlan(r.text, r.lvl), days = Math.max(1, Math.min(56, Math.round((Date.parse(today()) - Date.parse(r.start)) / 864e5) + 1));
+  const since = (x) => x.day >= r.start;
+  const gym = S.sessions.filter((x) => since(x) && x.kind === "gym").length;
+  const skills = S.sessions.filter((x) => since(x) && (x.kind === "nets" || x.kind === "field" || x.kind === "match")).length;
+  const ck = S.checkins.filter(since).length;
+  const want = (n) => Math.max(1, n * days / 56);
+  const part = (got, n) => Math.min(1, got / want(n));
+  const score = Math.round(100 * (0.4 * part(gym, P.gym) + 0.35 * part(skills, P.skills) + 0.25 * part(ck, P.checkins)));
+  return { score, week: Math.min(8, Math.ceil(days / 7)), gym, skills, ck, P };
+}
+function roadCard() {
+  if (!S.profile || S.profile.role === "coach") return "";
+  const r = road();
+  if (!r) return `<button class="card" data-act="road" style="display:block;width:100%;text-align:left;border:2px dashed var(--s2)"><h2 style="margin:0 0 4px">🎯 What's your big goal?</h2><p class="soft" style="margin:0;font-size:14px">A 5-for, your first 100, the next team up… Tell Crease and get an 8-week plan to chase it.</p></button>`;
+  const m = roadMeter(r), col = m.score >= 70 ? "var(--lime)" : m.score >= 40 ? "#FFC857" : "#FF7A59";
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><p class="mpk" style="margin:0">ROAD TO · WEEK ${m.week} OF 8</p><button class="link" data-act="road" style="min-height:32px;padding:0;font-size:13px">Change</button></div>
+  <h2 style="margin:4px 0 10px">${m.P.e} ${esc(r.text)}</h2>
+  <div style="height:14px;border-radius:7px;background:var(--s2);overflow:hidden"><div style="height:100%;width:${m.score}%;background:${col};border-radius:7px"></div></div>
+  <p class="soft" style="margin:8px 0 0;font-size:14px"><b style="color:${col}">${m.score}% ready</b> · ${m.gym} gym · ${m.skills} cricket sessions · ${m.ck} check-ins so far</p>
+  <p style="margin:10px 0 0;font-size:14px">This week: ${esc(m.P.focus[(m.week - 1) % m.P.focus.length])}</p>
+  <div style="display:flex;gap:8px;margin-top:12px"><button class="btn ghost" data-act="roadplan" style="min-height:44px">See my plan</button><button class="btn ghost" data-act="roadshare" style="min-height:44px">📤 Share</button></div></div>`;
+}
+function roadSheet() {
+  const r = road(), lvl = pref("cricketLevel", "");
+  openSheet(`<div class="sheet-head"><h2>🎯 My big goal</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 10px">What do you want to do this season? Write it your way.</p>
+  <input id="rdtext" maxlength="80" placeholder="e.g. Take my first 5-for" value="${esc(r ? r.text : "")}" style="width:100%">
+  <div class="chips" style="margin:10px 0">${ROAD_PICKS.map((g) => `<button type="button" class="chip" data-rdpick="${esc(g)}">${esc(g)}</button>`).join("")}</div>
+  <div id="rdplan"></div><button class="btn" id="rdsave" style="margin-top:14px">Start my 8 weeks</button>`);
+  const upd = () => { const t = $("rdtext").value.trim(); $("rdplan").innerHTML = t ? roadPlanHTML(t, lvl) : ""; };
+  document.querySelectorAll("[data-rdpick]").forEach((b) => (b.onclick = () => { $("rdtext").value = b.dataset.rdpick; upd(); }));
+  $("rdtext").oninput = upd; upd();
+  $("rdsave").onclick = async () => { const t = $("rdtext").value.trim(); if (!t) return toast("Write your goal first"); await saveRoad(t, lvl); closeSheet(); render(); toast("Your 8 weeks start today. Let's go."); };
+}
+function roadPlanSheet() { const r = road(); if (!r) return roadSheet(); openSheet(`<div class="sheet-head"><h2>My plan</h2><button class="x" data-close aria-label="Close">×</button></div>${roadPlanHTML(r.text, r.lvl)}`); }
+function roadShare() { const r = road(); if (!r) return; const m = roadMeter(r); shareMilestone({ e: m.P.e, t: `Road to: ${r.text}`, d: `Week ${m.week} of 8 · ${m.score}% ready` }); }
 // ---------- Milestones: every one gets a shareable picture ----------
 function milestones() {
   const out = [], ss = S.sessions || [], gym = ss.filter((x) => x.kind === "gym").length;
@@ -4476,6 +4560,9 @@ document.addEventListener("click", async (e) => {
     <div class="stats" style="margin-top:12px"><div class="stat"><b>${k.n}</b><span>now</span></div><div class="stat"><b>${k.best}</b><span>best</span></div><div class="stat"><b>${STREAK_MILESTONES.find((m) => m > k.n) || "∞"}</b><span>next goal</span></div></div>
     ${k.doneToday ? "" : '<button class="btn" data-act="checkin" style="margin-top:16px">Check in now (30 seconds)</button>'}`); }
   else if (a === "milestones") milestonesListSheet();
+  else if (a === "road") roadSheet();
+  else if (a === "roadplan") roadPlanSheet();
+  else if (a === "roadshare") roadShare();
   else if (a === "goaladd" || a === "goaldone" || a === "goaldel") {
     const list = (S.profile.goals || []).slice();
     if (a === "goaladd") {
@@ -4648,6 +4735,9 @@ function welcomeSheet() {
       { key: "cardio", html: q("What cardio do you enjoy?", "Pick any. Your fitness days use what you like, so training stays fun.") + CARDIO.map(([k, e, t, d]) => tile("data-obcar", k, e, t, d, st.cardio.includes(k))).join("") },
       { key: "goal", html: q("What's your biggest goal?", "This comes up most in your plan.") + MP_GOALS.map(([g, l]) => { const [e, ...w2] = l.split(" "); return tile("data-obgoal", g, e, w2.join(" "), "", st.goal === g); }).join("") },
       { key: "like", html: q("What gym training do you enjoy?", "Pick any. We'll build more of it in.") + tile("data-oblike", "weights", "🏋️", "Weights", "Squats, deadlifts, presses", st.like.includes("weights")) + tile("data-oblike", "body", "🤸", "Bodyweight", "Push-ups, lunges, core. No gym needed", st.like.includes("body")) + tile("data-oblike", "jumps", "🦘", "Jumps and sprints", "Fast and explosive", st.like.includes("jumps")) + tile("data-oblike", "mix", "🔀", "A bit of everything", "", st.like.includes("mix")) },
+      { key: "dream", html: q("What's your big cricket goal?", "Write it your way. Crease builds your next 8 weeks around it.") +
+        `<input id="obdream" maxlength="80" placeholder="e.g. Take my first 5-for" style="width:100%;margin-bottom:10px"><div class="chips">${ROAD_PICKS.map((g) => `<button type="button" class="chip" data-obdream="${esc(g)}">${esc(g)}</button>`).join("")}</div>` },
+      { key: "road", html: `<div id="obroad"></div>` },
     ]),
     { key: "home", html: q("Put Crease on your home screen", `Then it opens like a normal app${coach ? "" : " and can send you reminders"}. Here's how on ${hs.who === "computer" ? "your phone" : "your " + hs.who}:`) +
       `<div id="obinst"></div>` + hs.html + `<p class="muted" style="margin:10px 0 0;font-size:14px">Done it, or want to do it later? Tap Next.</p>` },
@@ -4667,7 +4757,10 @@ function welcomeSheet() {
   document.querySelectorAll("[data-oblike]").forEach((b) => b.addEventListener("click", () => { if (st.goal) buildProfilePlan(st); }));
   pickOne("data-obgoal", "goal", null, () => buildProfilePlan(st));
   document.querySelectorAll("[data-obage]").forEach((b) => (b.onclick = () => { st.age = b.dataset.obage; setPref("caAge", st.age); document.querySelectorAll("[data-obage]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); setTimeout(() => w.next(), 200); }));
-  const w = wizWire(steps.map((x) => x.key), { skip: (k) => k === "home" && isStandalone(), check: (k) => (k === "goal" && !st.goal ? "Pick your biggest goal" : "") });
+  document.querySelectorAll("[data-obdream]").forEach((b) => (b.onclick = () => { $("obdream").value = b.dataset.obdream; document.querySelectorAll("[data-obdream]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  const w = wizWire(steps.map((x) => x.key), { skip: (k) => k === "home" && isStandalone(),
+    check: (k) => (k === "goal" && !st.goal ? "Pick your biggest goal" : k === "dream" && !($("obdream").value || "").trim() ? "Write your goal, or tap one" : ""),
+    onStep: (k) => { if (k === "road" && $("obroad")) { const t = ($("obdream").value || "").trim(); $("obroad").innerHTML = roadPlanHTML(t, st.lvl || pref("cricketLevel", "")); saveRoad(t, st.lvl || pref("cricketLevel", "")); } } });
   if ($("obnotif")) $("obnotif").onclick = async () => {
     const b = $("obnotif"); b.disabled = true;
     try { await turnOnReminders(); b.textContent = "✅ Reminders on"; setTimeout(() => w.next(), 500); }
