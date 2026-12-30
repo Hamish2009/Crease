@@ -120,6 +120,7 @@ async function refresh() {
   const [c, s, w] = await Promise.all([Store.checkins(addDays(today(), -120)), Store.sessions(addDays(today(), -120)), Store.workouts(addDays(today(), -180))]);
   S.checkins = c; S.sessions = s; S.workouts = w; S.loaded = true;
   await loadSquads();
+  setTimeout(() => { try { checkMilestones(); } catch (e) { /* never block */ } }, 900);
 }
 
 // ---------- screens ----------
@@ -604,7 +605,7 @@ function streakStrip() {
   const next = STREAK_MILESTONES.find((m) => m > k.n);
   const L = ["S", "M", "T", "W", "T", "F", "S"];
   // celebrate milestones once
-  if (k.doneToday && STREAK_MILESTONES.includes(k.n) && pref("streakParty", "") !== String(k.n)) { setPref("streakParty", String(k.n)); setTimeout(() => toast(`🔥 ${k.n}-day streak! Legend.`), 400); }
+  if (k.n > (Number(pref("streakBest", 0)) || 0)) setTimeout(checkMilestones, 400);
   return `<button class="streak${at ? " risk" : k.doneToday ? " safe" : ""}" data-act="streakinfo" aria-label="${k.n} day streak">
     <span class="flame${k.doneToday ? " lit" : ""}" aria-hidden="true">🔥</span>
     <span class="sk-main"><b>${k.n} day${k.n === 1 ? "" : "s"}</b><span class="sk-msg">${esc(msg)}</span></span>
@@ -969,6 +970,7 @@ function me() {
   <div class="card"><h2>Your privacy</h2><p class="soft" style="margin:0 0 14px">Your check-ins, sleep and diary are private to you. Nobody else can see them.</p>
   <button class="btn danger" data-act="wipe">Delete all my Crease data</button>
   <p class="note" style="margin:12px 0 0;text-align:center"><a href="../privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="../terms.html" target="_blank" rel="noopener">Terms of use</a></p></div>
+  <button class="btn ghost" data-act="milestones" style="margin-bottom:8px">🏆 My milestones</button>
   <button class="btn ghost" data-act="tour" style="margin-bottom:8px">👋 How Crease works</button>
   <button class="btn ghost" data-act="out">Sign out</button>
   <p class="note" style="text-align:center;margin-top:16px">Crease v0.1 · early access</p>`;
@@ -1178,6 +1180,74 @@ function weeklyUpsell() {
   const recap = ss.length ? `Your week: ${ss.length} session${ss.length === 1 ? "" : "s"}${ov ? ` and ${fmt(ov)} overs` : ""}. Nice work.` : "New week, fresh start.";
   premiumSheet(`${recap} Want to get more out of it? Upgrade to Premium for your full gym plan, the Match tab, AI bowling analysis and speed checks.`);
   return true;
+}
+// ---------- Milestones: every one gets a shareable picture ----------
+function milestones() {
+  const out = [], ss = S.sessions || [], gym = ss.filter((x) => x.kind === "gym").length;
+  const overs = ss.reduce((n, x) => n + (Number(x.overs) || 0), 0);
+  const best = Math.max(Number(pref("streakBest", 0)) || 0, (typeof streak === "function" ? streak().n : 0));
+  for (const n of [1, 10, 25, 50, 100]) if (ss.length >= n) out.push({ k: "s" + n, e: n === 1 ? "🏏" : "📈", t: n === 1 ? "First session logged" : `${n} sessions logged`, d: n === 1 ? "The start of something." : "Putting in the work." });
+  for (const n of [1, 10, 25, 50, 100]) if (gym >= n) out.push({ k: "g" + n, e: "🏋️", t: n === 1 ? "First gym session" : `${n} gym sessions`, d: "Built in the gym." });
+  for (const n of [100, 250, 500, 1000, 2000]) if (overs >= n) out.push({ k: "o" + n, e: "🎯", t: `${n} overs bowled`, d: "Tracked and bowled safely." });
+  for (const n of STREAK_MILESTONES) if (best >= n) out.push({ k: "k" + n, e: "🔥", t: `${n}-day streak`, d: "Showed up, day after day." });
+  const pb = num(S.profile && S.profile.speed_pb); if (pb) out.push({ k: "pb" + Math.round(pb), e: "⚡", t: `${Math.round(pb)} km/h PB`, d: "My fastest ball yet." });
+  (S.profile && S.profile.goals || []).filter((g) => g.done).forEach((g, i) => out.push({ k: "goal" + i + "-" + (g.doneDay || ""), e: "✅", t: "Goal smashed", d: g.text }));
+  return out;
+}
+async function milestonePic(m) {
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const x = c.getContext("2d");
+  const g = x.createRadialGradient(540, 700, 60, 540, 700, 1200); g.addColorStop(0, "#2c4419"); g.addColorStop(1, "#0b0e0d"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+  const F = (w, z) => `${w} ${z}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const wrap = (t, y, z, col, max = 900) => { x.font = F(800, z); x.fillStyle = col; const words = String(t).split(" "); let line = "", lines = [];
+    for (const w of words) { const tt = line ? line + " " + w : w; if (x.measureText(tt).width > max && line) { lines.push(line); line = w; } else line = tt; } lines.push(line);
+    lines.slice(0, 4).forEach((l, i) => x.fillText(l, 540, y + i * z * 1.2)); return y + lines.slice(0, 4).length * z * 1.2; };
+  x.textAlign = "center"; x.fillStyle = "#C8F031"; x.font = F(800, 44); x.fillText("MILESTONE UNLOCKED", 540, 330);
+  x.strokeStyle = "#C8F031"; x.lineWidth = 14; x.shadowColor = "#C8F031"; x.shadowBlur = 40; x.beginPath(); x.arc(540, 720, 230, 0, Math.PI * 2); x.stroke(); x.shadowBlur = 0;
+  x.font = F(400, 220); x.fillText(m.e, 540, 800);
+  let y = wrap(m.t, 1100, 104, "#F0F4F1");
+  wrap(m.d, y + 30, 50, "#C9D1CC");
+  const name = ((S.profile && S.profile.name) || "").split(" ")[0]; if (name) { x.fillStyle = "#96A09B"; x.font = F(600, 40); x.fillText(name + " · " + new Date().toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" }), 540, 1590); }
+  x.fillStyle = "#F0F4F1"; x.font = F(900, 56); x.fillText("crease.", 540, 1690);
+  x.fillStyle = "#C8F031"; x.beginPath(); x.roundRect(300, 1740, 480, 100, 50); x.fill(); x.fillStyle = "#000"; x.font = F(800, 46); x.fillText("creasecricket.app", 540, 1806);
+  return c;
+}
+async function shareMilestone(m) {
+  const c = await milestonePic(m), name = "crease-milestone.png";
+  const file = new File([await new Promise((res) => c.toBlob(res, "image/png"))], name, { type: "image/png" });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file], text: `${m.e} ${m.t} on Crease 🏏 creasecricket.app` }); } catch (e) { if (e && e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = name; a.click(); toast("Saved the picture. Post it from your photos.");
+}
+function milestoneSheet(m) {
+  openSheet(`<div class="sheet-head"><h2>🎉 Milestone!</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <div style="text-align:center;padding:8px 0 4px"><div style="font-size:64px;line-height:1">${m.e}</div><h2 style="margin:10px 0 4px;font-size:26px">${esc(m.t)}</h2><p class="soft" style="margin:0">${esc(m.d)}</p></div>
+  <button class="btn" id="msshare" style="margin-top:16px">📤 Share it</button><button class="btn ghost" data-close style="margin-top:8px">Nice</button>`);
+  $("msshare").onclick = () => shareMilestone(m);
+}
+// Celebrate each new milestone once, as soon as it's reached. The first time we look, existing ones are just remembered.
+function checkMilestones() {
+  if (!S.user || !S.profile || S.profile.role === "coach") return;
+  const k = typeof streak === "function" ? streak().n : 0; if (k > (Number(pref("streakBest", 0)) || 0)) setPref("streakBest", String(k));
+  let seen; try { seen = JSON.parse(pref("msSeen", "null")); } catch (e) { seen = null; }
+  const all = milestones();
+  keepMilestones(all);
+  if (!Array.isArray(seen)) { setPref("msSeen", JSON.stringify(all.map((m) => m.k))); return; }
+  const fresh = all.filter((m) => !seen.includes(m.k)); if (!fresh.length) return;
+  setPref("msSeen", JSON.stringify([...seen, ...fresh.map((m) => m.k)].slice(-300)));
+  keepMilestones(all);
+  const m = fresh[fresh.length - 1];
+  if ($("sheet").hidden === false || S.onboardingOpen) { toast(`${m.e} ${m.t}! Share it from Me → Milestones`); return; }
+  milestoneSheet(m);
+}
+// Remember every milestone reached, so old ones stay in the list after their sessions drop out of the 120-day window.
+function keptMilestones() { try { const v = JSON.parse(pref("msList", "[]")); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+function keepMilestones(now) { const kept = keptMilestones(), have = new Set(kept.map((m) => m.k)); const add = now.filter((m) => !have.has(m.k)); if (add.length) setPref("msList", JSON.stringify([...kept, ...add].slice(-200))); }
+function milestonesListSheet() {
+  keepMilestones(milestones());
+  const all = keptMilestones().reverse();
+  openSheet(`<div class="sheet-head"><h2>🏆 My milestones</h2><button class="x" data-close aria-label="Close">×</button></div>
+  ${all.length ? all.map((m, i) => `<button class="row" data-ms="${i}" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px;margin:0 0 8px;border-radius:14px;background:var(--card2,#161c19);border:0;color:inherit"><span style="font-size:28px">${m.e}</span><span style="flex:1"><b>${esc(m.t)}</b><br><span class="soft" style="font-size:13px">${esc(m.d)}</span></span><span aria-hidden="true">📤</span></button>`).join("")
+    : `<p class="soft">Log your first session to unlock your first milestone.</p>`}`);
+  document.querySelectorAll("[data-ms]").forEach((b) => (b.onclick = () => shareMilestone(all[+b.dataset.ms])));
 }
 function skillPickSheet() {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">🎯 What skill do you want to improve?</h2><button class="close" data-close aria-label="Close">×</button></div>
@@ -4405,6 +4475,7 @@ document.addEventListener("click", async (e) => {
     <p class="soft">Rest days count too. A 30-second check-in on a rest day keeps it alive.</p>
     <div class="stats" style="margin-top:12px"><div class="stat"><b>${k.n}</b><span>now</span></div><div class="stat"><b>${k.best}</b><span>best</span></div><div class="stat"><b>${STREAK_MILESTONES.find((m) => m > k.n) || "∞"}</b><span>next goal</span></div></div>
     ${k.doneToday ? "" : '<button class="btn" data-act="checkin" style="margin-top:16px">Check in now (30 seconds)</button>'}`); }
+  else if (a === "milestones") milestonesListSheet();
   else if (a === "goaladd" || a === "goaldone" || a === "goaldel") {
     const list = (S.profile.goals || []).slice();
     if (a === "goaladd") {
@@ -4412,7 +4483,7 @@ document.addEventListener("click", async (e) => {
       const w = (document.querySelector('#gwhen [aria-pressed="true"]') || {}).dataset; list.push({ text: text.slice(0, 80), when: (w && w.v) || "season", made: today(), done: false });
       if (list.length > 30) list.splice(0, list.length - 30);
     } else { const i = Number(t.dataset.v); if (!list[i]) return; if (a === "goaldel") list.splice(i, 1); else list[i] = { ...list[i], done: true, doneDay: today() }; }
-    try { await Store.saveGoals(S.user.id, list); S.profile.goals = list; render(); toast(a === "goaladd" ? "Goal added. Go get it." : a === "goaldone" ? "Goal smashed! 🎉" : "Goal removed"); }
+    try { await Store.saveGoals(S.user.id, list); S.profile.goals = list; render(); if (a === "goaldone") checkMilestones(); else toast(a === "goaladd" ? "Goal added. Go get it." : "Goal removed"); }
     catch (x) { toast(/goals/.test(x.message || "") ? "Goals are still being switched on. Try again soon." : "Could not save. Try again."); }
   }
   else if (a === "drilldone" || a === "drilldel") {
