@@ -1017,7 +1017,7 @@ function buildMix() {
 }
 const noGym = () => pref("gymWhere", "gym") === "home";
 // Personalised plan (Premium): the player's quiz answers, saved on this phone only. {goals, top, days, sore, made}
-const MP_GOALS = [["faster", "⚡ Bowl faster"], ["durable", "🛡️ Stay injury-free"], ["sixes", "💥 Hit sixes"], ["fitness", "🏃 Fitness"], ["aero", "🫁 Running engine"], ["ana", "🔁 Repeat sprints"], ["power", "🚀 Explosive power"]];
+const MP_GOALS = [["faster", "⚡ Bowl faster"], ["durable", "🛡️ Stay on the park"], ["sixes", "💥 Hit sixes"], ["fitness", "🏃 Fitness"], ["aero", "🫁 Running engine"], ["ana", "🔁 Repeat sprints"], ["power", "🚀 Explosive power"]];
 function myPlan() {
   let m = null; try { m = JSON.parse(pref("myplan", "null")); } catch (x) {}
   if (!m || !Array.isArray(m.goals) || !m.goals.length) return null;
