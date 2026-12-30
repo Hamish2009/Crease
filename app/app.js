@@ -1257,7 +1257,7 @@ async function saveRoad(text, lvl) {
 function roadMeter(r) {
   const P = roadPlan(r.text, r.lvl), days = Math.max(1, Math.min(56, Math.round((Date.parse(today()) - Date.parse(r.start)) / 864e5) + 1));
   const since = (x) => x.day >= r.start;
-  const gym = S.sessions.filter((x) => since(x) && x.kind === "gym").length;
+  const gym = Math.max(S.sessions.filter((x) => since(x) && x.kind === "gym").length, (S.workouts || []).filter((w) => w.day >= r.start && w.plan !== "primer").length);
   const skills = S.sessions.filter((x) => since(x) && (x.kind === "nets" || x.kind === "field" || x.kind === "match")).length;
   const ck = S.checkins.filter(since).length;
   const want = (n) => Math.max(1, n * days / 56);
