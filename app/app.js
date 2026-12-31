@@ -4833,7 +4833,7 @@ function welcomeSheet() {
   const hs = homeScreenSteps();
   const steps = [
     { key: "hi", html: q(`Welcome to Crease, ${first} 👋`, coach ? "Here's what Crease does for your squad." : "Here's how Crease works. It takes a minute to set up.") +
-      (coach ? row("👥", "Make a squad", "Players join with a code. No messing around.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("🎤", "Talk your session notes", "Players get them straight away. Their diary stays private.")
+      (coach ? row("👥", "Make a squad", "Send one link to your group chat and players are in.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("🎤", "Talk your session notes", "Players get them straight away. Their diary stays private.")
              : row("📝", "Log every session", "Nets, games and gym. Takes 10 seconds.") + row("🔢", "Crease counts your overs", "Against Cricket Australia's junior guidelines.") + row("⚠️", "Get warned before a big week", "So you stay on the park.")) },
     ...(coach ? [] : [{ key: "age", html: q("How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
       `<div class="chips tiles">${AGE_PICKS.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` },
