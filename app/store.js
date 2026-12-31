@@ -175,9 +175,13 @@ window.Store = (() => {
   async function addFamily(email) { const { data, error } = await sb.rpc("add_family_member", { p_email: email }); fail(error); return data; }
   async function removeFamily(email) { const { data, error } = await sb.rpc("remove_family_member", { p_email: email }); fail(error); return data; }
   // Admins and founding members get everything free.
+  // Any paid plan, gift or trial. Also notes when the only thing they have is Pro (see supabase/pro_access.sql).
+  let proFlag = false;
+  const proOnly = () => proFlag;
   async function unlimited() {
-    if (!live) return false;
-    const { data, error } = await sb.rpc("has_premium");
+    if (!live) { const t = demo().plan || ""; proFlag = t === "pro"; return t === "pro" || t === "premium"; }
+    const [{ data, error }, pro] = await Promise.all([sb.rpc("has_premium"), sb.rpc("is_pro_only")]);
+    proFlag = !pro.error && pro.data === true;
     if (error) return isAdmin();
     return !!data;
   }
@@ -367,5 +371,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, coachLog, premiumSource, myFamily, addFamily, removeFamily, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, deleteSpeed, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad, coachSessions, saveCoachSession, pushSessionNote, deleteCoachSession, sessionFeedback, saveFeedback };
+  return { live, proOnly, coachLog, premiumSource, myFamily, addFamily, removeFamily, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, deleteSpeed, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad, coachSessions, saveCoachSession, pushSessionNote, deleteCoachSession, sessionFeedback, saveFeedback };
 })();

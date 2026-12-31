@@ -694,7 +694,7 @@ function entryHtml(s, del) {
 // Diary summary: this month in numbers, match stats for the season, and a 4-week activity strip.
 // Start of season vs now: two bowling clips side by side, lined up at release, in slow motion, with the numbers that changed.
 async function compareSheet() {
-  if (S.isAdmin === false) return premiumSheet("Season compare is Premium: put your action from the start of the season next to today's, lined up at release, and see exactly what changed.");
+  if (S.isAdmin === false || onPro()) return premiumSheet("Season compare is Premium: put your action from the start of the season next to today's, lined up at release, and see exactly what changed.");
   const pick = (id, l, sub) => `<label class="card" style="display:block;background:var(--s1);cursor:pointer"><b>${l}</b><br><span class="muted" style="font-size:14px" id="${id}-n">${sub}</span><input id="${id}" type="file" accept="video/*" hidden></label>`;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">Then vs now</h2><button class="close" data-close aria-label="Close">×</button></div>
   <p class="soft" style="margin:0 0 12px">Pick a bowling clip from the start of the season (or pre-season) and one from now. Crease lines them up at release, plays them side by side in slow motion, and shows what changed.</p>
@@ -989,7 +989,8 @@ function me() {
   <p class="muted" style="margin:6px 0 14px;font-size:14px">${esc(S.user.email || "")}</p><button class="btn ghost" data-act="profile">Edit profile</button></div>
   ${p.role === "coach" ? "" : squadCard()}
   <div class="card"><h2>Add Crease to your home screen</h2><p class="soft" style="margin:0">iPhone: tap Share, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
-  ${S.isAdmin ? `<div class="card" style="border:2px solid var(--lime)"><h2 style="color:var(--lime)">⭐ Founding member</h2><p class="soft" style="margin:0">You joined early, so everything in Crease is free for you: AI analysis, speed checks, pitch maps and whatever comes next. Thanks for being one of the first.</p></div>` : ""}
+  ${onPro() ? `<div class="card"><h2>Crease Pro</h2><p class="soft" style="margin:0 0 12px">You've got the gym plans, game-day primer, meal plan, pitch map, bowling plans and fields. Premium adds AI analysis, speed checks, 3D replay and DRS reviews.</p><button class="btn ghost" data-act="goprem">See Premium</button></div>` : ""}
+  ${hasFull() ? `<div class="card" style="border:2px solid var(--lime)"><h2 style="color:var(--lime)">⭐ Founding member</h2><p class="soft" style="margin:0">You joined early, so everything in Crease is free for you: AI analysis, speed checks, pitch maps and whatever comes next. Thanks for being one of the first.</p></div>` : ""}
   <div class="card" id="notifcard"><h2>Reminders</h2><p class="muted" style="margin:0">Loading…</p></div>
   <div id="familycard"></div>
   <div id="parentcard"></div>
@@ -1674,7 +1675,7 @@ function gymView() {
     .psave{position:sticky;bottom:84px;z-index:5;padding:12px 0 4px;background:linear-gradient(transparent,var(--bg) 35%)}</style>
     <p class="soft" style="margin:0 0 14px">${S.isAdmin === false ? 'Pick one goal. <button class="link" data-act="gympremium" style="display:inline;padding:0;min-height:0">Premium</button> lets you put a few together (like Bowl faster + Fitness) and shows exactly what to beat each time.' : "Tap what you want to get better at. Pick a few and Crease blends them into one plan, with different exercises each day."}</p>
     <div class="ptiles">${Object.entries(GYM.PLANS).filter(([, p]) => !p.hidden).map(([k, p]) => { const on = draft.includes(k), n = draft.indexOf(k) + 1, em = (MP_GOALS.find(([g]) => g === k) || [k, "🏋️ "])[1].split(" ")[0];
-      return `<button class="ptile" data-act="plan" data-v="${k}" aria-pressed="${on}" style="--pc:${p.color}">${on ? `<span class="pn">${draft.length > 1 ? n : "✓"}</span>` : ""}<span class="pe" aria-hidden="true">${em}</span><b>${esc(p.name)}</b><small>${esc(MP_SUB[k] || "")}</small>${p.premium ? '<i>★ PREMIUM</i>' : ""}</button>`; }).join("")}</div>
+      return `<button class="ptile" data-act="plan" data-v="${k}" aria-pressed="${on}" style="--pc:${p.color}">${on ? `<span class="pn">${draft.length > 1 ? n : "✓"}</span>` : ""}<span class="pe" aria-hidden="true">${em}</span><b>${esc(p.name)}</b><small>${esc(MP_SUB[k] || "")}</small>${p.premium ? '<i>★ ' + (onPro() ? "PRO" : "PREMIUM") + '</i>' : ""}</button>`; }).join("")}</div>
     ${draft.length ? `<div class="card" style="margin-top:12px;background:var(--s1)">${draft.map((k) => `<p style="margin:0 0 8px"><b style="color:${GYM.PLANS[k].color}">${esc(GYM.PLANS[k].name)}:</b> <span class="soft">${esc(GYM.PLANS[k].blurb)}</span></p>`).join("")}</div>` : ""}
     ${draft.length > 2 ? `<p class="note" style="color:var(--gold)">That's a lot on top of cricket. Two plans is plenty for most players.</p>` : ""}
     <div class="psave"><button class="btn" data-act="saveplans" ${draft.length ? "" : "disabled"}>${draft.length > 1 ? `Use these ${draft.length} plans` : draft.length ? `Use ${esc(GYM.PLANS[draft[0]].name)}` : "Tap a goal to pick it"}</button></div>
@@ -1709,7 +1710,7 @@ function gymView() {
 const goalName = (k) => (MP_GOALS.find(([g]) => g === k) || [k, GYM.PLANS[k] ? GYM.PLANS[k].name : k])[1];
 function myPlanPromo() {
   return `<button class="card" data-act="myplan" style="display:block;width:100%;text-align:left;border:2px solid var(--gold)">
-    <div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--gold)">★ PREMIUM · MADE FOR YOU</div>
+    <div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--gold)">★ ${onPro() ? "PRO" : "PREMIUM"} · MADE FOR YOU</div>
     <h2 style="margin:6px 0 4px">✨ Build my plan</h2>
     <p class="soft" style="margin:0">Answer 5 quick questions: what you want to get better at, how many days you've got, gym or home, and anything sore. Crease builds the plan around you.</p></button>`;
 }
@@ -2067,6 +2068,9 @@ function tiltDrag(el, draw) {
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
 }
 const setPref = (k, v) => { try { localStorage.setItem("crease-" + k, v); } catch (e) {} };
+// Pro has the gym, Match tab and planning tools. AI analysis, speed checks, DRS, 3D replay and season compare need Premium.
+const onPro = () => S.isAdmin === true && Store.proOnly();
+const hasFull = () => !!S.isAdmin && !onPro();
 const FREE_ANALYSES = 0; // Free is the bare minimum: logging, check-ins, load and injury warnings, parent link
 // Free goes are also counted on this phone, so a second account on the same phone doesn't get more.
 const devUsed = (k) => Number(pref("used-" + k, "0")) || 0;
@@ -2076,8 +2080,8 @@ async function analyseSheet() {
   if (window.Analyse) window.Analyse.preload();   // start downloading body tracking straight away
   const used = Math.max(num(S.profile.analyses_used) || 0, devUsed("analysis"));
   if (S.isAdmin === undefined) S.isAdmin = await Store.unlimited().catch(() => false);
-  if (!S.isAdmin && used >= FREE_ANALYSES) return premiumSheet();
-  const left = S.isAdmin ? null : FREE_ANALYSES - used;
+  if (!hasFull() && used >= FREE_ANALYSES) return premiumSheet();
+  const left = hasFull() ? null : FREE_ANALYSES - used;
   let mode = pref("mode", "bowl"), style = pref("style", S.profile.skill === "spin bowler" ? "spin" : "pace");
   const chip = (grp, v, cur, label) => `<button type="button" class="chip" data-g="${grp}" data-v="${v}" aria-pressed="${cur === v}">${label}</button>`;
   const tipsFor = () => mode === "bat"
@@ -2131,7 +2135,7 @@ async function analyseSheet() {
       });
       hideUploadLoading();
       try { Store.logAnalysis(mode, mode === "bat" ? null : style, { raw: r.raw || null, speed: r.rawSpeed || null, metrics: (r.metrics || []).map((m) => ({ k: m.k, v: m.v, g: m.grade })) }).catch(() => {}); if (r.ballKmh) Store.logSpeed(r.ballKmh, "ai").catch(() => {}); } catch (x) {}
-      if (!S.isAdmin) { devUse("analysis"); const n = (num(S.profile.analyses_used) || 0) + 1; S.profile.analyses_used = n; Store.countAnalysis(S.user.id, n).catch(() => {}); }
+      if (!hasFull()) { devUse("analysis"); const n = (num(S.profile.analyses_used) || 0) + 1; S.profile.analyses_used = n; Store.countAnalysis(S.user.id, n).catch(() => {}); }
       const col = { good: "var(--lime)", ok: "var(--gold)", work: "var(--coral)" };
       body.innerHTML = `${r.image ? `<img src="${r.image}" alt="Your action at release, with body tracking lines" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">` : ""}
         ${r.view === "front" ? `<div class="card" style="background:var(--s1);margin-bottom:12px"><h2 style="margin-bottom:4px">Filmed front-on</h2><p class="soft" style="margin:0">Front-on is great for checking your head stays still and level, so that's what Crease looked at. The contact point below still works, but the distances are rough from this angle. For the best read, film side-on: phone square on the off side, level with you, about 5 metres away.</p></div>` : ""}
@@ -2357,10 +2361,11 @@ function premiumSheet(why) {
   <p class="soft" style="margin:0 0 10px;font-size:14px">${deal ? "Then A$149 a year. Founding 20% off ends 31 January." : "Works out to about A$2.87 a week."} Cancel any time.</p>
   ${tick("Unlimited AI analysis and speed checks")}${tick("All the gym plans, with targets to beat")}${tick("3D replay, biomechanics and DRS reviews")}
   <a class="btn" href="${payUrl("prem_y")}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;margin-top:14px;min-height:60px;font-size:19px;text-decoration:none">Upgrade to yearly</a></div>
+  ${onPro() ? `<p class="soft" style="margin:0 0 12px;font-size:14px"><b>Already paying for Pro?</b> Premium is a separate plan, so <a href="https://billing.stripe.com/p/login/00weVces552p0PHdzT57W00" target="_blank" rel="noopener" style="color:var(--lime)">cancel Pro</a> once Premium is on. Otherwise you'll pay for both.</p>` : ""}
   <p class="note" style="margin:0 0 12px">Under 18? Ask a parent to pay. Stripe handles the payment. Use the same email as your Crease account and Premium switches on once it goes through.</p>
   <details class="more"><summary>See other plans</summary>
-  ${b("prem_m", "Premium monthly", "A$19.99")}${b("pro_m", "Pro monthly", "A$9.99")}${b("pro_y", "Pro yearly", deal ? "A$63.20 first year" : "A$79")}${b("family", "Family yearly", "A$249")}
-  <p class="note" style="margin-top:10px">Pro is the gym plans, game-day primer and pitch map. Family is Premium for up to 4 players.${deal ? " Pro yearly is A$79 a year after the first." : ""}</p></details>
+  ${b("prem_m", "Premium monthly", "A$19.99")}${onPro() ? "" : b("pro_m", "Pro monthly", "A$9.99") + b("pro_y", "Pro yearly", deal ? "A$63.20 first year" : "A$79")}${b("family", "Family yearly", "A$249")}
+  <p class="note" style="margin-top:10px">${onPro() ? "" : "Pro is the gym plans, game-day primer and pitch map. "}Family is Premium for up to 4 players.${deal && !onPro() ? " Pro yearly is A$79 a year after the first." : ""}</p></details>
   <button type="button" class="link" data-close style="display:block;margin:6px auto 0;min-height:44px">Not now</button>`);
 }
 
@@ -2733,6 +2738,7 @@ async function addToToday(note, fallback, workOn) {
 
 // ---------- pitch map: "Hawk-Eye lite" from a phone behind the bowler ----------
 const FREE_MAPS = 1;
+const DRS_WHY = "DRS-style LBW reviews are part of Premium: see where it pitched, where it hit and whether it was hitting the stumps.";
 // ---------- Match tab: pitch map, DRS reviews and bowling plans in one place ----------
 function matchView() {
   if (S.isAdmin === undefined) { Store.unlimited().catch(() => false).then((u) => { S.isAdmin = u; if (S.tab === "match") render(); }); return `<div class="top"><h1 style="font-size:28px">Match</h1></div><p class="muted" style="text-align:center">Loading…</p>`; }
@@ -2742,21 +2748,21 @@ function matchView() {
     <h2 style="margin:6px 0 8px">Your nets and match day, sorted</h2>
     <div style="text-align:left;line-height:1.9;margin:0 auto 14px;max-width:320px">
       ✅ Live pitch map from a phone on a tripod<br>
-      ✅ DRS-style LBW reviews<br>
       ✅ Nets chase with a live scoreboard<br>
       ✅ Bowling plans and field settings<br>
-      ✅ AI action analysis and speed checks</div>
+      ⭐ DRS-style LBW reviews (Premium)<br>
+      ⭐ AI analysis and speed checks (Premium)</div>
     <button class="btn" data-act="matchpremium">Unlock Crease</button></div>`;
   let tb = []; try { const s = JSON.parse(pref("hawkBalls", "null")); if (s && s.day === today()) tb = s.balls || []; } catch (x) {}
   const style = pref("hawkStyle", "pace"), hand = pref("hawkHand", "right"), pitch = Number(pref("pitch", "20.12"));
-  setTimeout(() => { const h = $("mplans"); if (h) plansSheet(h); document.querySelectorAll("[data-mdrs]").forEach((b) => (b.onclick = () => drsReview(tb[Number(b.dataset.mdrs)], style, pitch, hand))); }, 0);
+  setTimeout(() => { const h = $("mplans"); if (h) plansSheet(h); document.querySelectorAll("[data-mdrs]").forEach((b) => (b.onclick = () => onPro() ? premiumSheet(DRS_WHY) : drsReview(tb[Number(b.dataset.mdrs)], style, pitch, hand))); }, 0);
   return `<style>.mtab .card{position:relative;overflow:hidden}.mtab .card>h2:first-child{display:flex;align-items:center;gap:10px;font-size:21px}.mtab .card>h2:first-child .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex:none}
   .mtab .card::before{content:"";position:absolute;inset:0 0 auto 0;height:90px;background:linear-gradient(180deg,var(--acc,#C8F03122),transparent);pointer-events:none}</style>
   <div class="mtab"><div class="top"><h1 style="font-size:28px">Match</h1></div>
   <div class="card" style="--acc:#46D17A22"><h2><span class="ic" style="background:#46D17A33">📡</span>Pitch map</h2><p class="soft" style="margin:0 0 10px">Where every ball pitched, live from a phone on a tripod.</p>
     ${tb.length ? `<div style="margin-bottom:10px">${HAWK.mapSVG(tb, style, pitch, hand, { width: 300, tilt: 0 })}</div>` : ""}
     <button class="btn" data-act="hawk">${tb.length ? `Keep going (${tb.length} ball${tb.length === 1 ? "" : "s"} today)` : "Start the pitch map"}</button></div>
-  <div class="card" style="--acc:#6EA8FF22"><h2><span class="ic" style="background:#6EA8FF33">🔍</span>DRS: LBW review</h2>
+  <div class="card" style="--acc:#6EA8FF22"><h2><span class="ic" style="background:#6EA8FF33">🔍</span>DRS: LBW review${onPro() ? ' <span style="color:var(--gold);font-size:11px;letter-spacing:.04em;white-space:nowrap;margin-left:auto">★ PREMIUM</span>' : ""}</h2>
     ${tb.length ? `<p class="soft" style="margin:0 0 10px">Had a shout? Review any ball from today.</p><button class="btn ghost" data-mdrs="${tb.length - 1}" style="margin-bottom:8px">Review the last ball</button>
       <div style="display:flex;flex-wrap:wrap;gap:6px">${tb.map((b, i) => `<button class="chip" data-mdrs="${i}" style="min-height:38px;padding:0 12px;font-size:14px"><span style="width:10px;height:10px;border-radius:50%;background:${b.color};display:inline-block;margin-right:6px"></span>Ball ${i + 1}</button>`).join("")}</div>`
     : `<p class="soft" style="margin:0 0 10px">Bowl with the pitch map and every ball can be reviewed here, TV style: pitching, impact, wickets and the call.</p>`}
@@ -3166,7 +3172,7 @@ async function hawkSheet() {
     const pop = (b) => {
       const el = $("lvpop"); if (!el) return;
       el.style.borderColor = b.color; el.innerHTML = `<div style="font-size:26px;font-weight:850;color:${b.color};letter-spacing:-.02em">${esc(b.length)}</div><div style="font-size:16px;font-weight:700">${esc(b.line)}${b.kmh ? ` · <span style="color:var(--coral)">about ${b.kmh} km/h</span>` : ""}</div>
-        <div style="display:flex;gap:8px;justify-content:center;margin-top:8px"><button id="lvdrs" style="min-height:40px;padding:0 14px;border-radius:20px;border:0;background:#C8F031;color:#000;font-weight:800;pointer-events:auto">🔍 LBW? Review</button><button id="lvnot" style="min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #fff5;background:rgba(0,0,0,.4);color:#fff;font-weight:700;pointer-events:auto">✕ Not a ball</button></div>`;
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:8px"><button id="lvdrs" ${onPro() ? "hidden" : ""} style="${onPro() ? "display:none;" : ""}min-height:40px;padding:0 14px;border-radius:20px;border:0;background:#C8F031;color:#000;font-weight:800;pointer-events:auto">🔍 LBW? Review</button><button id="lvnot" style="min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #fff5;background:rgba(0,0,0,.4);color:#fff;font-weight:700;pointer-events:auto">✕ Not a ball</button></div>`;
       el.style.pointerEvents = "auto";
       $("lvdrs").onclick = (ev) => { ev.stopPropagation(); clearTimeout(pop.t); el.style.display = "none"; drsReview(b, style, pitch, hand); };
       $("lvnot").onclick = (ev) => { ev.stopPropagation(); const k = balls.lastIndexOf(b); if (k >= 0) { balls.splice(k, 1); keep(); } el.style.display = "none"; const n = balls.length - startN; $("lvcount").textContent = `${n} ball${n === 1 ? "" : "s"}`; toast("Removed"); };
@@ -3463,7 +3469,7 @@ async function hawkSheet() {
     tiltDrag($("hkmap"), (t) => { if ($("hktilt")) $("hktilt").value = Math.round(t * 100); return drawMap(t); });
     $("hktilt").oninput = (ev) => { const t = ev.target.value / 100; $("hkmap").innerHTML = drawMap(t); setPref("maptilt", t.toFixed(2)); };
     $("sheet-body").querySelectorAll("[data-hdel]").forEach((b) => (b.onclick = () => { balls.splice(Number(b.dataset.hdel), 1); keep(); results(); }));
-    $("sheet-body").querySelectorAll("[data-hdrs]").forEach((b) => (b.onclick = () => drsReview(balls[Number(b.dataset.hdrs)], style, pitch, hand)));
+    $("sheet-body").querySelectorAll("[data-hdrs]").forEach((b) => (b.onclick = () => onPro() ? toast("DRS reviews are part of Premium") : drsReview(balls[Number(b.dataset.hdrs)], style, pitch, hand)));
     if ($("hkclrauto")) $("hkclrauto").onclick = () => { for (let k = balls.length - 1; k >= 0; k--) if (balls[k].auto) balls.splice(k, 1); keep(); results(); };
     $("hkf2").onchange = (e) => { const f = e.target.files && e.target.files[0]; if (f) marker(f); };
     if ($("hkclear")) $("hkclear").onclick = () => { if ($("hkclear").dataset.armed !== "1") { $("hkclear").dataset.armed = "1"; $("hkclear").textContent = "Tap again to clear this map"; return; } balls = []; keep(); intro(); };
@@ -4227,7 +4233,7 @@ async function mySpeedsSheet() {
 const FREE_SPEED = 0;
 async function speedSheet() {
   if (S.isAdmin === undefined) S.isAdmin = await Store.unlimited().catch(() => false);
-  if (!S.isAdmin && Math.max(num(S.profile.speed_used) || 0, devUsed("speed")) >= FREE_SPEED) {
+  if (!hasFull() && Math.max(num(S.profile.speed_used) || 0, devUsed("speed")) >= FREE_SPEED) {
     premiumSheet("Speed checks are part of Premium.");
     const pb = Math.round(num(S.profile.speed_pb) || 0);
     $("sheet-body").insertAdjacentHTML("beforeend", `<button class="btn ghost" id="spfast2" style="margin-top:8px">Want to bowl faster? Get drills</button>`); $("spfast2").onclick = () => fasterSheet(pb);
@@ -4235,7 +4241,7 @@ async function speedSheet() {
     $("sheet-body").insertAdjacentHTML("beforeend", `<button class="btn ghost" id="spmine2" style="margin-top:8px">My speeds</button>`); $("spmine2").onclick = () => mySpeedsSheet();
     return;
   }
-  const freeNote = S.isAdmin ? "" : `<p class="note" style="margin:0 0 12px">Your free speed check. If a reading looks wrong, it won't count, so you can re-mark the clip.</p>`;
+  const freeNote = hasFull() ? "" : `<p class="note" style="margin:0 0 12px">Your free speed check. If a reading looks wrong, it won't count, so you can re-mark the clip.</p>`;
   let pitch = Number(pref("pitch", "20.12")), slow = Number(pref("slowmo", "1"));
   const PITCHES = [[20.12, "Full pitch (22 yards)"], [19, "19 m"], [18, "18 m (U13s)"], [17, "17 m"], [16, "16 m (U10 to U12)"]];
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">How fast do I bowl?</h2><button class="close" data-close aria-label="Close">×</button></div>
@@ -4319,7 +4325,7 @@ async function speedSheet() {
       const r = speedFor(frames, slow), hi = speedFor(Math.max(0.5, frames - 1), slow), lo = speedFor(frames + 1, slow);
       if (r.dt <= 0.2 || r.gun > 170) { $("spst").textContent = `That works out at ${Math.round(r.gun)} km/h, which is faster than anyone bowls. Check the two moments and the "Filmed in" setting.`; $("spres").innerHTML = ""; return; }
       if (r.gun < 30) { $("spst").textContent = `That works out at ${Math.round(r.gun)} km/h, which looks too slow. If the clip plays in slo-mo, change "Filmed in" above.`; $("spres").innerHTML = ""; return; }
-      if (!S.isAdmin && !counted) { counted = true; devUse("speed"); const n = (num(S.profile.speed_used) || 0) + 1; S.profile.speed_used = n; Store.countSpeed(S.user.id, n).catch(() => {}); }
+      if (!hasFull() && !counted) { counted = true; devUse("speed"); const n = (num(S.profile.speed_used) || 0) + 1; S.profile.speed_used = n; Store.countSpeed(S.user.id, n).catch(() => {}); }
       const gun = Math.round(r.gun), pb = num(S.profile.speed_pb) || 0, isPb = gun > pb;
       const spread = Math.max(1, Math.round((hi.gun - lo.gun) / 2));
       const slowHint = slow === 1 && !hiFps && r.gun < 80
@@ -4331,7 +4337,7 @@ async function speedSheet() {
       ${spread > 6 ? `<p class="note" style="margin:8px 0 0">One frame either way changes this a lot. Film in slo-mo for a tighter reading.</p>` : ""}${slowHint}
       <p class="note" style="margin:8px 0 0">TV replays are slowed by an unknown amount, so they can't be measured properly.</p></div>
       <p class="err" id="sperr"></p><button class="btn" id="spsave">Save${isPb ? " my new PB" : ""} to my diary</button><button class="btn ghost" id="spshare" style="margin-top:8px">Share my speed</button><button class="btn ghost" id="spfaster" style="margin-top:8px;border-color:var(--coral);color:var(--coral)">Want to bowl faster? Get drills</button><button class="btn ghost" id="spagain" style="margin-top:8px">${S.isAdmin ? "Time another ball" : "Re-mark this clip"}</button>`;
-      $("spagain").onclick = () => { if (!S.isAdmin) { rel = arr = null; $("spres").innerHTML = ""; $("spst").innerHTML = "Step to the <b>first frame the ball is out of the hand</b>, then tap 1."; return; } URL.revokeObjectURL(url); speedSheet(); };
+      $("spagain").onclick = () => { if (!hasFull()) { rel = arr = null; $("spres").innerHTML = ""; $("spst").innerHTML = "Step to the <b>first frame the ball is out of the hand</b>, then tap 1."; return; } URL.revokeObjectURL(url); speedSheet(); };
       $("spfaster").onclick = async () => {
         try { await addToToday(`Speed check: about ${gun} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); if (!logged) { logged = true; Store.logSpeed(gun, "check").catch(() => {}); } if (isPb) { await Store.saveSpeedPb(S.user.id, gun); S.profile.speed_pb = gun; } await refresh(); render(); } catch (x) { /* still show drills */ }
         URL.revokeObjectURL(url); fasterSheet(gun);
@@ -4425,7 +4431,7 @@ async function speedSheet() {
   function showAuto(kmh, howNote) {
     const body = $("sp-body"), e = lastEvt, file = lastFile;
     const isPb = kmh > (num(S.profile.speed_pb) || 0);
-    if (!S.isAdmin) { devUse("speed"); const n = (num(S.profile.speed_used) || 0) + 1; S.profile.speed_used = n; Store.countSpeed(S.user.id, n).catch(() => {}); }
+    if (!hasFull()) { devUse("speed"); const n = (num(S.profile.speed_used) || 0) + 1; S.profile.speed_used = n; Store.countSpeed(S.user.id, n).catch(() => {}); }
     let logged = false;
     const keep = async () => { if (logged) return; logged = true; await addToToday(`Speed check (auto): about ${kmh} km/h${isPb ? " (new PB)" : ""}`, { kind: "nets" }); Store.logSpeed(kmh, "ai").catch(() => {}); if (isPb) { await Store.saveSpeedPb(S.user.id, kmh); S.profile.speed_pb = kmh; } };
     body.innerHTML = `${lastImg && !howNote ? `<img src="${lastImg}" alt="The release, with the ball's path marked in orange" style="width:100%;border-radius:18px;margin-bottom:12px;background:#111">` : ""}
@@ -4680,7 +4686,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "mindset") mindsetSheet();
   else if (a === "hawk") hawkSheet();
   else if (a === "plans") plansSheet();
-  else if (a === "drsvideo") drsVideoSheet();
+  else if (a === "drsvideo") { if (S.isAdmin === false || onPro()) premiumSheet(DRS_WHY); else drsVideoSheet(); }
   else if (a === "leader") leaderSheet();
   else if (a === "week") weekSheet();
   else if (a === "newsquad") newSquadSheet();
@@ -4760,10 +4766,11 @@ document.addEventListener("click", async (e) => {
   else if (a === "skillstoggle") { setPref("skillsDay", pref("skillsDay", "1") === "1" ? "0" : "1"); render(); }
   else if (a === "wkmove") moveSheet(t.dataset.v);
   else if (a === "trainday") { const d = Number(t.dataset.v), cur = trainDays(); setPref("traindays", (cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d)).sort().join(",")); render(); }
-  else if (a === "matchpremium") premiumSheet("Pro and Premium unlock the Match tab: the live pitch map, DRS reviews, nets chase, bowling plans and fields, plus AI analysis and speed checks.");
+  else if (a === "goprem") premiumSheet("Add AI analysis, speed checks, 3D replay and DRS reviews to what you've already got.");
+  else if (a === "matchpremium") premiumSheet("Pro and Premium unlock the Match tab: the live pitch map, nets chase, bowling plans and fields. Premium adds DRS reviews, AI analysis and speed checks.");
   else if (a === "gympremium3") premiumSheet("Premium unlocks the whole Gym: cricket gym plans, season phases, your week planned around games and training, the elite game primer, the meal plan, and exactly what to beat every session.");
   else if (a === "gympremium2") premiumSheet("Premium plans your season: pick your phase (off-season, pre-season, in season or season break) and Crease lays out your week around game day, with an elite primer (flexibility, power and speed) the day before you play. It also unlocks the Explosive power plan.");
-  else if (a === "phase") { if (S.isAdmin === false) return premiumSheet("Season phases are part of Premium. Crease changes your sets and sessions for each part of the season, and plans your week around game day."); const v = t.dataset.v; setPref("phase", v); render(); toast(GYM.PHASES[v].name + " phase"); }
+  else if (a === "phase") { if (S.isAdmin === false) return premiumSheet("Season phases are part of Pro and Premium. Crease changes your sets and sessions for each part of the season, and plans your week around game day."); const v = t.dataset.v; setPref("phase", v); render(); toast(GYM.PHASES[v].name + " phase"); }
   else if (a === "gympremium") premiumSheet("Free gets you one gym plan. Premium lets you combine plans (like Bowl faster + Anaerobic) and tells you exactly what to beat each session, based on last time.");
   else if (a === "streakinfo") { const k = streak(); openSheet(`<div class="top"><h1 style="font-size:26px">🔥 ${k.n}-day streak</h1><button class="x" data-close aria-label="Close" style="font-size:22px">×</button></div>
     <p class="soft">Do one thing for your cricket every day to keep your streak going: a daily check-in, a session in your diary, a gym workout or a drill.</p>
