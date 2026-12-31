@@ -989,7 +989,7 @@ function me() {
   <p class="muted" style="margin:6px 0 14px;font-size:14px">${esc(S.user.email || "")}</p><button class="btn ghost" data-act="profile">Edit profile</button></div>
   ${p.role === "coach" ? "" : squadCard()}
   <div class="card"><h2>Add Crease to your home screen</h2><p class="soft" style="margin:0">iPhone: tap Share, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
-  ${onPro() ? `<div class="card"><h2>Crease Pro</h2><p class="soft" style="margin:0 0 12px">You've got the gym plans, game-day primer, meal plan, pitch map, bowling plans and fields. Premium adds AI analysis, speed checks, 3D replay and DRS reviews.</p><button class="btn ghost" data-act="goprem">See Premium</button></div>` : ""}
+  ${onPro() ? `<div class="card"><h2>Crease Pro</h2><p class="soft" style="margin:0 0 12px">You've got the gym plans, season phases, game-day primer and meal plan. Premium adds AI analysis, speed checks, pitch maps, bowling plans, DRS reviews and the skills coach.</p><button class="btn ghost" data-act="goprem">See Premium</button></div>` : ""}
   ${hasFull() ? `<div class="card" style="border:2px solid var(--lime)"><h2 style="color:var(--lime)">⭐ Founding member</h2><p class="soft" style="margin:0">You joined early, so everything in Crease is free for you: AI analysis, speed checks, pitch maps and whatever comes next. Thanks for being one of the first.</p></div>` : ""}
   <div class="card" id="notifcard"><h2>Reminders</h2><p class="muted" style="margin:0">Loading…</p></div>
   <div id="familycard"></div>
@@ -1189,7 +1189,7 @@ function gameOversPrompt() {
 function skillsHooks() {
   if (gameOversPrompt()) return;
   if (weeklyUpsell()) return;
-  if (!S.user || !S.profile || S.profile.role === "coach" || S.isAdmin === false || S.onboardingOpen || $("sheet").hidden === false) return;
+  if (!S.user || !S.profile || S.profile.role === "coach" || needsPremium() || S.onboardingOpen || $("sheet").hidden === false) return;
   if (pref("onboardingDone-" + S.user.id, "") !== "1") return;
   const td = (new Date().getDay() + 6) % 7, isSkills = planKeys().length && (weekDays()[td] || {}).kind === "skills";
   if (!pref("skillAsked", "") && !pref("skillFocus", "")) { setPref("skillAsked", "1"); return skillPickSheet(); }
@@ -1393,7 +1393,7 @@ function skillPickSheet() {
   <button type="button" class="chip" data-skp="all" style="min-height:48px">🔄 All of them, a week each</button></div>`);
   document.querySelectorAll("[data-skp]").forEach((b) => (b.onclick = () => { setPref("skillFocus", b.dataset.skp); closeSheet(); syncSkillsPush(); toast(b.dataset.skp === "all" ? "You'll work through every skill, a week each" : `Locked in: ${DRILLS[b.dataset.skp][1].toLowerCase()}`); }));
 }
-// Home card: pick a skill to get better at and get a drill session for it (Pro and Premium).
+// Home card: pick a skill to get better at and get a drill session for it (Premium).
 function skillCard() {
   return `<div class="card" style="background:linear-gradient(135deg,#1d1730,#111613);border:1px solid #B48CFF44"><div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#B48CFF">🎯 SKILLS COACH</div>
   <h2 style="margin:6px 0 4px">What do you want to get better at?</h2><p class="soft" style="margin:0 0 12px;font-size:14px">Tap one for a drill session you can do at the nets.</p>
@@ -1584,7 +1584,7 @@ function weekCard() {
     <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="wkmove">↪ Move a session to another day</button>
     <div class="row2" style="margin-top:10px"><button class="btn ghost" style="min-height:44px" data-act="cardio">🏃 Log a run</button><button class="btn ghost" style="min-height:44px" data-act="timer">⏱ Timer</button></div>
     <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="meals">🍝 Game-week meal plan</button>
-    <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="skillstoggle">${pref("skillsDay", "1") === "1" ? "🎯 Skills day is on · turn off" : "🎯 Add a skills day (bowling or batting)"}</button>
+    ${onPro() ? "" : `<button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="skillstoggle">${pref("skillsDay", "1") === "1" ? "🎯 Skills day is on · turn off" : "🎯 Add a skills day (bowling or batting)"}</button>`}
     <p class="note" style="margin:8px 0 0">${games ? "⚡ Elite primer the day before your game: flexibility, then fast and sharp, so you play electric, not sore. Tap a day to start it." : "Gym, running and bike/swim days are spread out so you recover between them. Days tick off by themselves when you log them, or when Strava brings them in."}</p></div>`;
 }
 // The week plan with any sessions the player has moved or skipped this week (saved on this phone).
@@ -1594,7 +1594,7 @@ function weekMoves() { const mon = addDays(today(), -((new Date().getDay() + 6) 
 function saveMoves(list) { const { mon } = weekMoves(); setPref("wkmoves", JSON.stringify({ [mon]: list })); }
 function weekDays() {
   if (mixOn()) buildMix();
-  const cl = cardioLikes(), days = GYM.weekPlan(weekTarget(), phase(), gameDay(), trainDays(), pref("skillsDay", "1") === "1" ? 1 : 0).map((d) => (cl.length && !cl.includes("run") && d.kind === "run" ? { ...d, kind: "offfeet" } : { ...d }));
+  const cl = cardioLikes(), days = GYM.weekPlan(weekTarget(), phase(), gameDay(), trainDays(), pref("skillsDay", "1") === "1" && !onPro() ? 1 : 0).map((d) => (cl.length && !cl.includes("run") && d.kind === "run" ? { ...d, kind: "offfeet" } : { ...d }));
   for (const [from, to] of weekMoves().list) {
     const src = days[from]; if (!src || !MOVABLE.includes(src.kind)) continue;
     if (to < 0) { days[from] = { kind: "skipped" }; continue; }
@@ -2068,9 +2068,11 @@ function tiltDrag(el, draw) {
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
 }
 const setPref = (k, v) => { try { localStorage.setItem("crease-" + k, v); } catch (e) {} };
-// Pro has the gym, Match tab and planning tools. AI analysis, speed checks, DRS, 3D replay and season compare need Premium.
+// Pro is the fitness side: gym plans, season phases, game-day primer, meal plan and the timer.
+// Match tools (pitch map, chase, plans, DRS), skills coach, AI analysis, speed checks, 3D replay and season compare need Premium.
 const onPro = () => S.isAdmin === true && Store.proOnly();
 const hasFull = () => !!S.isAdmin && !onPro();
+const needsPremium = () => S.isAdmin === false || onPro();
 const FREE_ANALYSES = 0; // Free is the bare minimum: logging, check-ins, load and injury warnings, parent link
 // Free goes are also counted on this phone, so a second account on the same phone doesn't get more.
 const devUsed = (k) => Number(pref("used-" + k, "0")) || 0;
@@ -2359,13 +2361,13 @@ function premiumSheet(why) {
   <div class="card" style="margin:0 0 14px;border:2px solid var(--lime)"><b style="font-size:18px">Premium yearly</b>
   <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 2px"><b style="font-size:42px;line-height:1.1;letter-spacing:-.03em">${deal ? "A$119.20" : "A$149"}</b><span class="soft">${deal ? "for your first year" : "a year"}</span></div>
   <p class="soft" style="margin:0 0 10px;font-size:14px">${deal ? "Then A$149 a year. Founding 20% off ends 31 January." : "Works out to about A$2.87 a week."} Cancel any time.</p>
-  ${tick("Unlimited AI analysis and speed checks")}${tick("All the gym plans, with targets to beat")}${tick("3D replay, biomechanics and DRS reviews")}
+  ${tick("Unlimited AI analysis and speed checks")}${tick("All the gym plans, with targets to beat")}${tick("Pitch maps, DRS reviews and 3D replay")}
   <a class="btn" href="${payUrl("prem_y")}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;margin-top:14px;min-height:60px;font-size:19px;text-decoration:none">Upgrade to yearly</a></div>
   ${onPro() ? `<p class="soft" style="margin:0 0 12px;font-size:14px"><b>Already paying for Pro?</b> Premium is a separate plan, so <a href="https://billing.stripe.com/p/login/00weVces552p0PHdzT57W00" target="_blank" rel="noopener" style="color:var(--lime)">cancel Pro</a> once Premium is on. Otherwise you'll pay for both.</p>` : ""}
   <p class="note" style="margin:0 0 12px">Under 18? Ask a parent to pay. Stripe handles the payment. Use the same email as your Crease account and Premium switches on once it goes through.</p>
   <details class="more"><summary>See other plans</summary>
   ${b("prem_m", "Premium monthly", "A$19.99")}${onPro() ? "" : b("pro_m", "Pro monthly", "A$9.99") + b("pro_y", "Pro yearly", deal ? "A$63.20 first year" : "A$79")}${b("family", "Family yearly", "A$249")}
-  <p class="note" style="margin-top:10px">${onPro() ? "" : "Pro is the gym plans, game-day primer and pitch map. "}Family is Premium for up to 4 players.${deal && !onPro() ? " Pro yearly is A$79 a year after the first." : ""}</p></details>
+  <p class="note" style="margin-top:10px">${onPro() ? "" : "Pro is the gym plans, season phases, game-day primer and meal plan. "}Family is Premium for up to 4 players.${deal && !onPro() ? " Pro yearly is A$79 a year after the first." : ""}</p></details>
   <button type="button" class="link" data-close style="display:block;margin:6px auto 0;min-height:44px">Not now</button>`);
 }
 
@@ -2738,20 +2740,21 @@ async function addToToday(note, fallback, workOn) {
 
 // ---------- pitch map: "Hawk-Eye lite" from a phone behind the bowler ----------
 const FREE_MAPS = 1;
+const SKILL_WHY = "The skills coach is part of Premium: drill sessions for swing, seam, spin, yorkers, pace, batting and fielding.";
 const DRS_WHY = "DRS-style LBW reviews are part of Premium: see where it pitched, where it hit and whether it was hitting the stumps.";
 // ---------- Match tab: pitch map, DRS reviews and bowling plans in one place ----------
 function matchView() {
   if (S.isAdmin === undefined) { Store.unlimited().catch(() => false).then((u) => { S.isAdmin = u; if (S.tab === "match") render(); }); return `<div class="top"><h1 style="font-size:28px">Match</h1></div><p class="muted" style="text-align:center">Loading…</p>`; }
-  if (S.isAdmin === false) return `<div class="top"><h1 style="font-size:28px">Match</h1></div>
+  if (needsPremium()) return `<div class="top"><h1 style="font-size:28px">Match</h1></div>
   <div class="card" style="text-align:center;border:2px solid var(--gold)"><div style="font-size:44px" aria-hidden="true">🏏</div>
-    <div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--gold);margin-top:6px">★ PRO AND PREMIUM</div>
+    <div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--gold);margin-top:6px">★ PREMIUM</div>
     <h2 style="margin:6px 0 8px">Your nets and match day, sorted</h2>
     <div style="text-align:left;line-height:1.9;margin:0 auto 14px;max-width:320px">
       ✅ Live pitch map from a phone on a tripod<br>
       ✅ Nets chase with a live scoreboard<br>
       ✅ Bowling plans and field settings<br>
-      ⭐ DRS-style LBW reviews (Premium)<br>
-      ⭐ AI analysis and speed checks (Premium)</div>
+      ✅ DRS-style LBW reviews<br>
+      ✅ AI analysis and speed checks</div>
     <button class="btn" data-act="matchpremium">Unlock Crease</button></div>`;
   let tb = []; try { const s = JSON.parse(pref("hawkBalls", "null")); if (s && s.day === today()) tb = s.balls || []; } catch (x) {}
   const style = pref("hawkStyle", "pace"), hand = pref("hawkHand", "right"), pitch = Number(pref("pitch", "20.12"));
@@ -3051,7 +3054,7 @@ function saneKmh(k, others = []) {
 async function hawkSheet() {
   if (!window.HAWK) return toast("Pitch map is still loading. Try again in a sec.");
   if (S.isAdmin === undefined) S.isAdmin = await Store.unlimited().catch(() => false);
-  if (!S.isAdmin && Math.max(num(S.profile.pitch_used) || 0, devUsed("pitch")) >= FREE_MAPS) return premiumSheet("The live pitch map is part of Pro and Premium.");
+  if (!hasFull() && Math.max(num(S.profile.pitch_used) || 0, devUsed("pitch")) >= FREE_MAPS) return premiumSheet("The live pitch map is part of Premium.");
   let pitch = Number(pref("pitch", "20.12")), style = pref("hawkStyle", "pace"), hand = pref("hawkHand", "right");
   let balls = []; try { const saved = JSON.parse(pref("hawkBalls", "null")); if (saved && saved.day === today()) balls = saved.balls; } catch (x) {}
   const PITCHES = [[20.12, "Full pitch (22 yards)"], [19, "19 m"], [18, "18 m (U13s)"], [17, "17 m"], [16, "16 m (U10 to U12)"]];
@@ -3059,7 +3062,7 @@ async function hawkSheet() {
   const intro = () => {
     $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Pitch map</h2><button class="close" data-close aria-label="Close">×</button></div>
     <p class="soft" style="margin-top:0">Hawk-Eye for your nets. See exactly where every ball pitched: yorker, full, good length or short, and on the stumps or wide.</p>
-    ${S.isAdmin ? "" : `<p class="note" style="margin:0 0 12px">Your free pitch map. It counts once you add your first ball.</p>`}
+    ${hasFull() ? "" : `<p class="note" style="margin:0 0 12px">Your free pitch map. It counts once you add your first ball.</p>`}
     <div class="card" style="background:var(--s1)"><h2>How to film</h2>
     <p class="soft" style="margin:0 0 6px">• Put the phone on a tripod <b>where the umpire stands</b>, behind the bowler's stumps, as high as you can.</p>
     <p class="soft" style="margin:0 0 6px">• Get the <b>whole pitch</b> and both creases in shot. Don't move the phone.</p>
@@ -3204,7 +3207,7 @@ async function hawkSheet() {
         lastT = b.t;
         const ball = { x: b.x, y: b.y, length: b.length, line: b.line, color: b.color, kmh: saneKmh(b.kmh, balls.map((q) => q.kmh)), auto: true };
         balls.push(ball); keep(); pop(ball);
-        if (!S.isAdmin && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); }
+        if (!hasFull() && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); }
       }
     };
     $("lvgo").onclick = () => {
@@ -3355,7 +3358,7 @@ async function hawkSheet() {
       if (found.length) found = await checkFound(found);
       const raw = found.map((b) => b.kmh);
       for (const b of found) balls.push({ x: b.x, y: b.y, length: b.length, line: b.line, color: b.color, kmh: saneKmh(b.kmh, raw), auto: true });
-      if (found.length) { keep(); if (!S.isAdmin && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); } }
+      if (found.length) { keep(); if (!hasFull() && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); } }
       toast(found.length ? `Found ${found.length} ball${found.length === 1 ? "" : "s"}. Check them on the map.` : "Couldn't spot any balls. Tap them by hand instead.");
       stepBall(); draw();
       if (found.length) { URL.revokeObjectURL(url); removeEventListener("resize", draw); results(); }
@@ -3393,7 +3396,7 @@ async function hawkSheet() {
         const r = HAWK.classify(cal, pend[0], pend[1], style, hand);
         if (r.y < -0.5 || r.y > pitch + 1 || Math.abs(r.x) > 3) { toast("That's off the pitch. Tap where the ball bounces."); return; }
         balls.push({ x: +r.x.toFixed(3), y: +r.y.toFixed(3), length: r.length, line: r.line, color: r.color }); keep();
-        if (!S.isAdmin && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); }
+        if (!hasFull() && !counted) { counted = true; devUse("pitch"); const n = (num(S.profile.pitch_used) || 0) + 1; S.profile.pitch_used = n; Store.countPitch(S.user.id, n).catch(() => {}); }
         toast(`${r.length}, ${r.line.toLowerCase()}`); pend = null; stepBall(); draw();
       };
       $("hkdone").onclick = () => { URL.revokeObjectURL(url); removeEventListener("resize", draw); results(); };
@@ -4685,8 +4688,8 @@ document.addEventListener("click", async (e) => {
   else if (a === "breathe") breatheSheet();
   else if (a === "mindset") mindsetSheet();
   else if (a === "hawk") hawkSheet();
-  else if (a === "plans") plansSheet();
-  else if (a === "drsvideo") { if (S.isAdmin === false || onPro()) premiumSheet(DRS_WHY); else drsVideoSheet(); }
+  else if (a === "plans") { if (S.profile.role !== "coach" && needsPremium()) premiumSheet("Bowling plans and field settings are part of Premium."); else plansSheet(); }
+  else if (a === "drsvideo") { if (needsPremium()) premiumSheet(DRS_WHY); else drsVideoSheet(); }
   else if (a === "leader") leaderSheet();
   else if (a === "week") weekSheet();
   else if (a === "newsquad") newSquadSheet();
@@ -4714,7 +4717,7 @@ document.addEventListener("click", async (e) => {
     else S.planDraft = d.concat(k);
     render();
   }
-  else if (a === "chase") chaseSheet();
+  else if (a === "chase") { if (S.profile.role !== "coach" && needsPremium()) premiumSheet("Nets chase is part of Premium: set a target, set the field and play a real finish."); else chaseSheet(); }
   else if (a === "myplan") myPlanSheet();
   else if (a === "mpcheck") myPlanCheck(t.dataset.v);
   else if (a === "saveplans") { if ((S.planDraft || []).length) await savePlans(S.planDraft); }
@@ -4760,14 +4763,14 @@ document.addEventListener("click", async (e) => {
   else if (a === "wrapped") wrappedSheet();
   else if (a === "compare") compareSheet();
   else if (a === "cond") condSheet(t.dataset.v);
-  else if (a === "skillsday") skillsSheet();
-  else if (a === "skill") { if (S.isAdmin === false) premiumSheet("The skills coach is part of Pro and Premium: drill sessions for swing, seam, spin, yorkers, pace, batting and fielding."); else { setPref("skillFocus", t.dataset.v); syncSkillsPush(); skillsSheet(t.dataset.v); } }
+  else if (a === "skillsday") { if (needsPremium()) premiumSheet(SKILL_WHY); else skillsSheet(); }
+  else if (a === "skill") { if (needsPremium()) premiumSheet(SKILL_WHY); else { setPref("skillFocus", t.dataset.v); syncSkillsPush(); skillsSheet(t.dataset.v); } }
   else if (a === "sharerings") shareRingsSheet();
   else if (a === "skillstoggle") { setPref("skillsDay", pref("skillsDay", "1") === "1" ? "0" : "1"); render(); }
   else if (a === "wkmove") moveSheet(t.dataset.v);
   else if (a === "trainday") { const d = Number(t.dataset.v), cur = trainDays(); setPref("traindays", (cur.includes(d) ? cur.filter((x) => x !== d) : cur.concat(d)).sort().join(",")); render(); }
-  else if (a === "goprem") premiumSheet("Add AI analysis, speed checks, 3D replay and DRS reviews to what you've already got.");
-  else if (a === "matchpremium") premiumSheet("Pro and Premium unlock the Match tab: the live pitch map, nets chase, bowling plans and fields. Premium adds DRS reviews, AI analysis and speed checks.");
+  else if (a === "goprem") premiumSheet("Add AI analysis, speed checks, pitch maps, DRS reviews and the skills coach to what you've already got.");
+  else if (a === "matchpremium") premiumSheet("Premium unlocks the Match tab: the live pitch map, DRS reviews, nets chase, bowling plans and fields, plus AI analysis and speed checks.");
   else if (a === "gympremium3") premiumSheet("Premium unlocks the whole Gym: cricket gym plans, season phases, your week planned around games and training, the elite game primer, the meal plan, and exactly what to beat every session.");
   else if (a === "gympremium2") premiumSheet("Premium plans your season: pick your phase (off-season, pre-season, in season or season break) and Crease lays out your week around game day, with an elite primer (flexibility, power and speed) the day before you play. It also unlocks the Explosive power plan.");
   else if (a === "phase") { if (S.isAdmin === false) return premiumSheet("Season phases are part of Pro and Premium. Crease changes your sets and sessions for each part of the season, and plans your week around game day."); const v = t.dataset.v; setPref("phase", v); render(); toast(GYM.PHASES[v].name + " phase"); }
