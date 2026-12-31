@@ -129,14 +129,21 @@ function render() {
   if (!S.user) return authView(root);
   if (!S.profile) return setupView(root);
   if (!S.profile.agreed_at && pref("agreed", "") !== TERMS_VERSION) return consentView(root);
-  const body = { home, diary, load: loadView, gym: gymView, match: matchView, me }[S.tab]();
+  const isCoach = S.profile.role === "coach";
+  if (isCoach && !["home", "tools", "me"].includes(S.tab)) S.tab = "home";
+  if (!isCoach && S.tab === "tools") S.tab = "home";
+  const body = { home, diary, load: loadView, gym: gymView, match: matchView, me, tools: coachToolsView }[S.tab]();
   root.innerHTML = `<div class="wrap">${Store.live ? "" : '<div class="demo"><b>Demo mode.</b> Data is saved in this browser only.</div>'}${installGuide()}${body}</div>
-  <nav class="tabs" aria-label="Main"><div class="in">
+  <nav class="tabs" aria-label="Main"><div class="in">${isCoach ? `
+    ${tabBtn("home", "Squads", '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6.1 4.6 1.8 5.3 4.4"/>')}
+    <button class="plus" data-act="coachplus" aria-label="Log overs for a player">+</button>
+    ${tabBtn("tools", "Tools", '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/>')}
+    ${tabBtn("me", "Me", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.4 4.1-6.5 8-6.5s7 2.1 8 6.5"/>')}` : `
     ${tabBtn("home", "Home", '<path d="M3 11l9-8 9 8v10H3z"/>')}
     ${tabBtn("load", "Stats", '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', S.tab === "diary")}
     <button class="plus" data-act="log" aria-label="Log a session">+</button>
     ${tabBtn("match", "Match", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>')}
-    ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}
+    ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}`}
   </div></nav>`;
   maybeShowWelcome();
   if (S.tab === "me") { notifCard().catch(() => {}); stravaCard().catch(() => {}); parentCard().catch(() => {}); familyCard().catch(() => {}); }
@@ -962,9 +969,9 @@ function loadView() {
 function me() {
   const p = S.profile;
   return `<div class="top"><h1 style="font-size:28px">Me</h1></div>
-  <div class="card"><h2>${esc(p.name)}</h2><p class="soft" style="margin:0">${esc([p.skill ? p.skill[0].toUpperCase() + p.skill.slice(1) : "", p.club].filter(Boolean).join(" · ") || "No club yet")}</p>
+  <div class="card"><h2>${esc(p.name)}</h2><p class="soft" style="margin:0">${esc([p.role === "coach" ? "Coach" : p.skill ? p.skill[0].toUpperCase() + p.skill.slice(1) : "", p.club].filter(Boolean).join(" · ") || "No club yet")}</p>
   <p class="muted" style="margin:6px 0 14px;font-size:14px">${esc(S.user.email || "")}</p><button class="btn ghost" data-act="profile">Edit profile</button></div>
-  ${squadCard()}
+  ${p.role === "coach" ? "" : squadCard()}
   <div class="card"><h2>Add Crease to your home screen</h2><p class="soft" style="margin:0">iPhone: tap Share, then <b>Add to Home Screen</b>. Android: tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
   ${S.isAdmin ? `<div class="card" style="border:2px solid var(--lime)"><h2 style="color:var(--lime)">⭐ Founding member</h2><p class="soft" style="margin:0">You joined early, so everything in Crease is free for you: AI analysis, speed checks, pitch maps and whatever comes next. Thanks for being one of the first.</p></div>` : ""}
   <div class="card" id="notifcard"><h2>Reminders</h2><p class="muted" style="margin:0">Loading…</p></div>
@@ -2385,6 +2392,7 @@ const playerRow = (q) => (r) => {
     <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(r.name || "Player")}</b><b style="color:${c};font-size:13px;white-space:nowrap">${lbl}</b></div>
     <div class="bar"><i style="width:${pct}%;background:${c}"></i></div>
     <div class="m" style="font-size:13px">${fmt(o)} of ${tgt} overs · ${r.sessions7} session${r.sessions7 === 1 ? "" : "s"} · ${esc(ago(r.last_day))}</div></div>
+    <button class="btn ghost" style="width:auto;min-height:36px;padding:0 12px;font-size:14px;flex:none" data-act="coachlog" data-p="${esc(r.player_id)}" data-n="${esc(r.name || "Player")}" aria-label="Log overs for ${esc(r.name || "player")}">+ Overs</button>
     <button class="x" data-act="kick" data-v="${esc(q.id)}" data-p="${esc(r.player_id)}" aria-label="Remove ${esc(r.name || "player")}">×</button></div>`;
 };
 function coachHero() {
@@ -2400,18 +2408,32 @@ function coachHero() {
     ${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : all.length ? `<div class="alerts"><div class="al"><i>✅</i><span>Everyone's within their bowling limits.</span></div></div>` : ""}
     ${avg ? `<p class="soft" style="margin:10px 0 0;font-size:14px">Last sessions felt ${FEEL_E[avg]} on average.</p>` : ""}</div>`;
 }
+function coachToolsView() {
+  return `${COACH_CSS}<div class="top"><h1 style="font-size:28px">Tools</h1></div>
+  ${coachToolsCard()}
+  <div class="card"><h2>✍️ Log overs for a player</h2><p class="soft" style="margin:0 0 12px">After a clinic or net session, put in what each player bowled. It counts in their load and warnings.</p><button class="btn" data-act="coachplus">Log overs</button></div>
+  <div class="card"><h2>📤 Get players in</h2><p class="soft" style="margin:0 0 12px">Each squad has its own join link. Send it to the group chat and players are in with one tap.</p>${(S.squads || []).map((q) => `<button class="btn ghost" style="margin-top:8px" data-act="sqinvite" data-v="${esc(q.id)}">${esc(q.name)}: invite link</button>`).join("") || '<button class="btn ghost" data-act="newsquad">Make a squad first</button>'}</div>
+  <div class="card"><h2>🔒 What you can see</h2><p class="soft" style="margin:0">Overs, sessions and load only. Players' sleep, check-ins and diary stay private to them.</p></div>`;
+}
+function coachPlusSheet() {
+  const all = (S.squads || []).flatMap((q) => ((S.overview && S.overview[q.id]) || []).map((r) => [q, r]));
+  if (!all.length) { openSheet(`<div class="sheet-head"><h2>No players yet</h2><button class="close" data-close aria-label="Close">×</button></div><p class="soft">Once players join your squad you can log overs for them here.</p>${(S.squads || []).length ? `<button class="btn" data-act="sqinvite" data-v="${esc(S.squads[0].id)}">Invite players</button>` : '<button class="btn" data-act="newsquad">Make a squad</button>'}`); return; }
+  openSheet(`<div class="sheet-head"><h2>Who bowled?</h2><button class="close" data-close aria-label="Close">×</button></div>
+  ${all.map(([q, r]) => `<button class="btn ghost" style="margin-top:8px;justify-content:space-between;display:flex" data-act="coachlog" data-p="${esc(r.player_id)}" data-n="${esc(r.name || "Player")}"><span>${esc(r.name || "Player")}</span><span class="muted" style="font-size:13px">${esc(q.name)}</span></button>`).join("")}`);
+}
 function coachHome() {
   const first = esc(S.profile.name.split(" ")[0]);
   const sq = S.squads || [];
-  return `${COACH_CSS}<div class="top">${logo}<span class="tr"><span class="hello">Coach ${first}</span>${meBtn()}</span></div>
+  return `${COACH_CSS}<div class="top"><span style="display:flex;align-items:center;gap:8px">${logo}<span style="background:var(--lime);color:#0B0F0D;font-weight:900;font-size:11px;letter-spacing:.14em;padding:4px 8px;border-radius:8px">COACH</span></span><span class="tr"><span class="hello">${first}</span>${meBtn()}</span></div>
   ${sq.length ? coachHero() : ""}
-  <button class="cta" data-act="newsquad"><span>New squad<small>Get a code your players join with</small></span><span aria-hidden="true" style="font-size:24px">+</span></button>
+  <button class="cta" data-act="newsquad"><span>New squad<small>Get a link your players join with</small></span><span aria-hidden="true" style="font-size:24px">+</span></button>
   ${sq.length ? coachCalCard() : ""}
-  ${coachToolsCard()}
-  ${sq.length ? "" : '<div class="card"><p class="empty" style="padding:8px">Make your first squad, then send the code to your players. They enter it under Me → Join a squad.</p></div>'}
+  ${sq.length ? "" : '<div class="card"><p class="empty" style="padding:8px">Make your first squad, then send the link to your players\' group chat. They tap it and they\'re in.</p></div>'}
   ${sq.map((q) => { const rows = (S.overview && S.overview[q.id]) || []; return `<div class="card">
     <div class="sqhead"><div><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.12em">SQUAD</div><h2 style="margin:2px 0 2px;font-size:24px">${esc(q.name)}</h2><span class="soft" style="font-size:14px">${rows.length} player${rows.length === 1 ? "" : "s"}</span></div>
     <div style="text-align:right"><div class="muted" style="font-size:11px;font-weight:800;letter-spacing:.1em">JOIN CODE</div><b style="font-size:24px;letter-spacing:.12em;color:var(--lime)">${esc(q.code)}</b></div></div>
+    <button class="btn ghost" style="min-height:40px;margin-top:10px" data-act="sqinvite" data-v="${esc(q.id)}">📤 Invite players with a link</button>
+    ${rows.length ? "" : `<p class="soft" style="font-size:14px;margin:10px 0 0">No players yet. Send the link to your group chat and they'll show up here with their overs for the week.</p>`}
     ${rows.length ? `<div class="cshead" style="margin-top:14px">Bowling load this week</div>${rows.slice().sort((a, b) => (Number(b.overs7) || 0) / (b.target || DEFAULT_TARGET[b.skill] || 25) - (Number(a.overs7) || 0) / (a.target || DEFAULT_TARGET[a.skill] || 25)).map(playerRow(q)).join("")}` : ""}
     <details class="teamplan"><summary>🎯 Team game plan${q.plan ? `: ${q.plan.good || 0}% good length · ${q.plan.line || 0}% on target` : " (not set)"}</summary>
       <div class="row2" style="margin-top:8px"><label class="f">Good length target %<input type="number" inputmode="numeric" min="0" max="100" id="tpg-${esc(q.id)}" value="${esc(q.plan && q.plan.good != null ? q.plan.good : 60)}"></label><label class="f">Stumps or channel %<input type="number" inputmode="numeric" min="0" max="100" id="tpl-${esc(q.id)}" value="${esc(q.plan && q.plan.line != null ? q.plan.line : 70)}"></label></div>
@@ -2545,12 +2567,42 @@ function csFeedbackSheet(id) {
     catch (x2) { $("cferr").textContent = x2.message || "Could not send. Try again."; }
   };
 }
+// Coach logs overs for a player in their squad (after a clinic or net session). Counts in the player's load.
+function coachLogSheet(pid, name) {
+  let ov = 6, kind = "nets";
+  openSheet(`<div class="sheet-head"><h2>Log overs for ${esc(String(name).split(" ")[0])}</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <div class="chips" id="clk" style="margin-bottom:12px"><button type="button" class="chip" data-v="nets" aria-pressed="true">Nets</button><button type="button" class="chip" data-v="match" aria-pressed="false">Match</button></div>
+  <label class="f">Day<input id="cld" type="date" max="${today()}" min="${addDays(today(), -13)}" value="${today()}"></label>
+  <div style="display:flex;align-items:center;justify-content:center;gap:18px;margin:14px 0"><button type="button" class="btn ghost" id="clm" style="width:56px;min-height:56px;font-size:26px">−</button><div style="text-align:center"><b id="clv" style="font-size:44px">6</b><div class="muted" style="font-size:13px">overs</div></div><button type="button" class="btn ghost" id="clp" style="width:56px;min-height:56px;font-size:26px">+</button></div>
+  <p class="err" id="clerr" role="alert"></p><button class="btn" id="clsave">Save</button>
+  <p class="note" style="margin-top:10px">It goes straight into their bowling load and warnings. They'll see it was logged by you.</p>`);
+  const show = () => ($("clv").textContent = fmt(ov));
+  $("clm").onclick = () => { ov = Math.max(0, ov - 1); show(); }; $("clp").onclick = () => { ov = Math.min(60, ov + 1); show(); };
+  document.querySelectorAll("#clk .chip").forEach((b) => (b.onclick = () => { kind = b.dataset.v; document.querySelectorAll("#clk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
+  $("clsave").onclick = async () => {
+    try { await Store.coachLog(pid, $("cld").value || today(), ov, kind); closeSheet(); toast(`Logged ${fmt(ov)} overs for ${String(name).split(" ")[0]}`); await loadSquads(); render(); }
+    catch (x) { $("clerr").textContent = /not in one of your squads/.test(x.message || "") ? "They're not in your squad." : /function|does not exist/i.test(x.message || "") ? "Coach logging isn't switched on yet." : x.message || "Couldn't save. Try again."; }
+  };
+}
+function squadMadeSheet(q) {
+  const link = `https://creasecricket.app/app/?join=${q.code}`;
+  openSheet(`<div class="sheet-head"><h2>🎉 ${esc(q.name)} is ready</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 12px">Send this link to your players' group chat. They tap it, sign up and they're in your squad.</p>
+  <div style="background:var(--s2);border-radius:14px;padding:12px 14px;font-weight:700;overflow-wrap:anywhere">${esc(link)}</div>
+  <button class="btn" id="sqshare" style="margin-top:14px">📤 Send to my players</button>
+  <button class="btn ghost" id="sqcopy" style="margin-top:8px">Copy link</button>
+  <div class="card" style="margin:16px 0 0;background:var(--s1)"><h2 style="font-size:16px;margin:0 0 6px">What happens next</h2>
+  <p class="soft" style="margin:0;font-size:14px">1. Players join and log their overs in a few seconds.<br>2. You see everyone's load against their limit on your home screen.<br>3. After a clinic, tap <b>+ Overs</b> next to a player to log it for them.</p></div>`);
+  const msg = `Join my squad "${q.name}" on Crease. Tap this link and sign up, and you're in: ${link}`;
+  $("sqshare").onclick = async () => { try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast("Copied. Paste it in your group chat."); } } catch (x) {} };
+  $("sqcopy").onclick = async () => { try { await navigator.clipboard.writeText(link); toast("Link copied"); } catch (x) { toast(link); } };
+}
 function newSquadSheet() {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">New squad</h2><button class="close" data-close aria-label="Close">×</button></div>
   <label class="f">Squad name<input id="sqn" maxlength="60" placeholder="e.g. Under 15 Div 1"></label><p class="err" id="sqerr" role="alert"></p><button class="btn" id="sqsave">Create squad</button>`);
   $("sqsave").onclick = async () => {
     const n = $("sqn").value.trim(); if (!n) return ($("sqerr").textContent = "Give the squad a name.");
-    try { await Store.createSquad(n); await loadSquads(); closeSheet(); render(); toast("Squad made. Share the code!"); }
+    try { await Store.createSquad(n); await loadSquads(); closeSheet(); render(); const q = (S.squads || []).find((x) => x.name === n) || (S.squads || [])[0]; if (q) squadMadeSheet(q); else toast("Squad made. Share the code!"); }
     catch (x) { $("sqerr").textContent = /coaches/.test(x.message || "") ? "Set your role to Coach in Me → Edit profile first." : /squad|function/i.test(x.message || "") && /not find|does not exist/i.test(x.message || "") ? "Coach accounts are still being switched on. Try again soon." : (x.message || "Could not create. Try again."); }
   };
 }
@@ -4667,6 +4719,9 @@ document.addEventListener("click", async (e) => {
     <div class="stats" style="margin-top:12px"><div class="stat"><b>${k.n}</b><span>now</span></div><div class="stat"><b>${k.best}</b><span>best</span></div><div class="stat"><b>${STREAK_MILESTONES.find((m) => m > k.n) || "∞"}</b><span>next goal</span></div></div>
     ${k.doneToday ? "" : '<button class="btn" data-act="checkin" style="margin-top:16px">Check in now (30 seconds)</button>'}`); }
   else if (a === "milestones") milestonesListSheet();
+  else if (a === "coachplus") coachPlusSheet();
+  else if (a === "sqinvite") { const q = (S.squads || []).find((x) => x.id === t.dataset.v); if (q) squadMadeSheet(q); }
+  else if (a === "coachlog") coachLogSheet(t.dataset.p, t.dataset.n);
   else if (a === "road") roadSheet();
   else if (a === "trialup") premiumSheet("You're on your free week of Premium. Keep everything unlocked after it ends: gym plans, AI analysis, speed checks and the Match tab.");
   else if (a === "roadplan") roadPlanSheet();
@@ -4833,7 +4888,7 @@ function welcomeSheet() {
   const hs = homeScreenSteps();
   const steps = [
     { key: "hi", html: q(`Welcome to Crease, ${first} 👋`, coach ? "Here's what Crease does for your squad." : "Here's how Crease works. It takes a minute to set up.") +
-      (coach ? row("👥", "Make a squad", "Send one link to your group chat and players are in.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("🎤", "Talk your session notes", "Players get them straight away. Their diary stays private.")
+      (coach ? row("👥", "Make a squad", "Send one link to your group chat and players are in.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("✍️", "Log overs for them", "After a clinic, tap + Overs next to a player. It counts in their load.") + row("🔒", "Their private stuff stays private", "You see overs and load. Never their sleep, check-ins or diary.")
              : row("📝", "Log every session", "Nets, games and gym. Takes 10 seconds.") + row("🔢", "Crease counts your overs", "Against Cricket Australia's junior guidelines.") + row("⚠️", "Get warned before a big week", "So you stay on the park.")) },
     ...(coach ? [] : [{ key: "age", html: q("How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
       `<div class="chips tiles">${AGE_PICKS.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` },
@@ -4851,7 +4906,7 @@ function welcomeSheet() {
       `<div id="obinst"></div>` + hs.html + `<p class="muted" style="margin:10px 0 0;font-size:14px">Done it, or want to do it later? Tap Next.</p>` },
     ...(pushOK ? [{ key: "notif", html: q("Turn on reminders?", coach ? "Get a heads-up when players log sessions and when a kid's near their limit." : "One a day: what's on today, and a nudge before your streak ends. Nothing spammy.") +
       `<div style="text-align:center;font-size:64px;margin:10px 0 18px" aria-hidden="true">🔔</div><button class="btn" id="obnotif" style="min-height:58px">Turn on reminders</button><p class="err" id="obnerr" role="alert"></p>` }] : []),
-    { key: "go", html: q("You're all set 🎉", coach ? "Start by making your squad. Then share the join code in your team chat." : "Your first 7 days of Premium are free, so everything is unlocked. Now a quick look around the app. It takes 30 seconds, and you can skip it.") +
+    { key: "go", html: q("You're all set 🎉", coach ? "Start by making your squad. Then send its join link to your team chat." : "Your first 7 days of Premium are free, so everything is unlocked. Now a quick look around the app. It takes 30 seconds, and you can skip it.") +
       `<div style="text-align:center;font-size:72px;margin:20px 0" aria-hidden="true">${coach ? "👥" : "🏏"}</div>` },
   ];
   openSheet(wizHTML("Getting started", steps, `<button class="btn" id="obgo" data-wzsave hidden>${coach ? "Create my first squad" : "Show me around 👀"}</button>`));
