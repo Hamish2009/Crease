@@ -184,15 +184,23 @@ const statSeg = () => `<div class="seg" role="tablist"><button data-tab="load" r
 const logo = `<span class="logo"><svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg>crease<b>.</b></span>`;
 
 function authView(root) {
-  const mode = authView.mode || "in";
+  // New to Crease on this phone? Start on Create account. Anyone who has used it here before gets Sign in.
+  let used = true; try { used = Object.keys(localStorage).some((k) => /^crease-(agreed|onboardingDone-)/.test(k)); } catch (e) {}
+  const mode = authView.mode || (used ? "in" : "up");
   if (location.hash === "#reset" && S.recovering) return resetView(root);
   const up = mode === "up", forgot = mode === "forgot";
+  // Coach or player: picked here, saved with the account, and it decides which set-up they get next.
+  const role0 = authView.role || (pref("wantCoach", "") === "1" ? "coach" : pref("joinCode", "") ? "player" : "");
+  const upLede = (r) => r === "coach" ? "See every bowler's load, add overs for them and message your squad." : "Crease counts your overs, checks your speed and warns you before you overdo it.";
   root.innerHTML = `<div class="auth-bg" aria-hidden="true"></div><form class="auth" id="af" novalidate>
   <div class="auth-top">${logo}</div>
   ${forgot ? "" : `<div class="auth-seg" role="tablist"><button type="button" role="tab" data-mode="in" ${!up ? 'aria-selected="true"' : ""}>Sign in</button><button type="button" role="tab" data-mode="up" ${up ? 'aria-selected="true"' : ""}>Create account</button></div>`}
   <h1>${mode === "in" ? "Welcome back<b>.</b>" : up ? "Bowl fast. <span>Stay on the park.</span>" : "Reset your password<b>.</b>"}</h1>
-  <p class="lede">${forgot ? "We'll email you a link to choose a new password." : up ? "Crease counts your overs, checks your speed and warns you before you overdo it." : "Your overs, your speed and your diary, right where you left them."}</p>
+  <p class="lede" id="alede">${forgot ? "We'll email you a link to choose a new password." : up ? upLede(role0) : "Your overs, your speed and your diary, right where you left them."}</p>
   ${up ? `<div class="auth-chips"><span>Workload tracking</span><span>Speed check</span><span>Injury heads-up</span></div>` : ""}
+  ${up ? `<fieldset class="auth-age"><legend>I'm a</legend>
+    <label class="pill"><input type="radio" name="role" value="player" ${role0 === "player" ? "checked" : ""}><span>Player</span></label>
+    <label class="pill"><input type="radio" name="role" value="coach" ${role0 === "coach" ? "checked" : ""}><span>Coach</span></label></fieldset>` : ""}
   <label class="f">Email<input id="ae" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(authView.email || "")}" required></label>
   ${forgot ? "" : `<label class="f">Password<span class="pw"><input id="ap" type="password" autocomplete="${up ? "new-password" : "current-password"}" minlength="8" placeholder="${up ? "At least 8 characters" : "Your password"}" required><button type="button" class="pw-eye" id="aeye" aria-label="Show password">Show</button></span></label>`}
   ${up ? `<fieldset class="auth-age"><legend>How old are you?</legend>
@@ -208,6 +216,7 @@ function authView(root) {
   ${up ? '<p class="note">Your sleep, check-ins and diary notes stay private to you. Coaches never see them.</p>' : ""}
   </form>`;
   if ($("aeye")) $("aeye").onclick = () => { const p = $("ap"), show = p.type === "password"; p.type = show ? "text" : "password"; $("aeye").textContent = show ? "Hide" : "Show"; $("aeye").setAttribute("aria-label", show ? "Hide password" : "Show password"); };
+  root.querySelectorAll("input[name=role]").forEach((r) => (r.onchange = () => { if (!r.checked) return; authView.role = r.value; $("aerr").textContent = ""; $("alede").textContent = upLede(r.value); }));
   root.querySelectorAll("input[name=age]").forEach((r) => (r.onchange = () => { $("aerr").textContent = ""; $("pwrap").hidden = r.value !== "u18" || !r.checked; }));
   $("af").onsubmit = async (e) => {
     e.preventDefault();
@@ -217,12 +226,15 @@ function authView(root) {
     if (!forgot && pw.length < 8) return (er.textContent = "Password needs at least 8 characters.");
     let meta = null;
     if (up) {
+      const role = (root.querySelector("input[name=role]:checked") || {}).value;
+      if (!role) return (er.textContent = "Tell us if you're a player or a coach.");
       const bad = emailProblem(em); if (bad) return (er.textContent = bad);
       const age = (root.querySelector("input[name=age]:checked") || {}).value;
       if (!age) return (er.textContent = "Tell us if you're 18 or over, or under 18.");
       if (age === "u18" && !$("apar").checked) return (er.textContent = "Under 18? Ask a parent or guardian first, then tick the box.");
       if (!$("aterms").checked) return (er.textContent = "Tick the box to agree to the Terms and Privacy Policy.");
-      meta = { terms_version: TERMS_V, terms_at: new Date().toISOString(), under18: age === "u18", parent_ok: age === "u18" ? true : null };
+      setPref("wantCoach", role === "coach" ? "1" : "");
+      meta = { role, terms_version: TERMS_V, terms_at: new Date().toISOString(), under18: age === "u18", parent_ok: age === "u18" ? true : null };
     }
     b.disabled = true; er.textContent = "";
     try {
@@ -333,10 +345,13 @@ function consentView(root) {
 }
 function setupView(root, editing) {
   const p = S.profile || {};
+  // Already picked on the create account screen? Then go straight to that set-up, with a way to switch.
+  const metaRole = !editing && !p.role && ((S.user && S.user.user_metadata) || {}).role, picked = metaRole === "coach" || metaRole === "player" ? metaRole : "";
   root.innerHTML = `<form class="${editing ? "" : "auth"}" id="pf" novalidate>${editing ? "" : logo}
-  <h1 style="${editing ? "font-size:22px;margin-bottom:16px" : ""}">${editing ? "Edit profile" : "Quick set-up."}</h1>
+  <h1 style="${editing ? "font-size:22px;margin-bottom:16px" : ""}">${editing ? "Edit profile" : picked === "coach" ? "Set up your coach account." : "Quick set-up."}</h1>
   ${editing ? "" : '<p class="lede">A few quick questions and you are in.</p>'}
-  <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">I'm a</span>
+  ${picked ? `<p class="note" id="pswitch" style="margin:-6px 0 14px">Not a ${picked}? <button type="button" class="link" id="pswb" style="display:inline;padding:0;min-height:0">Switch to ${picked === "coach" ? "player" : "coach"}</button></p>` : ""}
+  <div class="f" id="prolebox" ${picked ? "hidden" : ""} style="${picked ? "display:none" : "display:block"};margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">I'm a</span>
   <div class="chips" id="prole" style="margin-top:8px"><button type="button" class="chip" data-v="player" aria-pressed="${p.role !== "coach"}">Player</button><button type="button" class="chip" data-v="coach" aria-pressed="${p.role === "coach"}">Coach</button></div></div>
   <label class="f">First name<input id="pn" maxlength="60" autocomplete="given-name" value="${esc(p.name || "")}" required></label>
   <label class="f">Club (optional)<input id="pc" maxlength="80" list="clublist" autocomplete="off" placeholder="Start typing, e.g. Holland Park" value="${esc(p.club || "")}"></label>
@@ -352,9 +367,10 @@ function setupView(root, editing) {
   <button class="btn" type="submit">${editing ? "Save" : "Let's go"}</button>
   ${editing ? '<button type="button" class="btn ghost" style="margin-top:8px" data-close>Cancel</button>' : `<p class="note" style="text-align:center;margin-top:16px">Signed in as <b>${esc((S.user && S.user.email) || "")}</b>. Already set up on a different email? <button type="button" class="link" data-act="out" style="display:inline;padding:0;min-height:0">Sign out</button></p>`}
   </form>`;
-  let skill = p.skill || "", role = p.role === "coach" || (!p.role && pref("wantCoach", "") === "1") ? "coach" : "player";
+  let skill = p.skill || "", role = p.role === "coach" || (!p.role && (picked ? picked === "coach" : pref("wantCoach", "") === "1")) ? "coach" : "player";
   if (role === "coach" && !p.role) { root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === "coach"))); $("pplayer").hidden = true; }
   root.querySelectorAll("#prole .chip").forEach((b) => (b.onclick = () => { role = b.dataset.v; root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("pplayer").hidden = role === "coach"; }));
+  if (picked) $("pswb").onclick = () => { $("pswitch").remove(); $("prolebox").hidden = false; $("prolebox").style.display = "block"; root.querySelector(`#prole [data-v="${picked === "coach" ? "player" : "coach"}"]`).click(); if (picked === "coach") root.querySelector("h1").textContent = "Quick set-up."; };
   root.querySelectorAll("#psk .chip").forEach((b) => (b.onclick = () => { skill = b.dataset.v; root.querySelectorAll("#psk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   const checkConsent = editing ? null : wireConsent();
   $("pf").onsubmit = async (e) => {
@@ -1163,7 +1179,7 @@ function gameOversPrompt() {
   $("gom").onclick = () => { ov = Math.max(0, ov - 1); show(); }; $("gop").onclick = () => { ov = Math.min(30, ov + 1); show(); };
   const done = async (overs) => {
     setPref("gameAsked", day);
-    if (overs !== null) { try { await Store.addSession({ day, kind: "match", minutes: null, overs, effort: null, went_well: overs ? `Game: ${overs} overs` : "Game: didn't bowl" }); S.sessions = await Store.sessions(addDays(today(), -120)); } catch (x) { toast("Couldn't save. Try again."); return; } }
+    if (overs !== null) { try { const row = { day, kind: "match", minutes: null, overs, effort: null, went_well: overs ? `Game: ${overs} overs` : "Game: didn't bowl" }, had = overs > 0 ? await coachEntry(day, "match") : null; if (had) await Store.updateSession(had.id, { ...row, logged_by: null }); else await Store.addSession(row); S.sessions = await Store.sessions(addDays(today(), -120)); } catch (x) { toast("Couldn't save. Try again."); return; } }
     closeSheet(); render(); toast(overs ? `Saved: ${overs} overs from the game` : overs === 0 ? "Saved. Nice work today" : "No worries");
   };
   $("gosave").onclick = () => done(ov); $("gobat").onclick = () => done(0); $("gonone").onclick = () => done(null);
@@ -2580,10 +2596,32 @@ function coachLogSheet(pid, name) {
   const show = () => ($("clv").textContent = fmt(ov));
   $("clm").onclick = () => { ov = Math.max(0, ov - 1); show(); }; $("clp").onclick = () => { ov = Math.min(60, ov + 1); show(); };
   document.querySelectorAll("#clk .chip").forEach((b) => (b.onclick = () => { kind = b.dataset.v; document.querySelectorAll("#clk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
-  $("clsave").onclick = async () => {
-    try { await Store.coachLog(pid, $("cld").value || today(), ov, kind); closeSheet(); toast(`Logged ${fmt(ov)} overs for ${String(name).split(" ")[0]}`); await loadSquads(); render(); }
-    catch (x) { $("clerr").textContent = /not in one of your squads/.test(x.message || "") ? "They're not in your squad." : /function|does not exist/i.test(x.message || "") ? "Coach logging isn't switched on yet." : x.message || "Couldn't save. Try again."; }
+  const save = async (again) => {
+    const b = $("clsave"), day = $("cld").value || today(), k = kind, n = ov; if (b.disabled) return;
+    b.disabled = true; $("clerr").textContent = "";
+    try { await Store.coachLog(pid, day, n, k, again); closeSheet(); toast(`Logged ${fmt(n)} overs for ${String(name).split(" ")[0]}`); await loadSquads(); render(); }
+    catch (x) {
+      b.disabled = false;
+      const had = /already have ([\d.]+) overs/.exec(x.message || "");
+      if (had) return sameSessionSheet(`${esc(String(name).split(" ")[0])} already has ${fmt(Number(had[1]))} ${k === "match" ? "match" : "nets"} overs ${day === today() ? "today" : "on " + esc(fmtDay(day))}`,
+        "Is this the same session? If it is, leave it so it doesn't count twice.", "Same session, leave it", () => { closeSheet(); toast("Nothing added. Already counted."); },
+        `Different session, add ${fmt(n)} more`, async () => { await Store.coachLog(pid, day, n, k, true); closeSheet(); toast(`Added ${fmt(n)} more overs`); await loadSquads(); render(); });
+       $("clerr").textContent = /not in one of your squads/.test(x.message || "") ? "They're not in your squad." : /function|does not exist/i.test(x.message || "") ? "Coach logging isn't switched on yet." : x.message || "Couldn't save. Try again."; }
   };
+  $("clsave").onclick = () => save(false);
+}
+// One session, one entry: asked when a coach and a player have both logged overs for the same day.
+function sameSessionSheet(title, text, sameLabel, onSame, otherLabel, onOther) {
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Already logged?</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p style="margin:0 0 6px;font-size:19px;font-weight:700">${title}.</p><p class="soft" style="margin:0 0 16px">${text}</p>
+  <p class="err" id="sserr" role="alert"></p><button class="btn" id="sssame">${sameLabel}</button><button class="btn ghost" id="ssother" style="margin-top:8px">${otherLabel}</button>`);
+  const go = (fn) => async () => { const bs = [$("sssame"), $("ssother")]; bs.forEach((b) => (b.disabled = true)); try { await fn(); } catch (x) { bs.forEach((b) => (b.disabled = false)); $("sserr").textContent = x.message || "Couldn't save. Try again."; } };
+  $("sssame").onclick = go(onSame); $("ssother").onclick = go(onOther);
+}
+// The entry a coach already logged for this player on that day, if there is one. Checks the latest saved sessions first.
+async function coachEntry(day, kind) {
+  let list = S.sessions; try { list = await Store.sessions(day); } catch (x) {}
+  return list.find((s) => s.day === day && s.kind === kind && s.logged_by && s.logged_by !== S.user.id && Number(s.overs) > 0) || null;
 }
 function squadMadeSheet(q) {
   const link = `https://creasecricket.app/app/?join=${q.code}`;
@@ -2610,8 +2648,8 @@ function newSquadSheet() {
 // Coach and squad invite links: /app/?coach=1 starts sign-up as a coach; /app/?join=CODE joins that squad once signed in.
 (function captureLinks() {
   try { const q = new URLSearchParams(location.search);
-    if (q.get("coach") === "1") localStorage.setItem("crease-wantCoach", "1");
-    const j = (q.get("join") || "").toUpperCase(); if (/^[A-Z0-9]{6}$/.test(j)) localStorage.setItem("crease-joinCode", j);
+    if (q.get("coach") === "1") { localStorage.setItem("crease-wantCoach", "1"); authView.mode = "up"; authView.role = "coach"; }
+    const j = (q.get("join") || "").toUpperCase(); if (/^[A-Z0-9]{6}$/.test(j)) { localStorage.setItem("crease-joinCode", j); authView.mode = "up"; authView.role = "player"; }
   } catch (e) {}
 })();
 async function autoJoin() {
@@ -4587,9 +4625,15 @@ function logSheet(edit, preset) {
     const b = $("lsave"); setBusy(b, true, edit ? "Saving changes…" : "Saving session…");
     const pend = edit ? "" : pref("pendingNote", "");
     if (pend && row.day === today()) row.went_well = ((row.went_well ? row.went_well + " · " : "") + pend).slice(0, 1000);
-    const put = async (r) => { if (edit) await Store.updateSession(edit.id, r); else await Store.addSession(r); };
-    try { try { await put(row); } catch (x) { if (/extra/.test(x.message || "") && row.extra !== undefined) { delete row.extra; await put(row); } else throw x; } if (!edit && pend && row.day === today()) setPref("pendingNote", ""); await refresh(); closeSheet(); render(); toast(edit ? "Entry updated" : "Saved to your diary"); }
-    catch (x) { setBusy(b, false); $("lerr").textContent = x.message || "Could not save. Try again."; }
+    let mergeId = null;
+    const put = async (r) => { if (edit) await Store.updateSession(edit.id, r); else if (mergeId) await Store.updateSession(mergeId, { ...r, logged_by: null }); else await Store.addSession(r); };
+    const saveRow = async () => { try { await put(row); } catch (x) { if (/extra/.test(x.message || "") && row.extra !== undefined) { delete row.extra; await put(row); } else throw x; } if (!edit && pend && row.day === today()) setPref("pendingNote", ""); await refresh(); closeSheet(); render(); toast(edit ? "Entry updated" : "Saved to your diary"); };
+    try {
+      const had = !edit && row.overs > 0 && ["nets", "match"].includes(row.kind) ? await coachEntry(row.day, row.kind) : null;
+      if (had) return sameSessionSheet(`Your coach already logged ${fmt(Number(had.overs))} ${row.kind === "match" ? "match" : "nets"} overs for this day`,
+        "Is this the same session? If it is, we'll use your entry so it doesn't count twice.", `Same session, use my ${fmt(row.overs)}`, () => { mergeId = had.id; return saveRow(); }, "Different session, count both", saveRow);
+      await saveRow();
+    } catch (x) { setBusy(b, false); $("lerr").textContent = x.message || "Could not save. Try again."; }
   };
 }
 
@@ -4896,7 +4940,7 @@ function welcomeSheet() {
              : row("📝", "Log every session", "Nets, games and gym. Takes 10 seconds.") + row("🔢", "Crease counts your overs", "Against Cricket Australia's junior guidelines.") + row("⚠️", "Get warned before a big week", "So you stay on the park.")) },
     ...(coach ? [
       { key: "csquad", html: q("Get your players in", "You do this once for each squad.") + how(["On Squads, tap <b>New squad</b> and give it a name.", "Tap <b>Invite players with a link</b> and send it to your group chat.", "Players tap the link and sign up. They show up in your squad."]) },
-      { key: "covers", html: q("Add overs to a player's bowling load", "Do it after each session. It takes a few seconds per bowler.") + how(["Tap <b>+</b> at the bottom, or <b>+ Overs</b> next to a player.", "Pick the player, then Nets or Match, and the day.", "Set how many overs they bowled in that session and tap <b>Save</b>."]) + `<p class="muted" style="margin:10px 0 0;font-size:14px">If a player already logged that session themselves, don't add it again or it counts twice.</p>` },
+      { key: "covers", html: q("Add overs to a player's bowling load", "Do it after each session. It takes a few seconds per bowler.") + how(["Tap <b>+</b> at the bottom, or <b>+ Overs</b> next to a player.", "Pick the player, then Nets or Match, and the day.", "Set how many overs they bowled in that session and tap <b>Save</b>."]) + `<p class="muted" style="margin:10px 0 0;font-size:14px">If they've already logged overs for that day, Crease checks with you first so nothing counts twice.</p>` },
       { key: "cmsg", html: q("Message your players", "For training changes, reminders and well dones.") + how(["On Squads, find the message box in your squad.", "Type your message and tap <b>Send to squad</b>.", "Everyone in the squad sees it on their home page."]) + `<p class="muted" style="margin:10px 0 0;font-size:14px">Messages go to the whole squad, never to one player. Parents with their child's link see them too.</p>` },
     ] : [{ key: "age", html: q("How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
       `<div class="chips tiles">${AGE_PICKS.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` },

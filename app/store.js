@@ -19,7 +19,7 @@ window.Store = (() => {
     return data.session ? data.session.user : null;
   }
   async function signUp(email, password, meta) {
-    if (!live) { const d = demo(); d.user = { id: "demo", email }; save(d); return { confirmed: true }; }
+    if (!live) { const d = demo(); d.user = { id: "demo", email, user_metadata: meta || {} }; save(d); return { confirmed: true }; }
     const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname, data: meta || {} } });
     // Email already has an account: Supabase either errors, or returns a user with no identities.
     if (error && /already (registered|exists)|user_already_exists/i.test(error.message || "")) return { exists: true };
@@ -88,7 +88,8 @@ window.Store = (() => {
   async function sessions(since) {
     if (!live) return demo().sessions.filter((s) => s.day >= since).sort((a, b) => b.day.localeCompare(a.day) || b.created_at.localeCompare(a.created_at));
     const q = (cols) => sb.from("sessions").select(cols).gte("day", since).order("day", { ascending: false }).order("created_at", { ascending: false }).limit(500);
-    let { data, error } = await q("id,day,kind,minutes,overs,effort,went_well,work_on,extra,created_at");
+    let { data, error } = await q("id,day,kind,minutes,overs,effort,went_well,work_on,extra,created_at,logged_by");
+    if (error && /logged_by/.test(error.message || "")) ({ data, error } = await q("id,day,kind,minutes,overs,effort,went_well,work_on,extra,created_at"));
     if (error && /extra/.test(error.message || "")) ({ data, error } = await q("id,day,kind,minutes,overs,effort,went_well,work_on,created_at"));
     fail(error); return data || [];
   }
@@ -163,9 +164,12 @@ window.Store = (() => {
   }
   // Family plan: the payer adds up to 4 players by email (see supabase/family.sql).
   async function premiumSource() { if (!live) return null; const { data, error } = await sb.rpc("premium_source"); if (error) return null; return data; }
-  async function coachLog(player, day, overs, kind) {
-    if (!live) { const d = demo(); d.sessions.push({ id: uid(), created_at: new Date().toISOString(), user_id: player, day, kind, overs, logged_by: "coach" }); save(d); return; }
-    const { error } = await sb.rpc("coach_log_overs", { p_player: player, p_day: day, p_overs: overs, p_kind: kind }); fail(error);
+  // Throws "They already have N overs…" when that day and type is already logged; again = true adds it anyway.
+  async function coachLog(player, day, overs, kind, again) {
+    if (!live) { const d = demo(); const have = d.sessions.filter((s) => s.user_id === player && s.day === day && s.kind === kind).reduce((n, s) => n + (Number(s.overs) || 0), 0);
+      if (overs > 0 && have > 0 && !again) throw new Error(`They already have ${have} overs logged for that day`);
+      d.sessions.push({ id: uid(), created_at: new Date().toISOString(), user_id: player, day, kind, overs, logged_by: "coach" }); save(d); return; }
+    const { error } = await sb.rpc("coach_log_overs", { p_player: player, p_day: day, p_overs: overs, p_kind: kind, ...(again ? { p_again: true } : {}) }); fail(error);
   }
   async function myFamily() { if (!live) return null; const { data, error } = await sb.rpc("my_family"); if (error) return null; return data; }
   async function addFamily(email) { const { data, error } = await sb.rpc("add_family_member", { p_email: email }); fail(error); return data; }
