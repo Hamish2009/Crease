@@ -2410,6 +2410,7 @@ function coachHero() {
 }
 function coachToolsView() {
   return `${COACH_CSS}<div class="top"><h1 style="font-size:28px">Tools</h1></div>
+  <button class="btn ghost" data-act="tour" style="margin-bottom:14px">👋 How to use Crease as a coach</button>
   ${coachToolsCard()}
   <div class="card"><h2>✍️ Log overs for a player</h2><p class="soft" style="margin:0 0 12px">After a clinic or net session, put in what each player bowled. It counts in their load and warnings.</p><button class="btn" data-act="coachplus">Log overs</button></div>
   <div class="card"><h2>📤 Get players in</h2><p class="soft" style="margin:0 0 12px">Each squad has its own join link. Send it to the group chat and players are in with one tap.</p>${(S.squads || []).map((q) => `<button class="btn ghost" style="margin-top:8px" data-act="sqinvite" data-v="${esc(q.id)}">${esc(q.name)}: invite link</button>`).join("") || '<button class="btn ghost" data-act="newsquad">Make a squad first</button>'}</div>
@@ -4842,7 +4843,7 @@ function homeScreenSteps() {
   if (/iPhone|iPad|iPod/.test(ua)) {
     const notSafari = /CriOS|FxiOS|EdgiOS/.test(ua);
     return { who: "iPhone", html: (notSafari ? `<p class="note" style="margin:0 0 10px;color:var(--gold)">Open creasecricket.app/app in <b>Safari</b> first. iPhones only add apps to the home screen from Safari.</p>` : "") +
-      step(1, `Tap the Share button ${key("⬆︎")} at the bottom of Safari.`) + step(2, `Scroll down and tap ${key("Add to Home Screen")}.`) + step(3, `Tap ${key("Add")}. Crease is now an app on your phone.`) };
+      step(1, `Tap the Share button ${key("⬆︎")} in Safari. Can't see it? Tap ${key("•••")} first.`) + step(2, `Scroll down and tap ${key("Add to Home Screen")}.`) + step(3, `Tap ${key("Add")}. Crease is now an app on your phone.`) };
   }
   if (/SamsungBrowser/i.test(ua)) return { who: "Samsung", html:
     step(1, `Tap the menu ${key("☰")} at the bottom right.`) + step(2, `Tap ${key("Add page to")}.`) + step(3, `Tap ${key("Home screen")}, then ${key("Add")}.`) };
@@ -4886,11 +4887,18 @@ function welcomeSheet() {
   const q = (h, sub) => `<p class="mpk"></p><h2 class="mpq">${h}</h2>${sub ? `<p class="mps">${sub}</p>` : ""}`;
   const row = (e, t, d) => `<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:52px;height:52px;border-radius:16px;background:var(--s1);display:grid;place-items:center;font-size:26px" aria-hidden="true">${e}</span><div><b style="font-size:17px">${t}</b><p class="soft" style="margin:2px 0 0;font-size:14px">${d}</p></div></div>`;
   const hs = homeScreenSteps();
+  // Coaches: numbered how-tos, one job per screen.
+  const how = (list) => list.map((t, i) => `<div style="display:flex;gap:14px;align-items:center;padding:14px;border-radius:18px;background:var(--s1);margin-bottom:10px"><b style="flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--lime);color:#000;font-size:16px">${i + 1}</b><span style="font-size:16px;line-height:1.35">${t}</span></div>`).join("");
+  const hasSquad = coach && (S.squads || []).length > 0;
   const steps = [
     { key: "hi", html: q(`Welcome to Crease, ${first} 👋`, coach ? "Here's what Crease does for your squad." : "Here's how Crease works. It takes a minute to set up.") +
-      (coach ? row("👥", "Make a squad", "Send one link to your group chat and players are in.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("✍️", "Log overs for them", "After a clinic, tap + Overs next to a player. It counts in their load.") + row("🔒", "Their private stuff stays private", "You see overs and load. Never their sleep, check-ins or diary.")
+      (coach ? row("👥", "Make a squad", "Send one link to your group chat and players are in.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("✍️", "Log overs for them", "Put in what they bowled. It counts in their load.") + row("📣", "Message your players", "One message reaches the whole squad.") + row("🔒", "Their private stuff stays private", "You see overs and load. Never their sleep, check-ins or diary.")
              : row("📝", "Log every session", "Nets, games and gym. Takes 10 seconds.") + row("🔢", "Crease counts your overs", "Against Cricket Australia's junior guidelines.") + row("⚠️", "Get warned before a big week", "So you stay on the park.")) },
-    ...(coach ? [] : [{ key: "age", html: q("How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
+    ...(coach ? [
+      { key: "csquad", html: q("Get your players in", "You do this once for each squad.") + how(["On Squads, tap <b>New squad</b> and give it a name.", "Tap <b>Invite players with a link</b> and send it to your group chat.", "Players tap the link and sign up. They show up in your squad."]) },
+      { key: "covers", html: q("Add overs to a player's bowling load", "Do it after each session. It takes a few seconds per bowler.") + how(["Tap <b>+</b> at the bottom, or <b>+ Overs</b> next to a player.", "Pick the player, then Nets or Match, and the day.", "Set how many overs they bowled in that session and tap <b>Save</b>."]) + `<p class="muted" style="margin:10px 0 0;font-size:14px">If a player already logged that session themselves, don't add it again or it counts twice.</p>` },
+      { key: "cmsg", html: q("Message your players", "For training changes, reminders and well dones.") + how(["On Squads, find the message box in your squad.", "Type your message and tap <b>Send to squad</b>.", "Everyone in the squad sees it on their home page."]) + `<p class="muted" style="margin:10px 0 0;font-size:14px">Messages go to the whole squad, never to one player. Parents with their child's link see them too.</p>` },
+    ] : [{ key: "age", html: q("How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
       `<div class="chips tiles">${AGE_PICKS.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` },
       { key: "level", html: q("What level do you play?", "So your skills sessions are the right difficulty.") + LEVELS.map(([k, e, t, d]) => tile("data-oblvl", k, e, t, d, pref("cricketLevel", "") === k)).join("") },
       // Training profile: Crease builds the gym plan from these answers.
@@ -4906,10 +4914,10 @@ function welcomeSheet() {
       `<div id="obinst"></div>` + hs.html + `<p class="muted" style="margin:10px 0 0;font-size:14px">Done it, or want to do it later? Tap Next.</p>` },
     ...(pushOK ? [{ key: "notif", html: q("Turn on reminders?", coach ? "Get a heads-up when players log sessions and when a kid's near their limit." : "One a day: what's on today, and a nudge before your streak ends. Nothing spammy.") +
       `<div style="text-align:center;font-size:64px;margin:10px 0 18px" aria-hidden="true">🔔</div><button class="btn" id="obnotif" style="min-height:58px">Turn on reminders</button><p class="err" id="obnerr" role="alert"></p>` }] : []),
-    { key: "go", html: q("You're all set 🎉", coach ? "Start by making your squad. Then send its join link to your team chat." : "Your first 7 days of Premium are free, so everything is unlocked. Now a quick look around the app. It takes 30 seconds, and you can skip it.") +
+    { key: "go", html: q("You're all set 🎉", coach ? (hasSquad ? "You can open this guide again any time from Tools." : "Start by making your squad. Then send its join link to your team chat.") : "Your first 7 days of Premium are free, so everything is unlocked. Now a quick look around the app. It takes 30 seconds, and you can skip it.") +
       `<div style="text-align:center;font-size:72px;margin:20px 0" aria-hidden="true">${coach ? "👥" : "🏏"}</div>` },
   ];
-  openSheet(wizHTML("Getting started", steps, `<button class="btn" id="obgo" data-wzsave hidden>${coach ? "Create my first squad" : "Show me around 👀"}</button>`));
+  openSheet(wizHTML("Getting started", steps, `<button class="btn" id="obgo" data-wzsave hidden>${coach ? (hasSquad ? "Done" : "Create my first squad") : "Show me around 👀"}</button>`));
   if (installEvt && $("obinst")) {
     $("obinst").innerHTML = `<button class="btn" id="obinstall" style="min-height:58px;margin-bottom:14px">📲 Add to home screen</button>`;
     $("obinstall").onclick = async () => { try { installEvt.prompt(); const r = await installEvt.userChoice; if (r && r.outcome === "accepted") { toast("Crease is on your home screen"); installEvt = null; w.next(); } } catch (x) {} };
@@ -4929,7 +4937,7 @@ function welcomeSheet() {
     try { await turnOnReminders(); b.textContent = "✅ Reminders on"; setTimeout(() => w.next(), 500); }
     catch (x) { $("obnerr").textContent = x.message || "Couldn't turn reminders on. You can do it later in Me."; b.disabled = false; }
   };
-  $("obgo").onclick = () => { if (st.goal) buildProfilePlan(st); finishWelcome(); closeSheet(); if (coach) newSquadSheet(); else { S.tab = "home"; render(); setTimeout(guidedTour, 350); } };
+  $("obgo").onclick = () => { if (st.goal) buildProfilePlan(st); finishWelcome(); closeSheet(); if (coach) { if (hasSquad) render(); else newSquadSheet(); } else { S.tab = "home"; render(); setTimeout(guidedTour, 350); } };
 }
 async function boot() {
   try {
