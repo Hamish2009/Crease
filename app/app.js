@@ -345,7 +345,8 @@ function setupView(root, editing) {
   <button class="btn" type="submit">${editing ? "Save" : "Let's go"}</button>
   ${editing ? '<button type="button" class="btn ghost" style="margin-top:8px" data-close>Cancel</button>' : `<p class="note" style="text-align:center;margin-top:16px">Signed in as <b>${esc((S.user && S.user.email) || "")}</b>. Already set up on a different email? <button type="button" class="link" data-act="out" style="display:inline;padding:0;min-height:0">Sign out</button></p>`}
   </form>`;
-  let skill = p.skill || "", role = p.role === "coach" ? "coach" : "player";
+  let skill = p.skill || "", role = p.role === "coach" || (!p.role && pref("wantCoach", "") === "1") ? "coach" : "player";
+  if (role === "coach" && !p.role) { root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === "coach"))); $("pplayer").hidden = true; }
   root.querySelectorAll("#prole .chip").forEach((b) => (b.onclick = () => { role = b.dataset.v; root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("pplayer").hidden = role === "coach"; }));
   root.querySelectorAll("#psk .chip").forEach((b) => (b.onclick = () => { skill = b.dataset.v; root.querySelectorAll("#psk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   const checkConsent = editing ? null : wireConsent();
@@ -355,7 +356,7 @@ function setupView(root, editing) {
     const cons = checkConsent ? checkConsent() : null; if (cons && cons.err) return ($("perr").textContent = cons.err);
     const t = role === "coach" || $("pt").value === "" ? null : Math.max(0, Math.min(200, Math.round(Number($("pt").value))));
     if (role === "coach") skill = "";
-    try { await Store.saveProfile(S.user.id, { name, role, club: clubName($("pc").value), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); if (cons) await recordConsent(cons.ok); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
+    try { await Store.saveProfile(S.user.id, { name, role, club: clubName($("pc").value), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); if (cons) await recordConsent(cons.ok); if (role !== "coach") setTimeout(autoJoin, 800); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
     catch (x) { $("perr").textContent = x.message || "Could not save. Try again."; }
   };
 }
@@ -2553,6 +2554,19 @@ function newSquadSheet() {
     catch (x) { $("sqerr").textContent = /coaches/.test(x.message || "") ? "Set your role to Coach in Me → Edit profile first." : /squad|function/i.test(x.message || "") && /not find|does not exist/i.test(x.message || "") ? "Coach accounts are still being switched on. Try again soon." : (x.message || "Could not create. Try again."); }
   };
 }
+// Coach and squad invite links: /app/?coach=1 starts sign-up as a coach; /app/?join=CODE joins that squad once signed in.
+(function captureLinks() {
+  try { const q = new URLSearchParams(location.search);
+    if (q.get("coach") === "1") localStorage.setItem("crease-wantCoach", "1");
+    const j = (q.get("join") || "").toUpperCase(); if (/^[A-Z0-9]{6}$/.test(j)) localStorage.setItem("crease-joinCode", j);
+  } catch (e) {}
+})();
+async function autoJoin() {
+  const code = pref("joinCode", ""); if (!code || !S.user || !S.profile || S.profile.role === "coach") return;
+  setPref("joinCode", "");
+  try { const r = await Store.joinSquad(code); await loadSquads(); render(); toast(`You're in ${r.squad}. Your coach can see your overs now.`); }
+  catch (x) { if (!/already/.test(x.message || "")) toast(/no squad/.test(x.message || "") ? "That squad link didn't work. Ask your coach for the code." : "Couldn't join the squad. Try the code in Me."); }
+}
 function squadCard() {
   const j = S.joined || [];
   return `<div class="card"><h2>My coach</h2>
@@ -4566,7 +4580,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "leader") leaderSheet();
   else if (a === "week") weekSheet();
   else if (a === "newsquad") newSquadSheet();
-  else if (a === "sharecode") { const msg = `Join my squad "${t.dataset.n}" on Crease: open creasecricket.app/app, sign up, then go to Me and enter code ${t.dataset.v}`; try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast("Copied, paste it to your players"); } } catch (x) {} }
+  else if (a === "sharecode") { const msg = `Join my squad "${t.dataset.n}" on Crease. Tap this link and sign up, and you're in: https://creasecricket.app/app/?join=${t.dataset.v}`; try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast("Copied, paste it to your players"); } } catch (x) {} }
   else if (a === "delsquad" || a === "kick" || a === "leave") {
     if (t.dataset.armed !== "1") { t.dataset.armed = "1"; t.dataset.old = t.textContent; t.textContent = a === "kick" ? "Remove?" : "Sure?"; t.style.color = "var(--coral)"; setTimeout(() => { if (t.isConnected) { t.dataset.armed = ""; t.textContent = t.dataset.old; t.style.color = ""; } }, 3000); return; }
     try {
@@ -4873,6 +4887,7 @@ async function boot() {
   render(); hideSplash();
   if (S.user && S.profile) { setTimeout(() => { syncSkillsPush(); skillsHooks(); }, 1500); }
   if (S.user && S.profile) { if (new URLSearchParams(location.search).get("strava")) stravaReturn(); else setTimeout(stravaDaily, 4000); }
+  if (S.user && S.profile) setTimeout(autoJoin, 1200);
 }
 Store.onAuth((ev) => { if (ev === "PASSWORD_RECOVERY") { S.recovering = true; location.hash = "reset"; S.user = null; render(); } });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
