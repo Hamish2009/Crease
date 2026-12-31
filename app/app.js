@@ -2346,15 +2346,22 @@ function contactMount(box, C, arm) {
 }
 
 function premiumSheet(why) {
-  const b = (k, label, price, hi) => `<a class="btn${hi ? "" : " ghost"}" href="${payUrl(k)}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;text-decoration:none"><span>${label}</span><span>${price}</span></a>`;
-  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Go Premium</h2><button class="close" data-close aria-label="Close">×</button></div>
-  <p class="soft">${why || "AI analysis is part of Premium."} Premium gives you unlimited AI analysis and speed checks, biomechanics, 3D replay and DRS reviews, plus all the gym plans with "beat last time" targets.</p>
-  ${b("prem_m", "Premium monthly", "A$19.99", 1)}${b("prem_y", "Premium yearly", Date.now() < FOUNDING_END ? "A$119.20 first year (usually A$149)" : "A$149")}
-  <p class="soft" style="margin:16px 0 0;font-size:14px">Just want the gym plans, game-day primer and pitch map? Pro:</p>
-  ${b("pro_m", "Pro monthly", "A$9.99")}${b("pro_y", "Pro yearly", Date.now() < FOUNDING_END ? "A$63.20 first year (usually A$79)" : "A$79")}
-  <p class="soft" style="margin:16px 0 0;font-size:14px">Two or more cricketers at home? Family: Premium for up to 4 players.</p>
-  ${b("family", "Family yearly", "A$249 (up to 4 players)")}
-  <p class="note" style="margin-top:14px">Under 18? Ask a parent to pay. ${Date.now() < FOUNDING_END ? "Yearly plans get 20% off your first year with code <b>FOUNDING20</b> (filled in for you) until 31 January." : ""} Payment is handled by Stripe, and Premium switches on as soon as the payment goes through (use the same email as your Crease account). Cancel any time.</p>`);
+  // One clear offer: Premium yearly. Every other plan sits under "See other plans".
+  const deal = Date.now() < FOUNDING_END;
+  const b = (k, label, price) => `<a class="btn ghost" href="${payUrl(k)}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px;text-decoration:none"><span>${label}</span><span style="text-align:right">${price}</span></a>`;
+  const tick = (t) => `<div style="display:flex;gap:12px;padding:7px 0"><b style="color:var(--lime)" aria-hidden="true">✓</b><span>${t}</span></div>`;
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Upgrade now</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 14px">${why || "AI analysis is part of Premium."}</p>
+  <div class="card" style="margin:0 0 14px;border:2px solid var(--lime)"><b style="font-size:18px">Premium yearly</b>
+  <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 2px"><b style="font-size:42px;line-height:1.1;letter-spacing:-.03em">${deal ? "A$119.20" : "A$149"}</b><span class="soft">${deal ? "for your first year" : "a year"}</span></div>
+  <p class="soft" style="margin:0 0 10px;font-size:14px">${deal ? "Then A$149 a year. Founding 20% off ends 31 January." : "Works out to about A$2.87 a week."} Cancel any time.</p>
+  ${tick("Unlimited AI analysis and speed checks")}${tick("All the gym plans, with targets to beat")}${tick("3D replay, biomechanics and DRS reviews")}
+  <a class="btn" href="${payUrl("prem_y")}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;margin-top:14px;min-height:60px;font-size:19px;text-decoration:none">Upgrade to yearly</a></div>
+  <p class="note" style="margin:0 0 12px">Under 18? Ask a parent to pay. Stripe handles the payment. Use the same email as your Crease account and Premium switches on once it goes through.</p>
+  <details class="more"><summary>See other plans</summary>
+  ${b("prem_m", "Premium monthly", "A$19.99")}${b("pro_m", "Pro monthly", "A$9.99")}${b("pro_y", "Pro yearly", deal ? "A$63.20 first year" : "A$79")}${b("family", "Family yearly", "A$249")}
+  <p class="note" style="margin-top:10px">Pro is the gym plans, game-day primer and pitch map. Family is Premium for up to 4 players.${deal ? " Pro yearly is A$79 a year after the first." : ""}</p></details>
+  <button type="button" class="link" data-close style="display:block;margin:6px auto 0;min-height:44px">Not now</button>`);
 }
 
 // ---------- coach accounts ----------
