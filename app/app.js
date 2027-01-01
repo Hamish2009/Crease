@@ -191,14 +191,14 @@ function authView(root) {
   if (location.hash === "#reset" && S.recovering) return resetView(root);
   const up = mode === "up", forgot = mode === "forgot";
   // Coach or player: picked here, saved with the account, and it decides which set-up they get next.
-  const role0 = authView.role || (pref("wantCoach", "") === "1" ? "coach" : pref("joinCode", "") ? "player" : "");
-  const upLede = (r) => r === "coach" ? "See every bowler's load, add overs for them and message your squad." : "Crease counts your overs, checks your speed and warns you before you overdo it.";
+  const role0 = authView.role || (pref("wantCoach", "") === "1" ? "coach" : "player");
+  const upLede = (r) => r === "coach" ? "See every bowler's load, add overs and message your squad." : "Counts your overs and warns you before you overdo it.";
   root.innerHTML = `<div class="auth-bg" aria-hidden="true"></div><form class="auth" id="af" novalidate>
   <div class="auth-top">${logo}</div>
   ${forgot ? "" : `<div class="auth-seg" role="tablist"><button type="button" role="tab" data-mode="in" ${!up ? 'aria-selected="true"' : ""}>Sign in</button><button type="button" role="tab" data-mode="up" ${up ? 'aria-selected="true"' : ""}>Create account</button></div>`}
-  <h1>${mode === "in" ? "Welcome back<b>.</b>" : up ? "Bowl fast. <span>Stay on the park.</span>" : "Reset your password<b>.</b>"}</h1>
-  <p class="lede" id="alede">${forgot ? "We'll email you a link to choose a new password." : up ? upLede(role0) : "Your overs, your speed and your diary, right where you left them."}</p>
-  ${up ? `<div class="auth-chips"><span>Workload tracking</span><span>Speed check</span><span>Injury heads-up</span></div>` : ""}
+  <h1 ${up ? 'style="font-size:34px;margin-bottom:6px"' : ""}>${mode === "in" ? "Welcome back<b>.</b>" : up ? "Bowl fast. <span>Stay on the park.</span>" : "Reset your password<b>.</b>"}</h1>
+  <p class="lede" id="alede" ${up ? 'style="font-size:15px;margin-bottom:10px;line-height:1.35"' : ""}>${forgot ? "We'll email you a link to choose a new password." : up ? upLede(role0) : "Your overs, your speed and your diary, right where you left them."}</p>
+  ${up ? `<div style="display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,rgba(200,240,49,.18),rgba(200,240,49,.06));border:1.5px solid var(--lime);border-radius:18px;padding:12px 14px;margin:0 0 12px"><span style="font-size:28px" aria-hidden="true">🎁</span><span><b style="display:block;font-size:17px;color:var(--lime)">7 days of Premium, free</b><span style="font-size:14px;color:var(--soft)">No card needed. Takes 30 seconds.</span></span></div>` : ""}
   ${up ? `<fieldset class="auth-age"><legend>I'm a</legend>
     <label class="pill"><input type="radio" name="role" value="player" ${role0 === "player" ? "checked" : ""}><span>Player</span></label>
     <label class="pill"><input type="radio" name="role" value="coach" ${role0 === "coach" ? "checked" : ""}><span>Coach</span></label></fieldset>` : ""}
@@ -210,7 +210,7 @@ function authView(root) {
   <label class="tick" id="pwrap" hidden><input type="checkbox" id="apar"><span>A parent or guardian has said it's OK for me to use Crease.</span></label>
   <label class="tick"><input type="checkbox" id="aterms"><span>I agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>` : ""}
   <p class="err" id="aerr" role="alert"></p>
-  <button class="btn" type="submit">${mode === "in" ? "Sign in" : up ? "Create my account" : "Send reset link"}</button>
+  <button class="btn" type="submit">${mode === "in" ? "Sign in" : up ? "Start my free week" : "Send reset link"}</button>
   <div class="auth-links">
     ${forgot ? '<button type="button" class="link" data-mode="in">Back to sign in</button>' : mode === "in" ? '<button type="button" class="link" data-mode="forgot">Forgot password?</button>' : ""}
   </div>
