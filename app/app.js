@@ -1710,7 +1710,7 @@ function gymView() {
   ${weekCard()}
   <div class="card" style="border:2px solid ${P(nk).color}"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">${ks.length > 1 ? "YOUR " + MIX_NAME.toUpperCase() : "YOUR PLAN"}</div>
   <h2 style="font-size:22px;margin:4px 0 6px">${ks.map((k) => `<span style="color:${GYM.PLANS[k].color}">${esc(GYM.PLANS[k].name)}</span>`).join(' <span class="muted">+</span> ')}</h2>
-  <p class="soft" style="margin:0">${thisWeek} of ${tgt} sessions done this week.${ks.length > 1 ? " Blended into your " + MIX_NAME + ": every exercise from each plan, split into lower body and upper body days." : ""}</p>
+  <p class="soft" style="margin:0">${thisWeek} of ${tgt} sessions done this week${(() => { const m = S.sessions.filter((x) => x.kind === "gym" && x.day >= wk).reduce((a, x) => a + (Number(x.minutes) || 0), 0); return m ? ` · <b style="color:var(--ink)">${m >= 60 ? Math.floor(m / 60) + "h " + (m % 60 ? (m % 60) + "m" : "") : m + " min"}</b> in the gym` : ""; })()}.${ks.length > 1 ? " Blended into your " + MIX_NAME + ": every exercise from each plan, split into lower body and upper body days." : ""}</p>
   <button class="btn" style="margin-top:12px" data-act="workout" data-v="${nk}:${nw}">Start up next: ${esc(P(nk).workouts[nw][0])}</button>
   <button class="btn ghost" style="margin-top:8px;min-height:44px" data-act="calendar">📅 Add gym days to my calendar</button></div>
   ${mixOn() ? `<p class="note" style="margin:0 0 8px">Want a different day? Tap \"Do this one\" on any day below. Crease ticks it off, keeps lower and upper body days swapping, and won't repeat a day you've done.</p>` : ""}
@@ -1926,6 +1926,10 @@ function applySwaps(exs) {
 }
 function workoutSheet(v) {
   S.openWorkout = v;
+  // Session timer: starts when the workout opens, survives closing and reopening the same workout for 4 hours.
+  let wt = null; try { wt = JSON.parse(pref("wTimer", "null")); } catch (x) {}
+  if (!wt || wt.v !== v || Date.now() - wt.t > 4 * 3600e3) { wt = { v, t: Date.now() }; setPref("wTimer", JSON.stringify(wt)); }
+  clearInterval(S.wClock); S.wClock = setInterval(() => { const el = $("wclockt"); if (!el) return clearInterval(S.wClock); const sec = Math.floor((Date.now() - wt.t) / 1000), h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60; el.textContent = (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(sec % 60).padStart(2, "0"); }, 1000);
   const [pk, key] = String(v).includes(":") ? String(v).split(":") : [planKeys()[0], v];
   if (pk === "mix") buildMix();
   const p = GYM.PLANS[pk]; if (!p || !p.workouts[key]) return;
@@ -1955,6 +1959,7 @@ function workoutSheet(v) {
   .wfb{margin:10px 0 0;font-size:14px;font-weight:600;min-height:0}.wfb:empty{display:none}.wfb.up{color:var(--lime)}.wfb.down{color:var(--gold)}.wall{margin-top:10px;min-height:46px}
   .howto{margin:0 0 10px;background:var(--s2);border-radius:14px;padding:0 12px}.howto summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--lime);min-height:42px;display:flex;align-items:center;list-style:none}.howto summary::-webkit-details-marker{display:none}.howto ol{margin:0 0 12px;padding-left:20px;font-size:15px;line-height:1.45}.howto li{margin:0 0 6px}</style>
   <div class="sheet-head"><h2 id="sheet-title">${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <div id="wclock" style="display:inline-flex;align-items:center;gap:6px;background:var(--s2);border-radius:999px;padding:6px 12px;font-weight:800;font-variant-numeric:tabular-nums;margin:-4px 0 12px">⏱ <span id="wclockt">0:00</span> <span class="muted" style="font-weight:600;font-size:13px">in the gym</span></div>
   ${pk === "primer" ? `<div class="card" style="background:linear-gradient(135deg,#2b2408,#121a10);border:1px solid #FFD23F55;margin-bottom:12px"><div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:#FFD23F">⚡ ${["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"][(gameDay() + 6) % 7]} · PRIMER DAY · GAME TOMORROW (${["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][gameDay()]})</div>
     <h2 style="margin:6px 0 4px">Prime like a pro.</h2><p class="soft" style="margin:0">Elite athletes don't rest the day before a game. They prime: loosen up, switch the fast muscles on, then stop while they feel electric. About 20 to 25 minutes. Pro-style mobility first, then fast and sharp. Low reps, full rest, never tired.</p></div>`
   : `${whereChips()}${noGym() ? `<p class="note" style="margin:0 0 10px">🏠 No-gym version: anything that needs gym gear is swapped for a home or park version. Same sets and reps.</p>` : ""}<p class="muted" style="margin:0 0 8px">${esc(p.name)} · ${/^D\d/.test(key) ? "Day " + key.slice(1) : "Session " + key}. Type what you actually did.</p>
@@ -1968,7 +1973,7 @@ function workoutSheet(v) {
   <button class="btn ghost" id="wadd" style="margin-bottom:12px">+ Add an exercise you did</button>
   <label class="f">Changed anything? (optional)<textarea id="wnote" maxlength="300" rows="2" placeholder="e.g. Skipped box jumps, sore ankle. Added 10 min bike."></textarea></label>
   ${feelHtml("wfe")}
-  <div class="row2"><label class="f">Minutes<input id="wm" type="number" inputmode="numeric" min="0" max="300" placeholder="45"></label><div></div></div>
+  <div class="row2"><label class="f">Minutes<input id="wm" type="number" inputmode="numeric" min="0" max="300" placeholder="Timed for you"></label><div></div></div>
   <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("wf", 10, null)}</div>
   <p class="err" id="werr" role="alert"></p><button class="btn" id="wsave">Finish workout</button>`);
   let effort = null; wireScale("wf", (n) => (effort = n)); const getFeel = wireFeel("wfe");
@@ -2004,7 +2009,7 @@ function workoutSheet(v) {
   $("wrskip").onclick = stopRest;
   const startRest = (secs, label) => {
     if (!secs) return; clearInterval(rt); const end = Date.now() + secs * 1000; restBar.hidden = false; restBar.classList.remove("go"); $("wrl").textContent = label;
-    const tick = () => { const left = Math.max(0, Math.ceil((end - Date.now()) / 1000)); $("wrt").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    const tick = () => { if (!$("wrt")) { clearInterval(rt); return; } const left = Math.max(0, Math.ceil((end - Date.now()) / 1000)); $("wrt").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
       if (!left) { clearInterval(rt); restBar.classList.add("go"); $("wrl").textContent = "Go. Next set."; if (navigator.vibrate) try { navigator.vibrate([200, 100, 200]); } catch (e) {} rt = setTimeout(stopRest, 6000); } };
     tick(); rt = setInterval(tick, 250);
   };
@@ -2058,12 +2063,15 @@ function workoutSheet(v) {
     if (!sets.length) return ($("werr").textContent = "Fill in at least one set.");
     const note = $("wnote").value.trim().slice(0, 300), swaps = sets.filter((e) => e.was), adds = sets.filter((e) => e.added);
     const changes = [...swaps.map((e) => `${e.was} → ${e.ex}`), ...adds.map((e) => `+ ${e.ex}`)].join(", ");
-    const mins = $("wm").value === "" ? null : Math.max(0, Math.min(300, Math.round(Number($("wm").value))));
+    let wt0 = null; try { wt0 = JSON.parse(pref("wTimer", "null")); } catch (x) {}
+    const timed = wt0 && wt0.v === S.openWorkout ? Math.max(1, Math.min(300, Math.round((Date.now() - wt0.t) / 60000))) : null;
+    const mins = $("wm").value === "" ? timed : Math.max(0, Math.min(300, Math.round(Number($("wm").value))));
     const b = $("wsave"); b.disabled = true;
     try {
       await Store.addWorkout({ day: today(), plan: pk, workout: key, sets });
       await Store.addSession({ day: today(), kind: "gym", minutes: mins, overs: null, effort, went_well: `${p.name} · Session ${key}: ${title} (${sets.length} exercises)${changes ? `. Changed: ${changes}` : ""}${note ? `. ${note}` : ""}`.slice(0, 500), work_on: null, ...(Object.keys(getFeel()).length ? { extra: getFeel() } : {}) });
-      await refresh(); closeSheet(); render(); toast("Workout saved. Nice work!");
+      setPref("wTimer", "null"); clearInterval(S.wClock);
+      await refresh(); closeSheet(); render(); toast(mins ? `Workout saved: ${mins} min. Nice work!` : "Workout saved. Nice work!");
     } catch (x) { $("werr").textContent = /workouts/.test(x.message || "") ? "Gym plans are still being switched on. Try again soon." : (x.message || "Could not save. Try again."); b.disabled = false; }
   };
 }
