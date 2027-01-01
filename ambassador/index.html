@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Become a Crease ambassador</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Love cricket and have a following? Share Crease with your audience and earn commission on every paid plan you bring in.">
+<meta property="og:title" content="Become a Crease ambassador">
+<meta property="og:description" content="Share Crease and earn commission on every paid plan you bring in.">
+<link rel="icon" href="../logo.svg">
+<style>
+html,body{margin:0;background:#000;color:#F2F5F3;font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:520px;margin:0 auto;padding:28px 20px 40px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:22px;margin-bottom:28px}
+.logo i{width:30px;height:30px;border-radius:50%;border:3px solid #C8F031;display:inline-block}
+.logo b{color:#C8F031}
+h1{font-size:34px;line-height:1.1;margin:0 0 12px;letter-spacing:-.02em}
+h1 em{font-style:normal;color:#C8F031}
+.lede{color:#B9C2BD;margin:0 0 24px}
+ul{list-style:none;padding:0;margin:0 0 26px}
+ul li{display:flex;gap:12px;padding:12px 0;border-top:1px solid #1E2421}
+ul li span{font-size:22px;flex:none;width:30px;text-align:center}
+ul li b{display:block}
+ul li small{color:#9AA49F;font-size:15px}
+.btn{display:block;text-align:center;background:#C8F031;color:#000;font-weight:800;text-decoration:none;padding:16px;border-radius:999px;font-size:18px}
+.alt{display:block;text-align:center;color:#C8F031;margin-top:14px;font-weight:600;text-decoration:none}
+.steps{background:#0E1210;border:1px solid #1E2421;border-radius:18px;padding:16px 18px;margin:26px 0 0}
+.steps h2{font-size:16px;margin:0 0 8px}
+.steps ol{margin:0;padding-left:20px;line-height:1.7;color:#B9C2BD;font-size:15px}
+.note{color:#7D8782;font-size:13px;margin-top:22px;text-align:center}
+
+form{background:#0E1210;border:1px solid #1E2421;border-radius:18px;padding:18px;margin-top:26px}
+form h2{font-size:20px;margin:0 0 12px}
+label{display:block;font-weight:700;font-size:15px;margin:0 0 12px}
+input,textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;background:#000;border:1px solid #2A322E;color:#F2F5F3;border-radius:12px;padding:12px 14px;font:inherit}
+textarea{min-height:90px;resize:vertical}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:600}
+.chk input{width:22px;height:22px;margin:2px 0 0;flex:none}
+button.btn{width:100%;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:18px}
+.err{color:#FF7A59;font-weight:700;min-height:1em;margin:0 0 10px}
+.done{text-align:center;padding:10px 0}
+.hp{position:absolute;left:-9999px}
+</style></head>
+<body><main>
+<div class="logo"><i></i>crease<b>.</b></div>
+<h1>Get paid to <em>back young quicks.</em></h1>
+<p class="lede">Crease helps junior bowlers keep track of how much they're bowling so they stay on the park. If you've got a cricket audience, share it and earn commission on every paid plan you bring in.</p>
+<ul>
+<li><span>💸</span><div><b>Commission on every sale</b><small>You get your own link. Every paid plan that comes through it earns you commission. We'll send the full rates when you're approved.</small></div></li>
+<li><span>⭐</span><div><b>Free Premium for you</b><small>Use everything in Crease so you can show it off properly.</small></div></li>
+<li><span>🎥</span><div><b>Content ready to go</b><small>Clips, captions and ideas you can post straight away.</small></div></li>
+<li><span>🤝</span><div><b>Work straight with the founder</b><small>Tell us what your audience wants and we'll build it.</small></div></li>
+</ul>
+<div class="steps"><h2>Who we're looking for</h2><ol>
+<li>18 or older</li><li>A cricket audience: players, coaches or parents</li><li>Honest. You only post about Crease if you actually like it, and you always say it's a paid partnership.</li></ol></div>
+<form id="f" novalidate>
+<h2>Apply</h2>
+<label>Your name<input id="name" maxlength="80" autocomplete="name" required></label>
+<label>Email<input id="email" type="email" maxlength="200" autocomplete="email" required></label>
+<label>Instagram, TikTok or YouTube<input id="handle" maxlength="120" placeholder="@yourname"></label>
+<label>Roughly how many followers?<input id="followers" maxlength="40" placeholder="e.g. 12,000"></label>
+<label>Why Crease?<textarea id="why" maxlength="1000" placeholder="Tell us a bit about you and your audience"></textarea></label>
+<input class="hp" id="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+<label class="chk"><input type="checkbox" id="o18"><span>I'm 18 or older.</span></label>
+<p class="err" id="err" role="alert"></p>
+<button class="btn" type="submit">Apply to be an ambassador</button>
+</form>
+<p class="note">We reply to every application within a few days. <a href="../privacy.html" style="color:#7D8782">Privacy</a></p>
+</main>
+<script>
+const URL_="https://ohiettgkfpmjbusvnrmw.supabase.co/rest/v1/ambassador_applications",KEY="sb_publishable_6cCInB1QkmR-amNwERu74Q_4eBZuTcq";
+const $=(i)=>document.getElementById(i);
+$("f").onsubmit=async(e)=>{e.preventDefault();const err=$("err"),b=e.target.querySelector("button");err.textContent="";
+ if($("web").value)return;
+ const row={name:$("name").value.trim(),email:$("email").value.trim().toLowerCase(),handle:$("handle").value.trim()||null,followers:$("followers").value.trim()||null,why:$("why").value.trim()||null,over18:$("o18").checked};
+ if(!row.name)return err.textContent="Add your name.";
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(row.email))return err.textContent="Add a real email.";
+ if(!row.over18)return err.textContent="Ambassadors need to be 18 or older.";
+ b.disabled=true;b.textContent="Sending…";
+ try{const r=await fetch(URL_,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(row)});
+  if(!r.ok)throw new Error(await r.text());
+  $("f").innerHTML='<div class="done"><h2>🎉 Thanks, '+row.name.split(" ")[0].replace(/[<>&"]/g,"")+'!</h2><p style="color:#B9C2BD;margin:0">Your application is in. We\'ll email you within a few days.</p></div>';
+ }catch(x){b.disabled=false;b.textContent="Apply to be an ambassador";err.textContent="Couldn't send that. Try again in a minute.";}
+};
+</script>
+</body></html>
