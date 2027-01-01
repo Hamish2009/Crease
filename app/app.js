@@ -148,6 +148,7 @@ function render() {
   maybeShowWelcome();
   if (S.tab === "me") { notifCard().catch(() => {}); stravaCard().catch(() => {}); parentCard().catch(() => {}); familyCard().catch(() => {}); }
   if (S.tab === "home") setTimeout(loadParty, 450);
+  if (S.tab === "home" && !isCoach) matesCard().catch(() => {});
   if ($("gday")) $("gday").onchange = (ev) => { setPref("gameday", ev.target.value); render(); };
 }
 // When the week's load reaches its target: a big celebration, once a week.
@@ -380,7 +381,7 @@ function setupView(root, editing) {
     const cons = checkConsent ? checkConsent() : null; if (cons && cons.err) return ($("perr").textContent = cons.err);
     const t = role === "coach" || $("pt").value === "" ? null : Math.max(0, Math.min(200, Math.round(Number($("pt").value))));
     if (role === "coach") skill = "";
-    try { await Store.saveProfile(S.user.id, { name, role, club: clubName($("pc").value), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); if (cons) await recordConsent(cons.ok); if (role !== "coach") setTimeout(autoJoin, 800); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
+    try { await Store.saveProfile(S.user.id, { name, role, club: clubName($("pc").value), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); if (cons) await recordConsent(cons.ok); if (role !== "coach") { setTimeout(autoJoin, 800); setTimeout(autoMate, 1600); } closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
     catch (x) { $("perr").textContent = x.message || "Could not save. Try again."; }
   };
 }
@@ -586,6 +587,7 @@ function home() {
   ${gameCard()}
   ${primerCard()}
   ${(() => { const r = injuryRisk(); return r.noData || r.level === "Low" ? "" : `<button class="alert${r.level === "High" ? " bad" : ""}" data-tab="load" style="width:100%;text-align:left;border:0;color:inherit"><span class="dot" style="background:${r.color}"></span><div><b>Injury risk: ${r.level}.</b> ${esc(r.why[0] ? r.why[0][0].toUpperCase() + r.why[0].slice(1) : "")}. Tap for more.</div></button>`; })()}
+  <div id="matescard"></div>
   ${streakStrip()}
   <div class="rings">
     <button class="ring" data-act="checkin" aria-label="Recovery ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
@@ -2664,9 +2666,78 @@ function newSquadSheet() {
 (function captureLinks() {
   try { const q = new URLSearchParams(location.search);
     if (q.get("coach") === "1") { localStorage.setItem("crease-wantCoach", "1"); authView.mode = "up"; authView.role = "coach"; }
+    const mt = (q.get("mate") || "").toUpperCase(); if (/^[A-Z2-9]{6}$/.test(mt)) { localStorage.setItem("crease-mateCode", mt); authView.mode = "up"; authView.role = "player"; }
     const j = (q.get("join") || "").toUpperCase(); if (/^[A-Z0-9]{6}$/.test(j)) { localStorage.setItem("crease-joinCode", j); authView.mode = "up"; authView.role = "player"; }
   } catch (e) {}
 })();
+async function autoMate() {
+  const code = pref("mateCode", ""); if (!code || !S.user || !S.profile || S.profile.role === "coach") return;
+  setPref("mateCode", "");
+  try { const n = await Store.mates("add_mate", { p_code: code }); S.mateList = null; toast(`You and ${n} are mates now 👊`); render(); }
+  catch (x) { if (!/own code/.test(x.message || "")) toast("That mate link didn't work. Ask them for their code."); }
+}
+const KIND_E = { nets: "🏏", match: "🏆", gym: "🏋️", fielding: "🧤", other: "⚡" };
+const KIND_N = { nets: "Nets", match: "Match", gym: "Gym", fielding: "Fielding", other: "Training" };
+async function matesCard() {
+  const el = $("matescard"); if (!el) return;
+  let lad = [], inv = [];
+  try { [lad, inv] = await Promise.all([Store.mates("mates_ladder"), Store.mates("my_mate_invites")]); } catch (x) { return; }
+  S.mateList = lad.filter((r) => !r.me);
+  if (!$("matescard")) return;
+  if (!S.mateList.length) { el.innerHTML = `<button class="card" data-act="mates" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;border:1px solid var(--line)"><span style="font-size:28px">👊</span><span style="flex:1"><b>Add your mates</b><br><span class="soft" style="font-size:14px">Who trains more this week? Friendly competition keeps you going.</span></span><span aria-hidden="true">›</span></button>`; return; }
+  const pos = lad.findIndex((r) => r.me) + 1, top = lad[0], me = lad.find((r) => r.me) || {};
+  const line = pos === 1 ? (lad[1] && lad[1].sessions === me.sessions ? `Level with ${esc(lad[1].name)} 👀` : "You're top of your mates this week 🔥") : `${esc(top.name)} leads with ${top.sessions}. You've done ${me.sessions || 0}.`;
+  el.innerHTML = `<button class="card" data-act="mates" style="display:block;width:100%;text-align:left;color:inherit;font:inherit;border:1px solid var(--line)">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>👊 Mates this week</b><span style="color:var(--lime);font-weight:900">#${pos} of ${lad.length}</span></div>
+    <div class="soft" style="font-size:14px;margin-top:4px">${line}</div>
+    ${inv.length ? `<div style="margin-top:8px;font-weight:800;color:var(--lime);font-size:14px">${esc(inv[0].name)} trained with you. Add it to your log →</div>` : ""}</button>`;
+}
+async function matesSheet() {
+  openSheet(`<div class="sheet-head"><h2>👊 Mates</h2><button class="close" data-close aria-label="Close">×</button></div><div id="mbody"><p class="muted">Loading…</p></div>`);
+  let code = "", lad = [], feed = [], inv = [], kud = [];
+  try { [code, lad, feed, inv, kud] = await Promise.all([Store.mates("my_mate_code"), Store.mates("mates_ladder"), Store.mates("mates_feed"), Store.mates("my_mate_invites"), Store.mates("my_kudos")]); }
+  catch (x) { if ($("mbody")) $("mbody").innerHTML = `<p class="err">${/function|does not exist/i.test(x.message || "") ? "Mates is still being switched on. Try again soon." : "Couldn't load your mates. Try again."}</p>`; return; }
+  const b = $("mbody"); if (!b) return;
+  const link = `https://creasecricket.app/app/?mate=${code}`;
+  const ago = (d) => d === today() ? "today" : d === addDays(today(), -1) ? "yesterday" : new Date(d + "T00:00").toLocaleDateString("en-AU", { weekday: "short" });
+  b.innerHTML = `
+  ${inv.map((i) => `<div class="card" style="border:1px solid var(--lime);margin:0 0 10px"><b>${esc(i.name)} trained with you</b><div class="soft" style="font-size:14px">${KIND_E[i.kind] || ""} ${KIND_N[i.kind] || ""}${i.minutes ? ` · ${i.minutes} min` : ""} · ${ago(i.day)}</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="min-height:42px" data-minv="${esc(i.id)}" data-add="1" data-k="${esc(i.kind)}" data-d="${esc(i.day)}" data-m="${i.minutes || ""}">Add to my log</button><button class="btn ghost" style="min-height:42px;width:auto;padding:0 14px" data-minv="${esc(i.id)}">Not me</button></div></div>`).join("")}
+  <h3 style="margin:4px 0 8px;font-size:15px;letter-spacing:.08em;color:var(--mut)">THIS WEEK</h3>
+  ${lad.length > 1 ? lad.map((r, n) => `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)${r.me ? ";color:var(--lime)" : ""}"><b style="width:26px">${n === 0 ? "🥇" : n === 1 ? "🥈" : n === 2 ? "🥉" : n + 1}</b><span style="flex:1;font-weight:700">${esc(r.me ? "You" : r.name)}</span><span style="font-size:13px" class="soft">${r.gym} gym · ${r.days} day${r.days === 1 ? "" : "s"}</span><b style="width:48px;text-align:right">${r.sessions}</b>${r.me ? '<span style="width:24px"></span>' : `<button class="link" style="width:24px;min-height:24px;padding:0;color:var(--mut)" data-mrm="${esc(r.id)}" data-n="${esc(r.name)}" aria-label="Remove ${esc(r.name)}">×</button>`}</div>`).join("") + '<p class="note" style="margin:6px 0 14px">Sessions logged since Monday. Resets every Monday.</p>' : '<p class="soft" style="margin:0 0 14px">No mates yet. Send them your link and see who trains more this week.</p>'}
+  ${kud.length ? `<p style="margin:0 0 14px;font-weight:700">🔥 ${kud.length} kudos this week from ${esc([...new Set(kud.map((k) => k.name))].slice(0, 3).join(", "))}</p>` : ""}
+  ${feed.length ? `<h3 style="margin:4px 0 8px;font-size:15px;letter-spacing:.08em;color:var(--mut)">WHAT YOUR MATES DID</h3>` + feed.map((f) => `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><span style="font-size:22px">${KIND_E[f.kind] || "⚡"}</span><span style="flex:1"><b>${esc(f.name)}</b> <span class="soft">${KIND_N[f.kind] || "Training"}${f.minutes ? ` · ${f.minutes} min` : ""}</span><br><span class="muted" style="font-size:13px">${ago(f.day)}</span></span><button class="btn ${f.mine ? "" : "ghost"}" style="width:auto;min-height:38px;padding:0 12px" data-kudo="${esc(f.session_id)}" ${f.mine ? "disabled" : ""} aria-label="Give kudos">🔥 ${f.kudos || ""}</button></div>`).join("") : ""}
+  <div class="card" style="margin:16px 0 0;background:var(--s1)"><h2 style="font-size:16px;margin:0 0 6px">Add mates</h2>
+    <p class="soft" style="margin:0 0 10px;font-size:14px">Your code is <b style="color:var(--lime);letter-spacing:.1em">${esc(code)}</b>. Mates only see what type of session you did and how long. Never your overs, sleep, check-ins or diary.</p>
+    <button class="btn" id="mshare">📤 Send my mate link</button>
+    <div style="display:flex;gap:8px;margin-top:10px"><input id="mcode" maxlength="6" placeholder="Their code" style="flex:1;text-transform:uppercase;letter-spacing:.15em;font-weight:800" autocapitalize="characters"><button class="btn ghost" id="madd" style="width:auto;padding:0 16px">Add</button></div>
+    <p class="err" id="merr" role="alert"></p></div>`;
+  const msg = `Be my mate on Crease and let's see who trains more this week 👊 ${link}`;
+  $("mshare").onclick = async () => { try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast("Link copied"); } } catch (x) {} };
+  $("madd").onclick = async () => { const c = $("mcode").value.trim().toUpperCase(); if (c.length !== 6) return ($("merr").textContent = "Codes are 6 letters and numbers.");
+    try { const n = await Store.mates("add_mate", { p_code: c }); toast(`You and ${n} are mates now 👊`); matesSheet(); matesCard().catch(() => {}); }
+    catch (x) { $("merr").textContent = /own code/.test(x.message || "") ? "That's your own code." : /No mate/.test(x.message || "") ? "No one has that code. Check it and try again." : "Couldn't add them. Try again."; } };
+  b.querySelectorAll("[data-kudo]").forEach((k) => (k.onclick = async () => { k.disabled = true; try { await Store.mates("give_kudos", { p_session: k.dataset.kudo }); k.classList.remove("ghost"); k.textContent = "🔥 " + ((parseInt(k.textContent.replace(/\D/g, "")) || 0) + 1); try { navigator.vibrate && navigator.vibrate(20); } catch (e) {} } catch (x) { k.disabled = false; toast("Couldn't send kudos."); } }));
+  b.querySelectorAll("[data-mrm]").forEach((k) => (k.onclick = async () => { if (!confirm(`Remove ${k.dataset.n} from your mates?`)) return; try { await Store.mates("remove_mate", { p_mate: k.dataset.mrm }); matesSheet(); matesCard().catch(() => {}); } catch (x) { toast("Couldn't remove. Try again."); } }));
+  b.querySelectorAll("[data-minv]").forEach((k) => (k.onclick = async () => { k.disabled = true;
+    try { if (k.dataset.add) { await Store.addSession({ day: k.dataset.d, kind: k.dataset.k, minutes: k.dataset.m ? Number(k.dataset.m) : null, overs: null, effort: null, went_well: "Trained with a mate" }); await refresh(); }
+      await Store.mates("answer_mate_invite", { p_id: k.dataset.minv, p_added: !!k.dataset.add }); toast(k.dataset.add ? "Added to your log. Tap it in your diary to add your overs." : "Done"); matesSheet(); matesCard().catch(() => {}); }
+    catch (x) { k.disabled = false; toast("Couldn't save. Try again."); } }));
+}
+// After logging a session: "Train with a mate?" One tap sends it to them to add to their own log.
+function tagMatesSheet(row) {
+  const ms = S.mateList || []; if (!ms.length || !row || !row.day || row.day < addDays(today(), -2)) return;
+  if ($("sheet") && !$("sheet").hidden) return;
+  const picked = new Set();
+  openSheet(`<div class="sheet-head"><h2>Train with a mate?</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:0 0 12px">Tag them and they can add this ${esc((KIND_N[row.kind] || "session").toLowerCase())} to their log in one tap.</p>
+  <div class="chips" id="tmc">${ms.slice(0, 20).map((m) => `<button type="button" class="chip" data-v="${esc(m.id)}" aria-pressed="false">${esc(m.name)}</button>`).join("")}</div>
+  <button class="btn" id="tmgo" style="margin-top:14px">Tag them</button><button class="btn ghost" data-close style="margin-top:8px">Just me</button>`);
+  document.querySelectorAll("#tmc .chip").forEach((c) => (c.onclick = () => { const on = !picked.has(c.dataset.v); on ? picked.add(c.dataset.v) : picked.delete(c.dataset.v); c.setAttribute("aria-pressed", String(on)); }));
+  $("tmgo").onclick = async () => { if (!picked.size) return closeSheet();
+    try { await Store.mates("share_session", { p_mates: [...picked], p_day: row.day, p_kind: row.kind, p_minutes: row.minutes || null }); closeSheet(); toast(picked.size === 1 ? "Sent to your mate 👊" : `Sent to ${picked.size} mates 👊`); }
+    catch (x) { toast("Couldn't tag them. Try again."); } };
+}
 async function autoJoin() {
   const code = pref("joinCode", ""); if (!code || !S.user || !S.profile || S.profile.role === "coach") return;
   setPref("joinCode", "");
@@ -4644,7 +4715,7 @@ function logSheet(edit, preset) {
     if (pend && row.day === today()) row.went_well = ((row.went_well ? row.went_well + " · " : "") + pend).slice(0, 1000);
     let mergeId = null;
     const put = async (r) => { if (edit) await Store.updateSession(edit.id, r); else if (mergeId) await Store.updateSession(mergeId, { ...r, logged_by: null }); else await Store.addSession(r); };
-    const saveRow = async () => { try { await put(row); } catch (x) { if (/extra/.test(x.message || "") && row.extra !== undefined) { delete row.extra; await put(row); } else throw x; } if (!edit && pend && row.day === today()) setPref("pendingNote", ""); await refresh(); closeSheet(); render(); toast(edit ? "Entry updated" : "Saved to your diary"); };
+    const saveRow = async () => { try { await put(row); } catch (x) { if (/extra/.test(x.message || "") && row.extra !== undefined) { delete row.extra; await put(row); } else throw x; } if (!edit && pend && row.day === today()) setPref("pendingNote", ""); await refresh(); closeSheet(); render(); toast(edit ? "Entry updated" : "Saved to your diary"); if (!edit) setTimeout(() => tagMatesSheet(row), 700); };
     try {
       const had = !edit && row.overs > 0 && ["nets", "match"].includes(row.kind) ? await coachEntry(row.day, row.kind) : null;
       if (had) return sameSessionSheet(`Your coach already logged ${fmt(Number(had.overs))} ${row.kind === "match" ? "match" : "nets"} overs for this day`,
@@ -4782,6 +4853,7 @@ document.addEventListener("click", async (e) => {
     <div class="stats" style="margin-top:12px"><div class="stat"><b>${k.n}</b><span>now</span></div><div class="stat"><b>${k.best}</b><span>best</span></div><div class="stat"><b>${STREAK_MILESTONES.find((m) => m > k.n) || "∞"}</b><span>next goal</span></div></div>
     ${k.doneToday ? "" : '<button class="btn" data-act="checkin" style="margin-top:16px">Check in now (30 seconds)</button>'}`); }
   else if (a === "milestones") milestonesListSheet();
+  else if (a === "mates") matesSheet();
   else if (a === "coachplus") coachPlusSheet();
   else if (a === "sqinvite") { const q = (S.squads || []).find((x) => x.id === t.dataset.v); if (q) squadMadeSheet(q); }
   else if (a === "coachlog") coachLogSheet(t.dataset.p, t.dataset.n);
@@ -5012,7 +5084,7 @@ async function boot() {
   render(); hideSplash();
   if (S.user && S.profile) { setTimeout(() => { syncSkillsPush(); skillsHooks(); }, 1500); }
   if (S.user && S.profile) { if (new URLSearchParams(location.search).get("strava")) stravaReturn(); else setTimeout(stravaDaily, 4000); }
-  if (S.user && S.profile) setTimeout(autoJoin, 1200);
+  if (S.user && S.profile) { setTimeout(autoJoin, 1200); setTimeout(autoMate, 2000); }
 }
 Store.onAuth((ev) => { if (ev === "PASSWORD_RECOVERY") { S.recovering = true; location.hash = "reset"; S.user = null; render(); } });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -165,6 +165,16 @@ window.Store = (() => {
   // Family plan: the payer adds up to 4 players by email (see supabase/family.sql).
   async function premiumSource() { if (!live) return null; const { data, error } = await sb.rpc("premium_source"); if (error) return null; return data; }
   // Throws "They already have N overs…" when that day and type is already logged; again = true adds it anyway.
+  // Mates: friends by code, weekly ladder, kudos, trained-together invites.
+  async function mates(fn, args) {
+    if (!live) { const d = demo(); d.mates = d.mates || { code: "DEMO42", list: [] };
+      if (fn === "my_mate_code") return d.mates.code;
+      if (fn === "mates_ladder") return [{ id: "me", name: (d.profile && d.profile.name) || "You", me: true, sessions: (d.sessions || []).length, gym: 0, days: 1 }, { id: "m1", name: "Jack T.", me: false, sessions: 3, gym: 2, days: 3 }];
+      if (fn === "mates_feed") return [{ session_id: "s1", who: "m1", name: "Jack T.", day: new Date().toISOString().slice(0, 10), kind: "gym", minutes: 45, kudos: 1, mine: false }];
+      if (fn === "add_mate") return "Demo mate";
+      return []; }
+    return rpc(fn, args || {});
+  }
   async function coachLog(player, day, overs, kind, again) {
     if (!live) { const d = demo(); const have = d.sessions.filter((s) => s.user_id === player && s.day === day && s.kind === kind).reduce((n, s) => n + (Number(s.overs) || 0), 0);
       if (overs > 0 && have > 0 && !again) throw new Error(`They already have ${have} overs logged for that day`);
@@ -371,5 +381,5 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").delete().eq("id", id); fail(error);
   }
 
-  return { live, proOnly, coachLog, premiumSource, myFamily, addFamily, removeFamily, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, deleteSpeed, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad, coachSessions, saveCoachSession, pushSessionNote, deleteCoachSession, sessionFeedback, saveFeedback };
+  return { live, mates, proOnly, coachLog, premiumSource, myFamily, addFamily, removeFamily, saveConsent, parentLink, makeParentLink, deleteParentLink, parentView, user, signUp, verifyCode, resendCode, signIn, resetPassword, setPassword, signOut, onAuth, getProfile, saveProfile, checkins, saveCheckin, sessions, addSession, updateSession, deleteSession, deleteAll, workouts, addWorkout, deleteWorkout, setPlan, unlimited, countAnalysis, saveSpeedPb, countSpeed, countPitch, leaderboard, setLeaderboard, logSpeed, speeds, deleteSpeed, logAnalysis, analyses, pushKey, savePushSub, pushPrefs, getPushSub, deletePushSub, testPush, saveDrills, saveFocus, saveGoals, isAdmin, squadMessages, postMessage, deleteMessage, saveSquadPlan, strava, teamMatches, saveTeamMatch, deleteTeamMatch, coachSquads, createSquad, deleteSquad, squadOverview, removeMember, mySquads, joinSquad, leaveSquad, coachSessions, saveCoachSession, pushSessionNote, deleteCoachSession, sessionFeedback, saveFeedback };
 })();
