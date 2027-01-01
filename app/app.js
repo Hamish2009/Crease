@@ -282,10 +282,11 @@ function emailProblem(em) {
 function codeView(root, em, pw) {
   root.innerHTML = `<form class="auth" id="cf">${logo}<h1>Check your email.</h1>
   <p class="lede">We sent a code to <b>${esc(em)}</b>. Type it in to finish making your account.</p>
+  <div style="background:rgba(200,240,49,.12);border:1px solid var(--lime);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-weight:700">📥 Not there? Check your <b>junk or spam</b> folder. Hotmail, Outlook and school emails often put it there.</div>
   <label class="f">Code<input id="cc" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" required style="font-size:28px;letter-spacing:.4em;text-align:center;font-weight:800"></label>
   <p class="err" id="cerr" role="alert"></p><button class="btn" type="submit">Confirm</button>
   <div style="display:flex;justify-content:space-between;flex-wrap:wrap;margin-top:8px"><button type="button" class="link" id="cres">Send a new code</button><button type="button" class="link" id="cback" style="color:var(--mut)">Back</button></div>
-  <p class="note">Can't see it? Check your junk folder. You can also tap the link in the email.</p></form>`;
+  <p class="note">You can also just tap the link in the email.</p></form>`;
   $("cc").focus();
   $("cf").onsubmit = async (e) => {
     e.preventDefault(); const code = $("cc").value.replace(/\D/g, ""), er = $("cerr"), b = e.target.querySelector("button[type=submit]");
