@@ -130,6 +130,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 #adbar{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;max-width:560px;margin:0 auto;background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:18px 20px;font-size:15px;box-shadow:0 20px 60px #000}
 #adbar[hidden]{display:none}#adbar p{margin:0 0 14px}#adbar div{display:flex;flex-wrap:wrap;gap:10px}#adbar button{flex:1 1 180px;background:var(--ink)}
 </style>
+<style>#adbar{left:10px!important;right:10px!important;bottom:10px!important;padding:10px 12px!important;border-radius:16px!important;max-width:560px!important;margin:0 auto!important;width:auto!important}#adbar p{font-size:12.5px!important;line-height:1.35!important;margin:0 0 8px!important}#adbar>div{display:flex!important;gap:8px!important;flex-wrap:nowrap!important}#adbar button{flex:1!important;min-height:38px!important;height:auto!important;padding:6px 10px!important;font-size:14px!important;margin:0!important;width:auto!important}</style>
 </head>
 <body>
 <nav><div class="wrap">
@@ -143,7 +144,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <span class="tag" id="c-launch">⏳ Founding 20% off ends 31 January</span>
 <h1 id="c-headline">Keep your young quick on the park.</h1>
 <p class="lede" id="c-lede">Crease counts every over your kid bowls against Cricket Australia's junior guidelines, warns you before a big week, and checks their speed with just a phone.</p>
-<div class="cta"><a class="btn" href="app/" id="hero-free">Start your 7-day free trial now</a><a class="btn alt" href="#deal" id="hero-plans">Get Premium · A$119.20 first year</a></div>
+<div class="cta"><a class="btn" href="app/" id="hero-free">Start 7-day free trial with Premium</a><a class="btn alt" href="#deal" id="hero-plans">Get Premium · A$119.20 first year</a></div>
 <ul class="trust"><li>Built on Cricket Australia's junior pace bowling guidelines</li><li>Just a phone. No radar gun, no setup</li><li>Videos are checked on the phone, never uploaded</li><li>Mum or dad get their own view, and coaches never see sleep or diary notes</li></ul>
 <div id="join">
 <p class="joinh">Not ready yet? Leave your email and keep your 20% off.</p>
@@ -221,7 +222,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 </div>
 <details class="allplans" open><summary>Compare all Crease plans and features</summary>
 <div class="grid" id="pg"></div></details>
-<div class="offer"><h3>Not ready to pay? Every new account gets 7 days of Premium free, no card needed. After that you keep the Free plan, or upgrade any time.<span data-urg> FOUNDING20 also takes 20% off Pro until 31 January.</span></h3><a class="btn" href="app/">Start your 7-day free trial now</a></div>
+<div class="offer"><h3>Not ready to pay? Every new account gets 7 days of Premium free, no card needed. After that you keep the Free plan, or upgrade any time.<span data-urg> FOUNDING20 also takes 20% off Pro until 31 January.</span></h3><a class="btn" href="app/">Start 7-day free trial with Premium</a></div>
 <p class="note" style="margin-top:18px">Payments are handled by Stripe. Pay with the email you'll use in the Crease app and your plan switches on within a day. Under 18? Ask a parent to pay. Cancel any time.</p>
 <p class="note" style="margin-top:18px">Club plans for your whole club, per season: <b>A$400</b> for up to 10 teams, <b>A$<span class="c-cprice">700</span></b> for 11 to 30 teams, <b>A$1,200</b> for 31+ teams. Founding clubs get their first month free and 20% off. <a href="product/?plan=family#sale">Family</a>: Premium for up to 4 players in one family, <b>A$<span class="c-famprice">249</span> a year</b>. Prices in Australian dollars.</p>
 </div></section>
@@ -322,8 +323,8 @@ if(!rm&&kv)setInterval(()=>{n=(n+1)%SP.length;if(n===0)best=0;const v=SP[n],isPb
 </script>
 <a id="sticky" href="#deal" aria-label="Get Premium"><span id="sk-t">Founding price ends 31 Jan</span><span>Get Premium</span></a>
 <section id="adbar" aria-label="Ad choices" hidden>
-<p><strong>Can we use Meta and TikTok Pixels to measure our ads?</strong> They use cookies and share your visit with Meta and TikTok. Only accept if you're 18 or over. <a href="privacy.html">Privacy</a></p>
-<div><button type="button" class="btn" id="adno">No thanks</button><button type="button" class="btn" id="adyes">I'm 18+, accept</button></div>
+<p><strong>Can we use Meta and TikTok Pixels to measure our ads?</strong> They use cookies that share your visit with Meta and TikTok. 18+ only. <a href="privacy.html">Privacy</a></p>
+<div><button type="button" class="btn" id="adno">No thanks</button><button type="button" class="btn" id="adyes">I'm 18+, OK</button></div>
 </section>
 <script>
 // Ad pixels: load only after an adult visitor accepts. Never used in /app/.

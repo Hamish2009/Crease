@@ -104,6 +104,7 @@ footer a{color:var(--mut)}
 @media(max-width:600px){.comparison-grid{grid-template-columns:1fr}.comparison-grid>div+div{border-left:0;border-top:1px solid var(--line)}}
 @media(max-width:600px){.links a:not(.btn){display:none}}
 </style>
+<style>#adbar{left:10px!important;right:10px!important;bottom:10px!important;padding:10px 12px!important;border-radius:16px!important;max-width:560px!important;margin:0 auto!important;width:auto!important}#adbar p{font-size:12.5px!important;line-height:1.35!important;margin:0 0 8px!important}#adbar>div{display:flex!important;gap:8px!important;flex-wrap:nowrap!important}#adbar button{flex:1!important;min-height:38px!important;height:auto!important;padding:6px 10px!important;font-size:14px!important;margin:0!important;width:auto!important}</style>
 </head>
 <body>
 <nav><div class="wrap">
@@ -119,7 +120,7 @@ footer a{color:var(--mut)}
 <figure><video src="../media/drs-demo.mp4" poster="../media/drs-demo.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Broadcast-style ball tracking and speed, shown as a demo animation"></video><figcaption><b>TV-style tracking</b>Pitch, line and speed for every ball</figcaption></figure>
 <figure><video src="../media/nets-real.mp4" poster="../media/nets-real.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A real nets session filmed on a phone, with the bowling speed shown on screen"></video><figcaption><b>Your phone at the nets</b>A real session, filmed on a phone</figcaption></figure>
 </div>
-<div class="herocta"><a href="#sale" id="hero-buy">Get Premium · A$119.20 first year</a><a href="../app/" id="hero-trial" style="background:transparent;border:2px solid var(--lime);color:var(--lime);margin-top:10px">Or start your 7-day free trial now</a><p id="hero-deal"><b>Founding 20% off</b> ends 31 January. Usually A$149 a year. Cancel any time.</p></div>
+<div class="herocta"><a href="../app/" id="hero-trial">Start 7-day free trial with Premium</a><a href="#sale" id="hero-buy" style="background:transparent;border:2px solid var(--lime);color:var(--lime);margin-top:10px">Or get Premium · A$119.20 first year</a><p id="hero-deal"><b>Founding 20% off</b> ends 31 January. Usually A$149 a year. Cancel any time.</p></div>
 <script>if(Date.now()>Date.parse('2027-02-01T00:00:00+10:00')){document.getElementById('hero-buy').textContent='Get Premium';document.getElementById('hero-deal').textContent='Secure checkout by Stripe. Cancel any time.';}</script>
 </section>
 <section class="offer" id="sale" aria-labelledby="offer-title">
@@ -179,8 +180,8 @@ footer a{color:var(--mut)}
 <footer><a href="../privacy.html">Privacy</a> · <a href="#" id="adchoices">Ad choices</a> · <a href="mailto:hello@creasecricket.app">Contact</a></footer>
 </main>
 <section id="adbar" aria-label="Ad choices" hidden>
-<p><strong>Can we use Meta and TikTok Pixels to measure our ads?</strong> They use cookies and share your visit with Meta and TikTok. Only accept if you're 18 or over. <a href="../privacy.html">Privacy</a></p>
-<div><button type="button" id="adno">No thanks</button><button type="button" id="adyes">I'm 18+, accept</button></div>
+<p><strong>Can we use Meta and TikTok Pixels to measure our ads?</strong> They use cookies that share your visit with Meta and TikTok. 18+ only. <a href="../privacy.html">Privacy</a></p>
+<div><button type="button" id="adno">No thanks</button><button type="button" id="adyes">I'm 18+, OK</button></div>
 </section>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../config.js"></script>
@@ -218,7 +219,7 @@ priceNote.textContent=discounted?'First year with FOUNDING20 (usually A$'+money(
 description.textContent=plan.description;
 features.replaceChildren(...plan.features.map(text=>{const li=document.createElement('li');li.textContent=text;return li}));
 actions.replaceChildren();
-if(key==='free')addAction('Try 7 days of Premium free','../app/');
+if(key==='free')addAction('Start 7-day free trial with Premium','../app/');
 if(key==='pro')addAction('Checkout '+period,BUY.pro[period==='monthly'?0:1]+(discounted?'?prefilled_promo_code=founding20':''),true);
 if(key==='premium')addAction('Checkout '+period,BUY.premium[period==='monthly'?0:1]+(discounted?'?prefilled_promo_code=founding20':''),true);
 if(key==='family')addAction('Checkout family',BUY.family,true);
