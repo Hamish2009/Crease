@@ -189,6 +189,8 @@ function authView(root) {
   let used = true; try { used = Object.keys(localStorage).some((k) => /^crease-(agreed|onboardingDone-)/.test(k)); } catch (e) {}
   const mode = authView.mode || (used ? "in" : "up");
   if (location.hash === "#reset" && S.recovering) return resetView(root);
+  // Went to their email for the code and the phone reloaded the page? Put them straight back on the code screen.
+  if (!authView.mode) { const w = waitingCode(); if (w) return codeView(root, w); }
   const up = mode === "up", forgot = mode === "forgot";
   // Coach or player: picked here, saved with the account, and it decides which set-up they get next.
   const role0 = authView.role || (pref("wantCoach", "") === "1" ? "coach" : "player");
@@ -201,13 +203,14 @@ function authView(root) {
   ${up ? `<div style="display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,rgba(200,240,49,.18),rgba(200,240,49,.06));border:1.5px solid var(--lime);border-radius:18px;padding:12px 14px;margin:0 0 12px"><span style="font-size:28px" aria-hidden="true">🎁</span><span><b style="display:block;font-size:17px;color:var(--lime)">7-day free trial with Premium</b><span style="font-size:14px;color:var(--soft)">No card needed. Takes 30 seconds.</span></span></div>` : ""}
   ${up ? `<fieldset class="auth-age"><legend>I'm a</legend>
     <label class="pill"><input type="radio" name="role" value="player" ${role0 === "player" ? "checked" : ""}><span>Player</span></label>
-    <label class="pill"><input type="radio" name="role" value="coach" ${role0 === "coach" ? "checked" : ""}><span>Coach</span></label></fieldset>` : ""}
+    <label class="pill"><input type="radio" name="role" value="coach" ${role0 === "coach" ? "checked" : ""}><span>Coach</span></label></fieldset>
+  <p class="note" style="margin:-4px 0 12px">Parent? Pick Player and set it up for your child, with their age below.</p>` : ""}
   <label class="f">Email<input id="ae" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(authView.email || "")}" required></label>
   ${forgot ? "" : `<label class="f">Password<span class="pw"><input id="ap" type="password" autocomplete="${up ? "new-password" : "current-password"}" minlength="8" placeholder="${up ? "At least 8 characters" : "Your password"}" required><button type="button" class="pw-eye" id="aeye" aria-label="Show password">Show</button></span></label>`}
   ${up ? `<fieldset class="auth-age"><legend>How old are you?</legend>
     <label class="pill"><input type="radio" name="age" value="adult"><span>18 or over</span></label>
     <label class="pill"><input type="radio" name="age" value="u18"><span>Under 18</span></label></fieldset>
-  <label class="tick" id="pwrap" hidden><input type="checkbox" id="apar"><span>A parent or guardian has said it's OK for me to use Crease.</span></label>
+  <label class="tick" id="pwrap" hidden><input type="checkbox" id="apar"><span>A parent or guardian has read the Terms and Privacy Policy and says yes to using Crease.</span></label>
   <label class="tick"><input type="checkbox" id="aterms"><span>I agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>` : ""}
   <p class="err" id="aerr" role="alert"></p>
   <button class="btn" type="submit">${mode === "in" ? "Sign in" : up ? "Start 7-day free trial with Premium" : "Send reset link"}</button>
@@ -235,7 +238,7 @@ function authView(root) {
       if (age === "u18" && !$("apar").checked) return (er.textContent = "Under 18? Ask a parent or guardian first, then tick the box.");
       if (!$("aterms").checked) return (er.textContent = "Tick the box to agree to the Terms and Privacy Policy.");
       setPref("wantCoach", role === "coach" ? "1" : "");
-      meta = { role, terms_version: TERMS_V, terms_at: new Date().toISOString(), under18: age === "u18", parent_ok: age === "u18" ? true : null };
+      meta = { role, terms_version: TERMS_V, terms_at: new Date().toISOString(), under18: age === "u18", parent_ok: age === "u18" ? true : null, consent_full: true };
     }
     b.disabled = true; er.textContent = "";
     try {
@@ -280,7 +283,9 @@ function emailProblem(em) {
   if (THROWAWAY.test(em)) return "Use a real email address. Throwaway inboxes can't be used.";
   return "";
 }
+const waitingCode = () => { try { const w = JSON.parse(pref("codeWait", "null")); return w && Date.now() - w.at < 36e5 ? w.em : ""; } catch (x) { return ""; } };
 function codeView(root, em, pw) {
+  if (waitingCode() !== em) setPref("codeWait", JSON.stringify({ em, at: Date.now() }));
   root.innerHTML = `<form class="auth" id="cf">${logo}<h1>Check your email.</h1>
   <p class="lede">We sent a code to <b>${esc(em)}</b>. Type it in to finish making your account.</p>
   <div style="background:rgba(200,240,49,.12);border:1px solid var(--lime);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-weight:700">📥 Not there? Check your <b>junk or spam</b> folder. Hotmail, Outlook and school emails often put it there.</div>
@@ -293,11 +298,11 @@ function codeView(root, em, pw) {
     e.preventDefault(); const code = $("cc").value.replace(/\D/g, ""), er = $("cerr"), b = e.target.querySelector("button[type=submit]");
     if (code.length < 6 || code.length > 8) return (er.textContent = "Type the code from the email (just the numbers).");
     b.disabled = true; er.textContent = "";
-    try { await Store.verifyCode(em, code); await boot(); }
-    catch (x) { er.textContent = /expired|invalid/i.test(x.message || "") ? "That code didn't work or has expired. Send a new one." : (x.message || "Something went wrong. Try again."); b.disabled = false; }
+    try { await Store.verifyCode(em, code); setPref("codeWait", ""); await boot(); }
+    catch (x) { er.textContent = /expired|invalid/i.test(x.message || "") ? "That code didn't work or has expired. Send a new one, or if you already tapped the link in the email, go back and sign in." : (x.message || "Something went wrong. Try again."); b.disabled = false; }
   };
   $("cres").onclick = async () => { try { await Store.resendCode(em); $("cerr").style.color = "var(--lime)"; $("cerr").textContent = "New code sent."; } catch (x) { $("cerr").style.color = ""; $("cerr").textContent = /seconds|rate/i.test(x.message || "") ? "Wait a minute, then try again." : (x.message || "Could not send. Try again."); } };
-  $("cback").onclick = () => { authView.mode = "in"; render(); };
+  $("cback").onclick = () => { setPref("codeWait", ""); authView.mode = "in"; render(); };
 }
 function resetView(root) {
   root.innerHTML = `<form class="auth" id="rf">${logo}<h1>Choose a new password.</h1>
@@ -346,7 +351,9 @@ function consentView(root) {
   $("cf").onsubmit = async (e) => { e.preventDefault(); const r = check(); if (r.err) return ($("cerr").textContent = r.err); await recordConsent(r.ok); render(); };
 }
 function setupView(root, editing) {
-  const p = S.profile || {};
+  const p = S.profile || {}, um = (S.user && S.user.user_metadata) || {};
+  // Agreed on the create account screen (same questions, same wording)? Save that instead of asking again.
+  const agreed = !editing && um.consent_full && um.terms_version === TERMS_V && (um.under18 === false || (um.under18 === true && um.parent_ok === true)) ? { version: um.terms_version, under18: um.under18, guardian: um.under18 } : null;
   // Already picked on the create account screen? Then go straight to that set-up, with a way to switch.
   const metaRole = !editing && !p.role && ((S.user && S.user.user_metadata) || {}).role, picked = metaRole === "coach" || metaRole === "player" ? metaRole : "";
   root.innerHTML = `<form class="${editing ? "" : "auth"}" id="pf" novalidate>${editing ? "" : logo}
@@ -356,25 +363,27 @@ function setupView(root, editing) {
   <div class="f" id="prolebox" ${picked ? "hidden" : ""} style="${picked ? "display:none" : "display:block"};margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">I'm a</span>
   <div class="chips" id="prole" style="margin-top:8px"><button type="button" class="chip" data-v="player" aria-pressed="${p.role !== "coach"}">Player</button><button type="button" class="chip" data-v="coach" aria-pressed="${p.role === "coach"}">Coach</button></div></div>
   <label class="f">First name<input id="pn" maxlength="60" autocomplete="given-name" value="${esc(p.name || "")}" required></label>
+  ${editing ? "" : `<details class="more" style="margin:0 0 14px"><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--lime);font-weight:600">+ Add a club${picked === "coach" ? "" : " or overs limit"} (optional)</summary>`}
   <label class="f">Club (optional)<input id="pc" maxlength="80" list="clublist" autocomplete="off" placeholder="Start typing, e.g. Holland Park" value="${esc(p.club || "")}"></label>
   <datalist id="clublist">${CLUBS.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
   <p class="note" style="margin:-6px 0 12px">Pick your club from the list so you line up with your clubmates on the club leaderboard.</p>
+  <div id="plimit" ${p.role === "coach" ? "hidden" : ""}><label class="f">Weekly overs limit (ask your coach)<input id="pt" type="number" inputmode="numeric" min="0" max="200" value="${esc(p.weekly_overs_target ?? "")}" placeholder="Leave blank for a sensible default"></label></div>
+  ${editing ? "" : "</details>"}
   <div id="pplayer" ${p.role === "coach" ? "hidden" : ""}>
   <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">What do you mainly do?</span>
   <div class="chips" id="psk" style="margin-top:8px">${SKILLS.map((s) => `<button type="button" class="chip" data-v="${s}" aria-pressed="${p.skill === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div></div>
-  <label class="f">Weekly overs limit (ask your coach)<input id="pt" type="number" inputmode="numeric" min="0" max="200" value="${esc(p.weekly_overs_target ?? "")}" placeholder="Leave blank for a sensible default"></label>
   </div>
-  ${editing ? "" : consentHtml()}
+  ${editing || agreed ? "" : consentHtml()}
   <p class="err" id="perr" role="alert"></p>
   <button class="btn" type="submit">${editing ? "Save" : "Let's go"}</button>
   ${editing ? '<button type="button" class="btn ghost" style="margin-top:8px" data-close>Cancel</button>' : `<p class="note" style="text-align:center;margin-top:16px">Signed in as <b>${esc((S.user && S.user.email) || "")}</b>. Already set up on a different email? <button type="button" class="link" data-act="out" style="display:inline;padding:0;min-height:0">Sign out</button></p>`}
   </form>`;
   let skill = p.skill || "", role = p.role === "coach" || (!p.role && (picked ? picked === "coach" : pref("wantCoach", "") === "1")) ? "coach" : "player";
-  if (role === "coach" && !p.role) { root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === "coach"))); $("pplayer").hidden = true; }
-  root.querySelectorAll("#prole .chip").forEach((b) => (b.onclick = () => { role = b.dataset.v; root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("pplayer").hidden = role === "coach"; }));
+  if (role === "coach" && !p.role) { root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === "coach"))); $("pplayer").hidden = $("plimit").hidden = true; }
+  root.querySelectorAll("#prole .chip").forEach((b) => (b.onclick = () => { role = b.dataset.v; root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("pplayer").hidden = $("plimit").hidden = role === "coach"; }));
   if (picked) $("pswb").onclick = () => { $("pswitch").remove(); $("prolebox").hidden = false; $("prolebox").style.display = "block"; root.querySelector(`#prole [data-v="${picked === "coach" ? "player" : "coach"}"]`).click(); if (picked === "coach") root.querySelector("h1").textContent = "Quick set-up."; };
   root.querySelectorAll("#psk .chip").forEach((b) => (b.onclick = () => { skill = b.dataset.v; root.querySelectorAll("#psk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
-  const checkConsent = editing ? null : wireConsent();
+  const checkConsent = editing ? null : agreed ? () => ({ ok: agreed }) : wireConsent();
   $("pf").onsubmit = async (e) => {
     e.preventDefault();
     const name = $("pn").value.trim(); if (!name) return ($("perr").textContent = "Add your first name.");
@@ -971,7 +980,7 @@ function loadView() {
   const mx = Math.max(1, ...per);
   const weeks = [3, 2, 1, 0].map((w) => { const end = addDays(t, -7 * w), start = addDays(end, -6); return S.sessions.filter((s) => s.day >= start && s.day <= end).reduce((a, s) => a + (num(s.overs) || 0), 0); });
   const wmx = Math.max(1, ...weeks, L.target);
-  const ratioTxt = L.ratio === null ? "Log 3 weeks of bowling and Crease will compare each week with your usual, to spot risky spikes." : L.ratio > 1.5 ? "Spike: well above your usual. Ease back." : L.ratio < 0.8 ? "Lighter than usual. Build back up gradually." : "Steady. This is the sweet spot.";
+  const ratioTxt = L.ratio === null ? "Log 3 weeks of bowling and Crease will compare each week with your usual, to spot risky spikes." : L.ratio > 1.5 ? "Spike: well above your usual. Ease back." : L.ratio > 1.3 ? "More than your usual week. Keep the next few days lighter." : L.ratio < 0.8 ? "Lighter than usual. Build back up gradually." : "Steady. This is the sweet spot.";
   return `<div class="top"><h1 style="font-size:28px">Bowling load</h1></div>
   ${statSeg()}
   <button class="btn ghost" data-act="sharerings" style="min-height:44px;margin:0 0 12px">📤 Share my rings (sticker or story)</button>

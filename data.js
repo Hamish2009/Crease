@@ -218,6 +218,12 @@ window.Crease = (() => {
       await sb.from("site_events").insert({ visitor: visitorId().slice(0, 64), step, detail: detail ? String(detail).slice(0, 60) : null, source: sourceOf() });
     } catch (e) { /* never let stats break the site */ }
   }
+  // Ad page visitors through to people using the app (totals only, admins only). See supabase/signup_steps.sql.
+  async function signupSteps(days = 30) {
+    if (!live) return { trial_visitors: 40, trial_taps: 12, accounts: 6, confirmed: 4, setup: 3, logged: 2, demo: true };
+    const { data, error } = await sb.rpc("signup_steps", { p_days: days });
+    if (error) return { missing: true }; return data;
+  }
   async function funnelStats(days = 30) {
     if (!live) return { demo: true, visitors: 15, product_visitors: 6, steps: { features: 11, pricing: 6, faq: 3, plan_click: 2, join: 1, paid: 0, product_features: 5, product_plans: 4, product_compare: 2, product_plan_select: 3, product_billing_select: 1, product_checkout: 1, product_start_free: 1, product_club_enquiry: 0 }, plans: [{ plan: "Premium monthly", visitors: 1 }, { plan: "Pro yearly", visitors: 1 }], product_plans: [{ plan: "premium", visitors: 2 }, { plan: "pro", visitors: 1 }], by_source: [{ source: "facebook", visitors: 12, pricing: 5, plan_click: 2, paid: 0 }, { source: "direct", visitors: 3, pricing: 1, plan_click: 0, paid: 0 }] };
     const { data, error } = await sb.rpc("funnel_stats", { p_days: days });
@@ -266,5 +272,5 @@ window.Crease = (() => {
     if (error) { if (error.code === "PGRST202" || error.code === "42883" || /app_users_list/.test(error.message || "")) return { missing: true }; throw error; }
     return data || [];
   }
-  return { trackStep, funnelStats, sales, appUsers, checkCode, listCodes, saveCode, deleteCode, trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
+  return { trackStep, signupSteps, funnelStats, sales, appUsers, checkCode, listCodes, saveCode, deleteCode, trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
 })();

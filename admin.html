@@ -139,6 +139,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <div class="kpis" id="kpis"></div>
 <div class="kpis" id="vkpis" style="margin-top:12px"></div>
 <div class="panel" id="vmissing" hidden><h2>Visitor stats aren't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/analytics.sql</code> in your GitHub repo, and press <strong>Run</strong>. Then refresh this page.</p></div>
+<div class="panel" id="supanel"><h2>From the ad page to using Crease, last 30 days</h2><p class="msg" style="margin:0 0 12px">The first two count visitors to creasecricket.app/trial. The rest count every new account, wherever they came from.</p><div id="susteps"><p class="msg">Loading…</p></div></div>
 <div class="panel" id="fpanel"><h2 id="fhead">Where visitors go, last 30 days</h2><p class="msg" style="margin:0 0 12px">Unique visitors who reached each step. The red number is how many dropped off before the next step.</p><div id="funnel"></div><div class="two" style="margin-top:14px"><div><h3 style="margin:0 0 8px;font-size:15px">Plans clicked</h3><div id="fplans"></div></div><div><h3 style="margin:0 0 8px;font-size:15px">By source</h3><div id="fsrc"></div></div></div></div>
 <div class="panel" id="fmissing" hidden><h2>Funnel isn't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/funnel.sql</code>, and press <strong>Run</strong>.</p></div>
 <div class="panel" id="ppanel" hidden><h2>Product-page activity</h2><p class="msg" style="margin:0 0 12px">Unique visitors reaching each page element in the last 30 days; steps can be skipped or visited out of order.</p><div class="two"><div id="pjourney"></div><div><h3 style="margin:0 0 8px;font-size:15px">Plan choices</h3><div id="pplans"></div></div></div></div>
@@ -237,7 +238,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="data.js?v=10"></script>
+<script src="data.js?v=11"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -365,6 +366,11 @@ else $('pjourney').innerHTML=productStages.map(([label,count])=>{const pct=produ
 const products=f.product_plans||[],productMax=Math.max(1,...products.map(x=>Number(x.visitors)||0));
 $('pplans').innerHTML=typeof f.product_visitors!=='number'?'<p class="msg">Waiting for the funnel SQL update.</p>':products.length?products.map(x=>`<div class="row"><span>${esc(x.plan)}</span><span class="b"><i style="width:${(Number(x.visitors)||0)/productMax*100}%;background:var(--lime)"></i></span><span class="n">${Number(x.visitors)||0}</span></div>`).join(''):'<p class="empty">No plan choices yet.</p>';
 }
+async function loadSignup(){let d;try{d=await Crease.signupSteps(30)}catch(x){d={missing:true}}
+if(!d||d.missing){$('susteps').innerHTML='<p class="msg">Not switched on yet. In Supabase, open <strong>SQL Editor</strong>, paste <code>supabase/signup_steps.sql</code> and press <strong>Run</strong>.</p>';return}
+const rows=[['Opened the ad page',d.trial_visitors],['Tapped start free trial',d.trial_taps],['Created an account',d.accounts],['Confirmed their email',d.confirmed],['Finished set-up',d.setup],['Logged something',d.logged]].map(([l,n])=>[l,Number(n)||0]);
+const a=Math.max(1,rows[0][1]),b=Math.max(1,rows[2][1]);
+$('susteps').innerHTML=rows.map(([l,n],i)=>{const t=i<2?a:b,pc=Math.round(n/t*100),drop=i===2||!i?0:Math.max(0,rows[i-1][1]-n);return `<div class="row" style="grid-template-columns:minmax(150px,1.3fr) 2fr 90px"><span>${esc(l)}</span><span class="b"><i style="width:${Math.min(100,Math.max(n?2:0,pc))}%;background:var(--${i<2?'sky':'lime'})"></i></span><span class="n">${n} <small style="color:var(--mut)">${pc}%</small>${drop?` <small style="color:#FF7A59">−${drop}</small>`:''}</span></div>`}).join('')+(d.demo?'<p class="msg">Sample numbers (demo mode).</p>':'')}
 async function loadFunnel(){try{funnel(await Crease.funnelStats(30))}catch(x){$('fpanel').hidden=true;$('ppanel').hidden=true;$('fmissing').hidden=false;$('fmissing').querySelector('h2').textContent='Could not load the funnel'}}
 async function loadVisitors(){try{visitors(await Crease.viewStats(30))}catch(x){overviewData.visitors=undefined;renderOverview();$('vmissing').hidden=false;$('vmissing').querySelector('h2').textContent='Could not load visitor stats';for(const id of['vpanel','vtwo','vkpis','vpages'])$(id).hidden=true}}
 
@@ -470,7 +476,7 @@ async function load(){
 $('login').hidden=true;$('app').hidden=false;$('tabs').hidden=false;$('out').hidden=Crease.live?false:true;$('demo').hidden=Crease.live;
 overviewData={visitors:null,sales:null,users:null,codes:null};renderOverview();
 try{[rows,content]=await Promise.all([Crease.listWaitlist(),Crease.getContent()])}catch(x){$('app').innerHTML='<p class="empty">Could not load data: '+esc(x.message||'')+'</p>';return}
-dash();list();fillContent();await Promise.all([loadVisitors(),loadFunnel(),loadCodes(),loadUsers(),loadSales()]);
+dash();list();fillContent();await Promise.all([loadVisitors(),loadFunnel(),loadSignup(),loadCodes(),loadUsers(),loadSales()]);
 $('numbers-updated').textContent='Updated '+new Date().toLocaleString('en-AU',{dateStyle:'medium',timeStyle:'short'});
 const t=location.hash.slice(1);const b=$('tabs').querySelector(`[data-t="${['dash','sales','list','users','codes','content'].includes(t)?t:'dash'}"]`);b.click()}
 $('refresh-numbers').addEventListener('click',async()=>{const b=$('refresh-numbers');b.disabled=true;b.textContent='Refreshing…';try{await load()}finally{const button=$('refresh-numbers');if(button){button.disabled=false;button.textContent='Refresh numbers'}}});

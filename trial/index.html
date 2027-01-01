@@ -25,7 +25,7 @@ header{padding-top:20px;padding-bottom:20px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:60px;padding:0 28px;border-radius:999px;border:0;background:var(--lime);color:#000!important;font:800 18px Inter,sans-serif;text-decoration:none;cursor:pointer}
 .btn:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
 .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(32px,6vw,72px);align-items:center;padding:12px 0 72px}
-h1{font-size:clamp(42px,6.4vw,76px)}h1 em{font-style:normal;color:var(--lime)}
+h1{font-size:clamp(38px,5.4vw,64px)}h1 em{font-style:normal;color:var(--lime)}
 .lede{color:var(--mut);font-size:19px;margin:18px 0 26px;max-width:34em}
 .sure{color:var(--mut);font-size:15px;margin-top:14px}
 video{display:block;width:100%;max-height:560px;object-fit:cover;object-position:50% 0;border-radius:24px;background:var(--s1)}
@@ -36,9 +36,14 @@ h2{font-size:clamp(30px,4vw,44px);margin-bottom:26px}
 .get li{padding:18px 0;border-bottom:1px solid var(--s2)}.get b{display:block;font-size:18px}.get span{color:var(--mut)}
 .days{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;list-style:none;margin:0;padding:0}
 .days b{display:block;color:var(--lime);font:800 22px 'Inter Tight',sans-serif;margin-bottom:6px}.days span{color:var(--mut)}
+.btn{text-align:center;line-height:1.2}
+.week{background:var(--s1);border-radius:24px;padding:22px}.week h2{font-size:20px;letter-spacing:-.01em;margin:22px 0 14px}
+.risk{border-left:4px solid #FF7A59;padding-left:16px}.risk span{color:var(--mut);font-size:15px}.risk b{display:block;color:#FF7A59;font:800 34px/1.1 'Inter Tight',sans-serif}.risk p{margin-top:6px;font-size:16px;line-height:1.45}
+.bars{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:end;list-style:none;margin:0;padding:0;text-align:center}.bars b{display:block;font-size:16px;margin-bottom:6px}.bars i{display:block;background:#6EA8FF;border-radius:8px 8px 3px 3px}.bars .big i{background:#FF7A59}.bars span{display:block;white-space:nowrap;color:var(--mut);font-size:13px;margin-top:8px}
+.speed{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,64px);align-items:center}.speed h2{margin-bottom:14px}.speed p{color:var(--mut);font-size:18px}
 .end{text-align:center;padding:72px 0}.end h2{margin-bottom:20px}
 footer{padding-top:26px;padding-bottom:40px;color:var(--mut);font-size:14px;border-top:1px solid var(--s2)}footer a{color:var(--mut);margin-right:16px;display:inline-block;padding:8px 0}
-@media(max-width:760px){.hero,.get,.days{grid-template-columns:1fr}.hero{padding-bottom:48px}.btn{width:100%}.lede{font-size:18px;margin:14px 0 20px}video{max-height:420px}}
+@media(max-width:760px){.btn{font-size:17px;padding:0 14px}.hero{gap:26px}.hero,.get,.days,.speed{grid-template-columns:1fr}.hero{padding-bottom:48px}.btn{width:100%}.lede{font-size:18px;margin:14px 0 20px}video{max-height:420px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #adbar{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;max-width:560px;margin:0 auto;background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:18px 20px;font-size:15px;box-shadow:0 20px 60px #000}
 #adbar[hidden]{display:none}#adbar p{margin:0 0 14px}#adbar div{display:flex;flex-wrap:wrap;gap:10px}#adbar button{flex:1 1 180px;background:var(--ink)}
@@ -50,23 +55,25 @@ footer{padding-top:26px;padding-bottom:40px;color:var(--mut);font-size:14px;bord
 <main>
 <div class="hero">
 <div>
-<h1>Start your <em>7-day free trial</em> now.</h1>
-<p class="lede">Crease counts every over a young quick bowls, warns you before a big week and checks their speed with just a phone.</p>
+<h1>Coaches teach you how to bowl. <em>Nobody teaches you how much.</em></h1>
+<p class="lede">Crease counts every over your young quick bowls and warns you before they overdo it. All you need is a phone.</p>
 <a class="btn" href="../app/" data-trial="top">Start 7-day free trial with Premium</a>
-<p class="sure">No card needed. Nothing to cancel.</p>
+<p class="sure">No card needed. Nothing to cancel. Parents can set it up for their child.</p>
 </div>
-<figure><video src="../media/nets-real.mp4" poster="../media/nets-real.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A real nets session filmed on a phone, with the bowling speed shown on screen"></video><figcaption>A real nets session, filmed on a phone.</figcaption></figure>
+<figure class="week"><div class="risk"><span>Injury risk today</span><b>High</b><p>18 overs this week, over your limit of 16, and 1.5&times; your usual week. Take a lighter day or two.</p></div>
+<h2>Overs, week by week</h2><ul class="bars" aria-label="Example: 9, 9, 12, then 18 overs this week"><li><b>9</b><i style="height:55px"></i><span>Week 1</span></li><li><b>9</b><i style="height:55px"></i><span>Week 2</span></li><li><b>12</b><i style="height:73px"></i><span>Week 3</span></li><li class=big><b>18</b><i style="height:110px"></i><span>This week</span></li></ul><figcaption>An example week in Crease. A guide only, not medical advice.</figcaption></figure>
 </div>
 <section class="b"><h2>Everything in Premium, free for 7 days</h2>
 <ul class="get">
 <li><b>Overs and injury warnings</b><span>Nets, school, club and rep, checked against Cricket Australia's junior guidelines.</span></li>
-<li><b>Speed from one video</b><span>Prop the phone side-on and film a ball. No radar gun.</span></li>
+<li><b>Match tools</b><span>Pitch maps, bowling plans and DRS-style LBW reviews.</span></li>
 <li><b>Technique analysis</b><span>See your action at release, with drills to work on.</span></li>
 <li><b>Gym plans built for cricket</b><span>For home or the gym, for every phase of the season.</span></li>
 </ul></section>
+<section class="b speed"><div><h2>Checks their speed too</h2><p>Prop the phone side-on, film a ball, and Crease works out how fast it was. No radar gun.</p></div><figure><video src="../media/nets-real.mp4" poster="../media/nets-real.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A real nets session filmed on a phone, with the bowling speed shown on screen"></video><figcaption>A real nets session, filmed on a phone.</figcaption></figure></section>
 <section class="b"><h2>How the trial works</h2>
 <ol class="days">
-<li><b>Today</b><span>Create your account with an email. All of Premium is switched on.</span></li>
+<li><b>Today</b><span>Create an account with an email and type in the code we send. All of Premium is switched on.</span></li>
 <li><b>For 7 days</b><span>Log overs, film a few balls and see what a normal week looks like.</span></li>
 <li><b>After that</b><span>You move to the Free plan and keep your diary, overs count and warnings. Upgrade only if you want to.</span></li>
 </ol></section>
