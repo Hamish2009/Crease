@@ -1582,12 +1582,22 @@ function weekCard() {
     if (kind === "game") return ses.some((s) => s.kind === "match");
     if (kind === "train") return ses.some((s) => s.kind === "nets" || s.kind === "fielding");
     return false; };
+  // What you actually did wins: a gym session done on a run/rest/etc day replaces it (or shows as extra if you picked that),
+  // and a gym day shows the session you really did.
+  const extraGym = {}; let wx = {}; try { wx = JSON.parse(pref("wkExtra", "{}")) || {}; } catch (x) {}
+  for (let i = 0; i <= td; i++) { const dd = addDays(monday, i), gw = S.workouts.find((w) => w.day === dd && w.plan && w.plan !== "primer" && GYM.PLANS[w.plan]);
+    if (!gw) continue;
+    if (days[i].kind === "gym" || days[i].kind === "double") label[i] = [gw.plan, gw.workout];
+    else if (wx[dd] === "extra") extraGym[i] = gw;
+    else if (wx[dd] === "instead" || !["game", "train"].includes(days[i].kind)) { days[i] = { ...days[i], kind: "gym" }; label[i] = [gw.plan, gw.workout]; }
+    else extraGym[i] = gw; }
+  const gymLbl = (w) => w.plan === "mix" ? (GYM.PLANS.mix.parts || {})[w.workout] || "Gym" : w.workout;
   const tiles = days.map((d, i) => {
     const gym = d.kind === "gym" || d.kind === "double", [em, txt, col] = d.kind === "double" ? ["🏏🏋️", "Train + " + ((label[i] || [])[1] || "Gym"), "#FF7A59"] : gym ? ["🏋️", (label[i] || [])[0] === "mix" ? (GYM.PLANS.mix.parts || {})[label[i][1]] || "Gym" : (label[i] || [])[1] || "Gym", P((label[i] || [])[0]).color] : look[d.kind];
     const missed = i < td && ["gym", "double", "run", "offfeet", "primer"].includes(d.kind) && !doneOn(i, d.kind);
     const act = missed || d.kind === "moved" || d.kind === "skipped" ? `data-act="wkmove" data-v="${i}"` : d.kind === "run" || d.kind === "offfeet" ? `data-act="cond" data-v="${d.kind}"` : d.kind === "primer" ? 'data-act="workout" data-v="primer:P"' : d.kind === "skills" ? 'data-act="skillsday"' : gym && label[i] ? `data-act="workout" data-v="${label[i][0]}:${label[i][1]}"` : "";
     return `<${act ? "button" : "div"} ${act} style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;border-radius:12px;background:${i === td ? "var(--s2)" : "transparent"};border:2px solid ${i === td ? "var(--lime)" : "transparent"};color:inherit;min-height:72px">
-      <span style="font-size:11px;font-weight:800;color:var(--soft)">${names[i]}</span><span style="font-size:18px;position:relative" aria-hidden="true">${em}${doneOn(i, d.kind) ? '<b style="position:absolute;right:-12px;top:-6px;width:18px;height:18px;border-radius:50%;background:var(--lime);color:#000;font-size:12px;line-height:18px">✓</b>' : missed ? '<b style="position:absolute;right:-12px;top:-6px;width:18px;height:18px;border-radius:50%;background:var(--coral);color:#000;font-size:12px;line-height:18px">!</b>' : ""}</span><span style="font-size:11px;font-weight:800;color:${col}">${esc(d.kind === "moved" ? "→ " + names[d.to] : txt)}</span></${act ? "button" : "div"}>`;
+      <span style="font-size:11px;font-weight:800;color:var(--soft)">${names[i]}</span><span style="font-size:18px;position:relative" aria-hidden="true">${em}${doneOn(i, d.kind) ? '<b style="position:absolute;right:-12px;top:-6px;width:18px;height:18px;border-radius:50%;background:var(--lime);color:#000;font-size:12px;line-height:18px">✓</b>' : missed ? '<b style="position:absolute;right:-12px;top:-6px;width:18px;height:18px;border-radius:50%;background:var(--coral);color:#000;font-size:12px;line-height:18px">!</b>' : ""}</span><span style="font-size:11px;font-weight:800;color:${col}">${esc(d.kind === "moved" ? "→ " + names[d.to] : txt)}</span>${extraGym[i] ? `<span style="font-size:10px;font-weight:800;color:var(--lime)">+ ${esc(gymLbl(extraGym[i]))}</span>` : ""}</${act ? "button" : "div"}>`;
   }).join("");
   const games = ph === "pre" || ph === "comp";
   return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="muted" style="font-size:13px;font-weight:700;letter-spacing:.06em">YOUR WEEK</div>
@@ -2005,10 +2015,10 @@ function workoutSheet(v) {
   const restBar = document.createElement("div"); restBar.id = "wrest"; restBar.hidden = true;
   restBar.innerHTML = `<style>#wrest{position:sticky;bottom:10px;z-index:5;margin:10px 0;background:#0d120b;border:2px solid var(--lime);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 40px #0009}#wrest b{font-size:28px;font-variant-numeric:tabular-nums;color:var(--lime);min-width:72px}#wrest span{flex:1;font-size:14px;color:var(--soft)}#wrest button{min-height:44px;border:0;border-radius:12px;background:var(--s2);color:var(--ink);font-weight:800;padding:0 14px}#wrest.go{background:var(--lime)}#wrest.go b,#wrest.go span{color:#000}</style><b id="wrt">1:30</b><span id="wrl">Rest</span><button type="button" id="wrskip">Skip</button>`;
   $("wsave").before(restBar);
-  const stopRest = () => { clearInterval(rt); rt = null; restBar.hidden = true; restBar.classList.remove("go"); };
+  const stopRest = () => { clearInterval(rt); rt = null; restBar.hidden = true; restBar.classList.remove("go"); if ($("sheet-body")) $("sheet-body").style.paddingBottom = ""; };
   $("wrskip").onclick = stopRest;
   const startRest = (secs, label) => {
-    if (!secs) return; clearInterval(rt); const end = Date.now() + secs * 1000; restBar.hidden = false; restBar.classList.remove("go"); $("wrl").textContent = label;
+    if (!secs) return; clearInterval(rt); const end = Date.now() + secs * 1000; restBar.hidden = false; if ($("sheet-body")) $("sheet-body").style.paddingBottom = "130px"; restBar.classList.remove("go"); $("wrl").textContent = label;
     const tick = () => { if (!$("wrt")) { clearInterval(rt); return; } const left = Math.max(0, Math.ceil((end - Date.now()) / 1000)); $("wrt").textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
       if (!left) { clearInterval(rt); restBar.classList.add("go"); $("wrl").textContent = "Go. Next set."; if (navigator.vibrate) try { navigator.vibrate([200, 100, 200]); } catch (e) {} rt = setTimeout(stopRest, 6000); } };
     tick(); rt = setInterval(tick, 250);
@@ -4776,7 +4786,21 @@ document.addEventListener("click", async (e) => {
   else if (a === "saveplans") { if ((S.planDraft || []).length) await savePlans(S.planDraft); }
   else if (a === "changeplan") { S.pickPlan = true; S.planDraft = planKeys(); render(); }
   else if (a === "cancelplan") { S.pickPlan = false; S.planDraft = null; render(); }
-  else if (a === "workout") workoutSheet(t.dataset.v);
+  else if (a === "workout") {
+    // Gym session on a day planned for something else: instead of it, or extra?
+    const v = t.dataset.v, td = (new Date().getDay() + 6) % 7; let wx = {}; try { wx = JSON.parse(pref("wkExtra", "{}")) || {}; } catch (x) {}
+    const plan = (() => { try { return weekDays()[td]; } catch (x) { return null; } })(), k = plan && plan.kind;
+    const names = { run: "a run", offfeet: "a bike session", recover: "recovery", skills: "skills", rest: "a rest day", train: "team training", game: "a game" };
+    if (S.isAdmin !== false && !String(v).startsWith("primer") && names[k] && !wx[today()] && !S.workouts.some((w) => w.day === today() && w.plan !== "primer")) {
+      openSheet(`<div class="sheet-head"><h2>Today's plan is ${names[k]}</h2><button class="close" data-close aria-label="Close">×</button></div>
+      <p class="soft" style="margin:0 0 14px">Doing this gym session ${k === "rest" ? "on your rest day" : "instead"}, or as extra on top?</p>
+      <button class="btn" id="wxin">${k === "rest" ? "Train today instead of resting" : `Instead of ${names[k]}`}</button>
+      ${k === "rest" ? "" : `<button class="btn ghost" id="wxex" style="margin-top:8px">As extra, I'm still doing ${names[k]}</button>`}
+      ${k === "rest" || k === "recover" ? '<p class="note" style="margin-top:10px">Rest days are when you get stronger. If you\'re sore or tired, keep it light.</p>' : ""}`);
+      const go = (c) => { wx[today()] = c; Object.keys(wx).forEach((d) => d < addDays(today(), -14) && delete wx[d]); setPref("wkExtra", JSON.stringify(wx)); closeSheet(); setTimeout(() => workoutSheet(v), 250); };
+      $("wxin").onclick = () => go("instead"); if ($("wxex")) $("wxex").onclick = () => go("extra");
+    } else workoutSheet(v);
+  }
   else if (a === "planfocus") planFocusSheet(t.dataset.v);
   else if (a === "focusdone" || a === "focusdel") {
     const list = (S.profile.focus || []).slice(), i = Number(t.dataset.v);
