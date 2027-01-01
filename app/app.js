@@ -146,6 +146,7 @@ function render() {
     ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}`}
   </div></nav>`;
   maybeShowWelcome();
+  if (!S.wnTried) { S.wnTried = true; setTimeout(() => { try { maybeWhatsNew(); } catch (x) {} }, 1500); }
   if (S.tab === "me") { notifCard().catch(() => {}); stravaCard().catch(() => {}); parentCard().catch(() => {}); familyCard().catch(() => {}); }
   if (S.tab === "home") setTimeout(loadParty, 450);
   if ($("gday")) $("gday").onchange = (ev) => { setPref("gameday", ev.target.value); render(); };
@@ -1934,6 +1935,33 @@ function applySwaps(exs) {
   const m = swapMap(), pool = exPool();
   return exs.map((e) => { const alt = m[e[0]] && pool.get(m[e[0]]); return alt ? [alt[0], e[1], alt[2], alt[3], alt[4], alt[5], e[0]] : e; });
 }
+// Confetti burst from a point (reuses the load-party styles).
+function confetti(cx, cy, n = 40) {
+  try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const fx = document.createElement("div"); fx.className = "party"; fx.setAttribute("aria-hidden", "true"); fx.style.pointerEvents = "none";
+    const cols = ["#C8F031", "#6EA8FF", "#46D17A", "#F5C451", "#fff", "#FF7A59"]; let h = "";
+    for (let i = 0; i < n; i++) { const ang = (i / n) * Math.PI * 2 + Math.random() * 0.4, d = 100 + Math.random() * 190, ball = i % 6 === 0;
+      h += `<i class="${ball ? "cb" : "bit"}" style="left:${cx}px;top:${cy}px;--x:${(Math.cos(ang) * d).toFixed(0)}px;--y:${(Math.sin(ang) * d - 60).toFixed(0)}px;--r:${(Math.random() * 720 - 360).toFixed(0)}deg;--d:${(0.9 + Math.random() * 0.7).toFixed(2)}s${ball ? "" : `;background:${cols[i % cols.length]}`}"></i>`; }
+    fx.innerHTML = h; document.body.appendChild(fx); setTimeout(() => fx.remove(), 2000);
+    try { navigator.vibrate && navigator.vibrate([30, 40, 60]); } catch (x) {} } catch (x) {}
+}
+// After a workout: a proper "done" screen with time, sets, volume, new bests and the week so far.
+function workoutDoneSheet({ title, mins, sets, prs, effort }) {
+  const totalSets = sets.reduce((a, e) => a + (e.reps || []).length, 0), vol = Math.round(sets.reduce((a, e) => a + (Number(e.kg) || 0) * (e.reps || []).reduce((b, r) => b + (Number(r) || 0), 0), 0));
+  const wk = addDays(today(), -6), done = S.workouts.filter(isMine).filter((w) => w.day >= wk).length, tgt = weekTarget(), gm = S.sessions.filter((x) => x.kind === "gym" && x.day >= wk).reduce((a, x) => a + (Number(x.minutes) || 0), 0);
+  const stat = (v, l) => `<div style="background:var(--s2);border-radius:16px;padding:12px 6px;text-align:center"><b style="display:block;font-size:26px;line-height:1.1">${v}</b><span class="muted" style="font-size:12px;font-weight:700">${l}</span></div>`;
+  const pct = Math.min(1, done / Math.max(1, tgt)), R = 34, C = 2 * Math.PI * R;
+  openSheet(`<div class="sheet-head"><h2>💪 Workout done</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <p class="soft" style="margin:-6px 0 14px">${esc(String(title).replace(/^.*· /, ""))}</p>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${stat(mins ? mins + "<small style='font-size:14px'> min</small>" : "–", "time")}${stat(totalSets, "sets")}${stat(vol ? (vol >= 1000 ? (vol / 1000).toFixed(1) + "<small style='font-size:14px'>t</small>" : vol + "<small style='font-size:14px'>kg</small>") : sets.length, vol ? "lifted" : "exercises")}</div>
+  ${prs.length ? `<div style="margin:14px 0 0;border:2px solid var(--gold);border-radius:18px;padding:12px 14px;background:color-mix(in srgb,var(--gold) 10%,transparent)"><b style="color:var(--gold)">🏆 New best${prs.length > 1 ? "s" : ""}!</b>${prs.map((p) => `<div style="margin-top:6px;font-weight:700">${esc(p.ex)}: ${esc(p.txt)}${p.was ? ` <span class="muted" style="font-weight:600">(was ${esc(p.was)})</span>` : ""}</div>`).join("")}</div>` : ""}
+  <div style="display:flex;align-items:center;gap:14px;margin:16px 0 4px"><svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${R}" stroke="#1C2320" stroke-width="9" fill="none"/><circle cx="42" cy="42" r="${R}" stroke="#C8F031" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 42 42)" style="transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1) .2s" id="wdring" data-off="${(C * (1 - pct)).toFixed(1)}"/><text x="42" y="48" text-anchor="middle" fill="#fff" font-size="18" font-weight="800">${done}/${tgt}</text></svg>
+    <div><b style="font-size:17px">${done >= tgt ? "Week's gym done 🎉" : `${tgt - done} more this week`}</b><div class="soft" style="font-size:14px">${gm ? `${gm >= 60 ? Math.floor(gm / 60) + "h " + (gm % 60 ? (gm % 60) + "m" : "") : gm + " min"} in the gym this week` : "Keep it rolling"}</div></div></div>
+  ${effort && effort >= 9 ? '<p class="note" style="margin:8px 0 0">That was a big one. Eat well, sleep well, and keep tomorrow light.</p>' : ""}
+  <button class="btn" data-close style="margin-top:14px">Nice</button>`);
+  requestAnimationFrame(() => { const r = $("wdring"); if (r) r.style.strokeDashoffset = r.dataset.off; });
+  const h = document.querySelector("#sheet .sheet-head"); if (h) { const rc = h.getBoundingClientRect(); confetti(rc.left + 60, rc.top + 20, prs.length ? 60 : 36); }
+}
 function workoutSheet(v) {
   S.openWorkout = v;
   // Session timer: starts when the workout opens, survives closing and reopening the same workout for 4 hours.
@@ -2104,11 +2132,16 @@ function workoutSheet(v) {
     const mins = $("wm").value === "" ? timed : Math.max(0, Math.min(300, Math.round(Number($("wm").value))));
     const b = $("wsave"); b.disabled = true;
     try {
+      const prs = sets.map((e) => { let bestKg = 0, bestReps = 0, seen = false;
+          for (const w of S.workouts) for (const x of (w.sets || [])) if (x.ex === e.ex) { seen = true; bestKg = Math.max(bestKg, Number(x.kg) || 0); bestReps = Math.max(bestReps, ...(x.reps || [0]).map(Number)); }
+          const kg = Number(e.kg) || 0, reps = Math.max(0, ...(e.reps || []).map(Number));
+          if (!seen) return null; if (kg && kg > bestKg) return { ex: e.ex, txt: `${kg} kg`, was: bestKg ? `${bestKg} kg` : "" }; if (!kg && !bestKg && reps > bestReps) return { ex: e.ex, txt: `${reps} reps`, was: `${bestReps}` }; return null; }).filter(Boolean);
       await Store.addWorkout({ day: today(), plan: pk, workout: key, sets });
       await Store.addSession({ day: today(), kind: "gym", minutes: mins, overs: null, effort, went_well: `${p.name} · Session ${key}: ${title} (${sets.length} exercises)${changes ? `. Changed: ${changes}` : ""}${note ? `. ${note}` : ""}`.slice(0, 500), work_on: null, ...(Object.keys(getFeel()).length ? { extra: getFeel() } : {}) });
       setPref("wTimer", "null"); clearInterval(S.wClock); setPref("wDraft", "null");
       { const m = addsMap(), names = sets.filter((e) => e.added).map((e) => e.ex); if (names.length) m[addsKey] = [...new Set(names)]; else delete m[addsKey]; setPref("exAdds", JSON.stringify(m)); }
-      await refresh(); closeSheet(); render(); toast(mins ? `Workout saved: ${mins} min. Nice work!` : "Workout saved. Nice work!");
+      await refresh(); closeSheet(); render();
+      setTimeout(() => workoutDoneSheet({ title, mins, sets, prs, effort }), 200);
     } catch (x) { $("werr").textContent = /workouts/.test(x.message || "") ? "Gym plans are still being switched on. Try again soon." : (x.message || "Could not save. Try again."); b.disabled = false; }
   };
 }
@@ -4900,6 +4933,18 @@ const bootStart = Date.now();
 function hideSplash() {
   const sp = $("splash"); if (!sp || sp.dataset.gone) return; sp.dataset.gone = "1";
   setTimeout(() => { sp.classList.add("out"); setTimeout(() => sp.remove(), 400); }, Math.max(0, 700 - (Date.now() - bootStart)));
+}
+const WHATS_NEW = "wn-2027-01";
+function maybeWhatsNew() {
+  if (!S.user || !S.profile || S.onboardingOpen || pref("onboardingDone-" + S.user.id, "") !== "1" || pref(WHATS_NEW, "") === "1") return;
+  if ($("sheet") && !$("sheet").hidden) return;
+  setPref(WHATS_NEW, "1");
+  const coach = S.profile.role === "coach";
+  const items = coach ? [["👥", "Your own coach app", "Squads, Tools and Me. Everything for coaching, nothing you don't need."], ["✍️", "Log overs for players", "After a clinic, tap + and pick who bowled. It counts in their load."], ["🔗", "One-tap join links", "Send a squad link to the group chat and players are straight in."]]
+    : [["⏱", "Gym sessions time themselves", "Open a workout and the clock starts. Minutes add to your week."], ["💾", "Nothing gets lost", "Sets and added exercises save as you go, even if your phone locks."], ["🔄", "Pick any gym day", "Tap Do this one on any day. Lower and upper keep swapping, and your week shows what you really did."], ["🏆", "New bests, celebrated", "Beat your best weight or reps and Crease tells you."]];
+  openSheet(`<div class="sheet-head"><h2>✨ New in Crease</h2><button class="close" data-close aria-label="Close">×</button></div>
+  ${items.map(([e, t, d], i) => `<div style="display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-top:${i ? "1px solid var(--line)" : "0"};animation:bannerup .5s cubic-bezier(.2,1.4,.4,1) ${0.1 + i * 0.12}s both"><span style="font-size:28px;width:36px;text-align:center">${e}</span><div><b>${t}</b><div class="soft" style="font-size:14px">${d}</div></div></div>`).join("")}
+  <button class="btn" data-close style="margin-top:12px">${coach ? "Let's go" : "Let's train"}</button>`);
 }
 function maybeShowWelcome() {
   const email = String(S.user && S.user.email || "").toLowerCase();
