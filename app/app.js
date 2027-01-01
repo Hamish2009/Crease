@@ -2034,17 +2034,43 @@ function workoutSheet(v) {
   document.querySelectorAll("[data-wall]").forEach((b) => (b.onclick = () => { const i = b.dataset.wall, card = document.querySelector(`[data-wex="${i}"]`); card.querySelectorAll(`[data-ex="${i}"]`).forEach((x) => { if (x.value === "") x.value = card.dataset.tgt; }); check(i); if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) {} }));
   document.querySelectorAll("[data-swap]").forEach((b) => (b.onclick = () => { const box = document.querySelector(`[data-swapbox="${b.dataset.swap}"]`); box.hidden = !box.hidden; b.textContent = box.hidden ? "⇄ Swap" : "Close"; if (box.hidden) box.querySelector("input").value = ""; }));
   // Picking an alternative rebuilds the session with it, keeping whatever was already typed in.
-  const reopenKeeping = () => { const keep = [...document.querySelectorAll(".sheet input")].map((x) => [x.dataset.ex !== undefined ? `ex${x.dataset.ex}s${x.dataset.set}` : x.dataset.setkg !== undefined ? `kg${x.dataset.setkg}_${[...document.querySelectorAll(`[data-setkg="${x.dataset.setkg}"]`)].indexOf(x)}` : "", x.value]).filter((k) => k[0] && k[1] !== ""); workoutSheet(S.openWorkout);
+  const reopenKeeping = () => { saveDraft(); const keep = [...document.querySelectorAll(".sheet input")].map((x) => [x.dataset.ex !== undefined ? `ex${x.dataset.ex}s${x.dataset.set}` : x.dataset.setkg !== undefined ? `kg${x.dataset.setkg}_${[...document.querySelectorAll(`[data-setkg="${x.dataset.setkg}"]`)].indexOf(x)}` : "", x.value]).filter((k) => k[0] && k[1] !== ""); workoutSheet(S.openWorkout);
     for (const [k, val] of keep) { const m = k.match(/^ex(\d+)s(\d+)$/), el = m ? document.querySelector(`[data-ex="${m[1]}"][data-set="${m[2]}"]`) : (() => { const [ei, pos] = k.slice(2).split("_"); return document.querySelectorAll(`[data-setkg="${ei}"]`)[+pos]; })(); if (el) { el.value = val; el.dispatchEvent(new Event("input", { bubbles: true })); } } };
   document.querySelectorAll("[data-alt]").forEach((b) => (b.onclick = () => { const m = swapMap(); m[b.dataset.orig] = b.dataset.alt; setPref("exSwaps", JSON.stringify(m)); toast(`Swapped to ${b.dataset.alt}`); reopenKeeping(); }));
   document.querySelectorAll("[data-unswap]").forEach((b) => (b.onclick = () => { const m = swapMap(); delete m[b.dataset.unswap]; setPref("exSwaps", JSON.stringify(m)); toast(`Back to ${b.dataset.unswap}`); reopenKeeping(); }));
   let nx = 0;
-  $("wadd").onclick = () => { const j = nx++, d = document.createElement("div"); d.className = "card"; d.style.background = "var(--s1)"; d.dataset.xrow = j;
+  // Added exercises: remembered for this workout next time, and the whole workout is saved as you go so nothing is lost if the phone locks or the app closes.
+  const addsKey = `${pk}:${key}`, addsMap = () => { try { return JSON.parse(pref("exAdds", "{}")) || {}; } catch (x) { return {}; } };
+  const saveDraft = () => { try {
+    const vals = {};
+    document.querySelectorAll(".sheet [data-ex]").forEach((x) => { if (x.value !== "") vals[`ex${x.dataset.ex}s${x.dataset.set}`] = x.value; });
+    document.querySelectorAll(".sheet [data-setkg]").forEach((x) => { if (x.value !== "") vals[`kg${x.dataset.setkg}_${[...document.querySelectorAll(`[data-setkg="${x.dataset.setkg}"]`)].indexOf(x)}`] = x.value; });
+    document.querySelectorAll(".sheet [data-swapname]").forEach((x) => { if (x.value !== "") vals[`sw${x.dataset.swapname}`] = x.value; });
+    ["wnote", "wm"].forEach((id) => { if ($(id) && $(id).value !== "") vals[id] = $(id).value; });
+    const adds = [...document.querySelectorAll("[data-xrow]")].map((d) => ({ n: d.querySelector("[data-xname]").value, s: [...d.querySelectorAll("[data-xset]")].map((x) => x.value), kg: d.querySelector("[data-xkg]").value }));
+    setPref("wDraft", JSON.stringify({ v: S.openWorkout, day: today(), vals, adds }));
+  } catch (x) {} };
+  const addRow = (a) => { const j = nx++, d = document.createElement("div"); d.className = "card"; d.style.background = "var(--s1)"; d.dataset.xrow = j;
     d.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:var(--lime);font-size:13px;letter-spacing:.06em">ADDED</b><button class="x" data-xdel aria-label="Remove this exercise">×</button></div>
     <label class="f" style="margin:4px 0 8px">Exercise<input data-xname maxlength="60" placeholder="e.g. Med ball slams"></label>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">${[0, 1, 2].map((k) => `<label class="f" style="margin:0">Set ${k + 1} reps<input inputmode="numeric" type="number" min="0" max="999" data-xset></label>`).join("")}</div>
     <label class="f" style="margin:8px 0 0">Weight in kg (optional)<input inputmode="decimal" type="number" min="0" max="300" step="0.5" data-xkg placeholder="Bodyweight"></label>`;
-    d.querySelector("[data-xdel]").onclick = () => d.remove(); $("wextra").appendChild(d); d.querySelector("[data-xname]").focus(); };
+    if (a) { d.querySelector("[data-xname]").value = a.n || ""; [...d.querySelectorAll("[data-xset]")].forEach((x, k) => (x.value = (a.s || [])[k] || "")); d.querySelector("[data-xkg]").value = a.kg || ""; }
+    d.querySelector("[data-xdel]").onclick = () => { const nm = d.querySelector("[data-xname]").value.trim(); d.remove();
+      if (nm) { const m = addsMap(); m[addsKey] = (m[addsKey] || []).filter((x) => x.toLowerCase() !== nm.toLowerCase()); setPref("exAdds", JSON.stringify(m)); } saveDraft(); };
+    $("wextra").appendChild(d); return d; };
+  $("wadd").onclick = () => { addRow().querySelector("[data-xname]").focus(); saveDraft(); };
+  { let dr = null; try { dr = JSON.parse(pref("wDraft", "null")); } catch (x) {}
+    if (dr && dr.v === S.openWorkout && dr.day === today()) {
+      for (const [k, val] of Object.entries(dr.vals || {})) {
+        const m = k.match(/^ex(\d+)s(\d+)$/), kg = k.match(/^kg(\d+)_(\d+)$/), sw = k.match(/^sw(\d+)$/);
+        const el = m ? document.querySelector(`[data-ex="${m[1]}"][data-set="${m[2]}"]`) : kg ? document.querySelectorAll(`[data-setkg="${kg[1]}"]`)[+kg[2]] : sw ? document.querySelector(`[data-swapname="${sw[1]}"]`) : $(k);
+        if (el && el.value === "") { el.value = val; if (m || kg) el.dispatchEvent(new Event("input", { bubbles: true })); if (sw) { const box = el.closest("[data-swapbox]"); if (box) box.hidden = false; } }
+      }
+      (dr.adds || []).forEach((a) => addRow(a));
+    } else (addsMap()[addsKey] || []).forEach((n) => addRow({ n }));
+  }
+  const sheetEl = document.querySelector(".sheet"); if (sheetEl) { sheetEl.addEventListener("input", saveDraft); sheetEl.addEventListener("change", saveDraft); }
   $("wsave").onclick = async () => {
     const clamp = (v, hi) => Math.max(0, Math.min(hi, Number(v)));
     const sets = exs.map((ex, i) => {
@@ -2070,7 +2096,8 @@ function workoutSheet(v) {
     try {
       await Store.addWorkout({ day: today(), plan: pk, workout: key, sets });
       await Store.addSession({ day: today(), kind: "gym", minutes: mins, overs: null, effort, went_well: `${p.name} · Session ${key}: ${title} (${sets.length} exercises)${changes ? `. Changed: ${changes}` : ""}${note ? `. ${note}` : ""}`.slice(0, 500), work_on: null, ...(Object.keys(getFeel()).length ? { extra: getFeel() } : {}) });
-      setPref("wTimer", "null"); clearInterval(S.wClock);
+      setPref("wTimer", "null"); clearInterval(S.wClock); setPref("wDraft", "null");
+      { const m = addsMap(), names = sets.filter((e) => e.added).map((e) => e.ex); if (names.length) m[addsKey] = [...new Set(names)]; else delete m[addsKey]; setPref("exAdds", JSON.stringify(m)); }
       await refresh(); closeSheet(); render(); toast(mins ? `Workout saved: ${mins} min. Nice work!` : "Workout saved. Nice work!");
     } catch (x) { $("werr").textContent = /workouts/.test(x.message || "") ? "Gym plans are still being switched on. Try again soon." : (x.message || "Could not save. Try again."); b.disabled = false; }
   };
