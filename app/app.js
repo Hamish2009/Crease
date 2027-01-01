@@ -1076,14 +1076,25 @@ function rotation() {
   }
   for (const w of ["A", "B", "C"]) for (const k of ks) out.push([k, w]); return out;
 }
+// Days done in the current cycle of the Crease Mix (clears once every day has been done).
+function mixDone() {
+  buildMix(); const ds = Object.keys(GYM.PLANS.mix.workouts), done = new Set();
+  for (const w of [...S.workouts].reverse()) { if (w.plan !== "mix" || !ds.includes(w.workout)) continue; if (done.size === ds.length) done.clear(); done.add(w.workout); }
+  if (done.size === ds.length) done.clear();
+  return done;
+}
 function nextUp() {
   if (mixOn()) {
     // Work through the cycle in order, but if a day was done out of order (upper instead of lower), the missed day comes up next
     // and the one already done isn't repeated. When every day is done, a new cycle starts.
-    buildMix(); const ds = Object.keys(GYM.PLANS.mix.workouts), done = new Set();
-    for (const w of [...S.workouts].reverse()) { if (w.plan !== "mix" || !ds.includes(w.workout)) continue; if (done.size === ds.length) done.clear(); done.add(w.workout); }
-    if (done.size === ds.length) done.clear();
-    return ["mix", ds.find((d) => !done.has(d))];
+    // Lower and upper body alternate: after a lower day, the next undone upper day comes up (and the other way round).
+    buildMix(); const ds = Object.keys(GYM.PLANS.mix.workouts), parts = GYM.PLANS.mix.parts || {}, done = mixDone();
+    const last = S.workouts.find((w) => w.plan === "mix" && ds.includes(w.workout));
+    const todo = ds.filter((d) => !done.has(d));
+    if (last) { const li = ds.indexOf(last.workout), after = [...ds.slice(li + 1), ...ds.slice(0, li + 1)].filter((d) => !done.has(d) || done.size === ds.length);
+      const pool = done.size === ds.length ? after : after.filter((d) => todo.includes(d));
+      const alt = pool.find((d) => parts[d] && parts[d] !== parts[last.workout]); if (alt) return ["mix", alt]; if (pool.length) return ["mix", pool[0]]; }
+    return ["mix", todo[0] || ds[0]];
   }
   const rot = rotation(), ks = planKeys(), m = myPlan();
   if (m && ks.length > 1) { const n = S.workouts.filter((w) => ks.includes(w.plan) && w.day >= (m.start || m.made)).length; return rot[n % rot.length]; }
@@ -1558,7 +1569,11 @@ function weekCard() {
   // Gym days from today onward get the sessions in the order they're up next.
   const order = [...Array(7).keys()].map((i) => (td + i) % 7), label = {};
   const mixDs = mixOn() ? (buildMix(), Object.keys(GYM.PLANS.mix.workouts)) : null; let mi = mixDs ? Math.max(0, mixDs.indexOf(nextUp()[1])) : 0;
-  for (const i of order) if (days[i].kind === "gym" || days[i].kind === "double") { if (mixDs) { label[i] = ["mix", mixDs[mi % mixDs.length]]; mi++; continue; } const [k, w] = rot[ri % rot.length] || []; label[i] = [k, w]; ri++; }
+  const doneToday = S.workouts.find((w) => w.day === today() && w.plan === "mix");
+  let alt = null; const parts = mixDs ? GYM.PLANS.mix.parts || {} : {};
+  for (const i of order) if (days[i].kind === "gym" || days[i].kind === "double") { if (mixDs) { if (i === td && doneToday) { label[i] = ["mix", doneToday.workout]; continue; }
+      // Alternate lower and upper from the next day up.
+      const nx = alt ? mixDs.find((d) => parts[d] && parts[d] !== parts[alt]) || mixDs[mi % mixDs.length] : nextUp()[1]; label[i] = ["mix", nx]; alt = nx; mi++; continue; } const [k, w] = rot[ri % rot.length] || []; label[i] = [k, w]; ri++; }
   const monday = addDays(today(), -td);
   const doneOn = (i, kind) => { const dd = addDays(monday, i); if (dd > today()) return false;
     const ses = S.sessions.filter((s) => s.day === dd), sport = (s) => String((s.extra && s.extra.sport) || "");
@@ -1648,6 +1663,7 @@ function phaseCard() {
   <h2 style="margin:0 0 2px;color:${ph.color}">${esc(ph.name)}</h2><p class="note" style="margin:0 0 6px">${esc(ph.when)}</p>
   <p class="soft" style="margin:0">${esc(ph.blurb)} <b>${ph.perWeek === 3 ? weekTarget() : ph.perWeek} session${weekTarget() === 1 ? "" : "s"} a week.</b></p></div>`;
 }
+let mdone = new Set();
 function gymView() {
   if (S.isAdmin === undefined) { Store.unlimited().catch(() => false).then((u) => { S.isAdmin = u; if (S.tab === "gym") render(); }); return `<div class="top"><h1 style="font-size:28px">Gym</h1></div><p class="muted" style="text-align:center">Loading…</p>`; }
   if (S.isAdmin === false) return `<div class="top"><h1 style="font-size:28px">Gym</h1></div>
@@ -1699,11 +1715,12 @@ function gymView() {
   <p class="soft" style="margin:0">${thisWeek} of ${tgt} sessions done this week.${ks.length > 1 ? " Blended into your " + MIX_NAME + ": every exercise from each plan, split into lower body and upper body days." : ""}</p>
   <button class="btn" style="margin-top:12px" data-act="workout" data-v="${nk}:${nw}">Start up next: ${esc(P(nk).workouts[nw][0])}</button>
   <button class="btn ghost" style="margin-top:8px;min-height:44px" data-act="calendar">📅 Add gym days to my calendar</button></div>
-  ${mixOn() ? `<p class="note" style="margin:0 0 8px">Did a different day? Just start it below. Crease puts the day you missed up next and won't repeat the one you've done.</p>` : ""}
+  ${mixOn() ? `<p class="note" style="margin:0 0 8px">Want a different day? Tap \"Do this one\" on any day below. Crease ticks it off, keeps lower and upper body days swapping, and won't repeat a day you've done.</p>` : ""}
+  ${(() => { mdone = mixOn() ? mixDone() : new Set(); return ""; })()}
   ${(mixOn() ? ["mix"] : ks).map((k) => { const p = GYM.PLANS[k]; return `${ks.length > 1 && k !== "mix" ? `<div class="daytitle" style="color:${p.color}">${esc(p.name)}</div>` : ""}
   ${Object.entries(p.workouts).map(([w, [title, exs]]) => { const up = k === nk && w === nw; return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-    <div><div class="muted" style="font-size:13px;font-weight:700">${k === "mix" ? `DAY ${w.slice(1)} · ${((p.parts || {})[w] || "").toUpperCase()} BODY` : `SESSION ${w}`}${up ? ' · <span style="color:var(--lime)">UP NEXT</span>' : ""}</div><h2 style="margin:2px 0 0">${esc(title)}</h2></div>
-    <button class="btn" style="width:auto;${up ? "" : "background:var(--s2);color:var(--ink)"}" data-act="workout" data-v="${k}:${w}">Start</button></div>
+    <div><div class="muted" style="font-size:13px;font-weight:700">${k === "mix" ? `DAY ${w.slice(1)} · ${((p.parts || {})[w] || "").toUpperCase()} BODY` : `SESSION ${w}`}${up ? ' · <span style="color:var(--lime)">UP NEXT</span>' : k === "mix" && mdone.has(w) ? ' · <span style="color:var(--lime)">✓ DONE</span>' : ""}</div><h2 style="margin:2px 0 0">${esc(title)}</h2></div>
+    <button class="btn" style="width:auto;white-space:nowrap;${up ? "" : "background:var(--s2);color:var(--ink)"}" data-act="workout" data-v="${k}:${w}">${up ? "Start" : k === "mix" && mdone.has(w) ? "Do again" : "Do this one"}</button></div>
     <p class="muted" style="margin:10px 0 0;font-size:14px">${placeExs(exs).map((e) => esc(e[0])).join(" · ")}</p></div>`; }).join("")}`; }).join("")}
   <div class="daytitle">Recent workouts</div>
   <div class="card">${mine.length ? mine.slice(0, 8).map((w) => { const p = GYM.PLANS[w.plan] || { name: MIX_NAME, color: "#C8F031", workouts: {} }, wo = p.workouts[w.workout]; return `<div class="entry"><div class="tag" style="background:${p.color}">${esc(w.workout)}</div><div style="flex:1"><div class="t">${esc(wo ? wo[0] : w.workout)}</div><div class="m">${ks.length > 1 ? esc(p.name) + " · " : ""}${esc(nice(w.day))} · ${(w.sets || []).length} exercises${(w.sets || []).some((e) => e.was || e.added) ? ` · <span style="color:var(--lime)">changed: ${esc((w.sets || []).filter((e) => e.was || e.added).map((e) => e.was ? `${e.was} → ${e.ex}` : `+ ${e.ex}`).join(", "))}</span>` : ""}</div></div><button class="x" data-act="delworkout" data-v="${esc(w.id)}" aria-label="Delete this workout">×</button></div>`; }).join("") : '<p class="empty" style="padding:8px">No workouts yet. Start what\'s up next.</p>'}</div>
