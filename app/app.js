@@ -147,7 +147,7 @@ function render() {
   </div></nav>`;
   maybeShowWelcome();
   if (!S.wnTried) { S.wnTried = true; setTimeout(() => { try { maybeWhatsNew(); } catch (x) {} }, 1500); }
-  if (S.tab === "me") { notifCard().catch(() => {}); stravaCard().catch(() => {}); parentCard().catch(() => {}); familyCard().catch(() => {}); }
+  if (S.tab === "me") { notifCard().catch(() => {}); parentCard().catch(() => {}); familyCard().catch(() => {}); }
   if (S.tab === "home") setTimeout(loadParty, 450);
   if ($("gday")) $("gday").onchange = (ev) => { setPref("gameday", ev.target.value); render(); };
 }
@@ -531,7 +531,7 @@ function addTmToDiary(id) {
   setPref("tmdone", (pref("tmdone", "") + "," + id).slice(-2000));
   logSheet(null, { kind: "match", day: m.day, overs: mine.overs, extra });
 }
-// Daily strain, 0 to 21: how hard today was, from minutes x effort, overs, gym and Strava workouts.
+// Daily strain, 0 to 21: how hard today was, from minutes x effort, overs, gym and cardio.
 function strainOf(day) {
   const dflt = { nets: 60, match: 180, gym: 45, fielding: 45, other: 40 };
   let load = 0;
@@ -634,7 +634,7 @@ function home() {
   ${alert}
   ${(() => { const r = injuryRisk(); return r.noData || r.level === "Low" ? "" : `<button class="alert${r.level === "High" ? " bad" : ""}" data-tab="load" style="width:100%;text-align:left;border:0;color:inherit"><span class="dot" style="background:${r.color}"></span><div><b>Injury risk: ${r.level}.</b> ${esc(r.why[0] ? r.why[0][0].toUpperCase() + r.why[0].slice(1) : "")}. Tap for more.</div></button>`; })()}
   ${alert ? "" : todayCall(r, rf && rf.sore.length ? rf.sore[0].toLowerCase() : "")}
-  <div style="display:flex;justify-content:center;gap:6px;margin:0 0 12px">${S.sessions.some((s) => s.day >= weekFrom()) || S.workouts.some((w) => w.day >= weekFrom()) ? `<button class="link" data-act="shareday" style="min-height:32px;padding:0 10px;font-size:13px;font-weight:700;color:var(--lime)">Share my training</button>` : ""}<button class="link" data-act="sharerings" style="min-height:32px;padding:0 10px;font-size:13px;font-weight:700;color:var(--soft)">Share my rings</button></div>
+  <div style="display:flex;justify-content:center;gap:6px;margin:0 0 12px">${S.sessions.some((s) => s.day >= addDays(today(), -6)) || S.workouts.some((w) => w.day >= addDays(today(), -6)) ? `<button class="link" data-act="shareday" style="min-height:32px;padding:0 10px;font-size:13px;font-weight:700;color:var(--lime)">Share my training</button>` : ""}<button class="link" data-act="sharerings" style="min-height:32px;padding:0 10px;font-size:13px;font-weight:700;color:var(--soft)">Share my rings</button></div>
   ${coachMsgCard()}
   ${playerSessionsCard()}
   ${teamCards()}
@@ -822,9 +822,10 @@ function dayItems() {
   return out;
 }
 // The last 7 days added up by type, most time first.
-const weekFrom = () => addDays(today(), -6);
+const weekTo = () => S.weekTo || today(); // the share picture can also be for a week that has just finished
+const weekFrom = () => addDays(weekTo(), -6);
 function weekItems() {
-  const from = weekFrom(), t = today(), ses = S.sessions.filter((x) => x.day >= from && x.day <= t), wos = S.workouts.filter((w) => w.day >= from && w.day <= t), g = {};
+  const from = weekFrom(), t = weekTo(), ses = S.sessions.filter((x) => x.day >= from && x.day <= t), wos = S.workouts.filter((w) => w.day >= from && w.day <= t), g = {};
   const hrs = (m) => (m < 60 ? [String(m), "MIN"] : [`${Math.floor(m / 60)}h${m % 60 ? " " + (m % 60) : ""}`, "TIME"]), pl = (n, w) => [String(n), n === 1 ? w : w + "S"], sum = (l, k) => l.reduce((a, x) => a + (num(k(x)) || 0), 0);
   for (const x of ses) { const k = x.kind === "other" && x.extra && x.extra.sport ? "s:" + x.extra.sport : x.kind; (g[k] = g[k] || []).push(x); }
   const gymDays = new Set(ses.filter((x) => x.kind === "gym").map((x) => x.day)), extraGym = wos.filter((w) => !gymDays.has(w.day)).length;
@@ -850,7 +851,7 @@ function drawMark(x, cx, cy, r) {
 }
 function drawDay(items, sticker, week, line) {
   const F = (w, s, it) => `${it ? "italic " : ""}${w} ${s}px system-ui, -apple-system, "Segoe UI", sans-serif`, n = items.length, sv = strainOf(today());
-  const days = week ? [6, 5, 4, 3, 2, 1, 0].map((i) => addDays(today(), -i)) : [], did = days.map((d) => S.sessions.some((s) => s.day === d) || S.workouts.some((w) => w.day === d)), nd = did.filter(Boolean).length;
+  const days = week ? [6, 5, 4, 3, 2, 1, 0].map((i) => addDays(weekTo(), -i)) : [], did = days.map((d) => S.sessions.some((s) => s.day === d) || S.workouts.some((w) => w.day === d)), nd = did.filter(Boolean).length;
   const rowH = sticker ? 232 : n === 1 ? 380 : n === 2 ? 340 : n === 3 ? 290 : 232, gap = 22, head = sticker ? 120 : 0;
   const c = document.createElement("canvas"); c.width = 1080; c.height = sticker ? head + n * rowH + (n - 1) * gap + 110 : 1920; const x = c.getContext("2d");
   const fit = (txt, w, s, max, it) => { do x.font = F(w, s, it); while (x.measureText(txt).width > max && (s -= 2) > 20); return s; };
@@ -865,7 +866,7 @@ function drawDay(items, sticker, week, line) {
     drawMark(x, 930, 246, 76);
     x.textAlign = "left"; x.fillStyle = "#C8F031"; x.font = F(800, 36); x.fillText(intro, 56, 196);
     x.fillStyle = "#fff"; fit(who, 900, 112, 660); x.fillText(who, 52, 300);
-    x.fillStyle = "#AEB8B2"; x.font = F(600, 36); x.fillText(week ? [weekFrom(), today()].map((d) => new Date(d + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" })).join(" to ") : new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" }), 56, 356);
+    x.fillStyle = "#AEB8B2"; x.font = F(600, 36); x.fillText(week ? [weekFrom(), weekTo()].map((d) => new Date(d + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" })).join(" to ") : new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" }), 56, 356);
     y = 410 + (1400 - 410 - (n * rowH + (n - 1) * gap)) / 2;
   } else {
     x.shadowColor = "rgba(0,0,0,.75)"; x.shadowBlur = 14; x.textAlign = "left"; x.fillStyle = "#C8F031"; x.font = F(800, 30); x.fillText(intro, 64, 40); x.fillStyle = "#fff"; fit(who, 900, 60, 800); x.fillText(who, 62, 98); x.shadowBlur = 0; drawMark(x, 968, 58, 40);
@@ -892,8 +893,9 @@ function drawDay(items, sticker, week, line) {
   x.fillStyle = "#C8F031"; x.beginPath(); x.roundRect(470, 1752, 410, 72, 36); x.fill(); x.textAlign = "center"; x.fillStyle = "#000"; x.font = F(800, 36); x.fillText("creasecricket.app", 675, 1800);
   return c;
 }
-function shareDaySheet() {
-  const d0 = dayItems(), w0 = weekItems(); if (!d0.length && !w0.length) return toast("Log something first, then share it");
+function shareDaySheet(end) {
+  S.weekTo = end || null;
+  const d0 = end ? [] : dayItems(), w0 = weekItems(); if (!d0.length && !w0.length) return toast("Log something first, then share it");
   let week = !d0.length, all, on, sticker = false, file = null, turn = 0, ln = 0;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">📤 Share my training</h2><button class="close" data-close aria-label="Close">×</button></div>
   ${d0.length ? `<div class="chips" id="sdw" style="margin-bottom:10px"><button type="button" class="chip" data-v="day" aria-pressed="true">Today</button><button type="button" class="chip" data-v="week" aria-pressed="false">This week</button></div>` : ""}
@@ -1191,7 +1193,7 @@ function me() {
   <div class="card" id="notifcard"><h2>Reminders</h2><p class="muted" style="margin:0">Loading…</p></div>
   <div id="familycard"></div>
   <div id="parentcard"></div>
-  <div id="stravacard"></div>
+  <div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b>Runs, rides and swims</b><div class="muted" style="font-size:13px">They count towards your strain, not your overs.</div></div><button class="btn" data-act="cardio" style="width:auto;min-height:44px;padding:0 18px">Log one</button></div>
   <div class="card"><h2>Your privacy</h2><p class="soft" style="margin:0 0 14px">Your check-ins, sleep and diary are private to you. Nobody else can see them.</p>
   <button class="btn danger" data-act="wipe">Delete all my Crease data</button>
   <p class="note" style="margin:12px 0 0;text-align:center"><a href="../privacy.html" target="_blank" rel="noopener">Privacy policy</a> · <a href="../terms.html" target="_blank" rel="noopener">Terms of use</a></p></div>
@@ -1430,12 +1432,14 @@ function gameOversPrompt() {
     setPref("gameAsked", day);
     if (overs !== null) { try { const row = { day, kind: "match", minutes: null, overs, effort: null, went_well: overs ? `Game: ${overs} overs` : "Game: didn't bowl" }, had = overs > 0 ? await coachEntry(day, "match") : null; if (had) await Store.updateSession(had.id, { ...row, logged_by: null }); else await Store.addSession(row); S.sessions = await Store.sessions(addDays(today(), -120)); } catch (x) { toast("Couldn't save. Try again."); return; } }
     closeSheet(); render(); toast(overs ? `Saved: ${overs} overs from the game` : overs === 0 ? "Saved. Nice work today" : "No worries");
+    setTimeout(() => { try { weekPopup(); } catch (x) {} }, 1200);
   };
   $("gosave").onclick = () => done(ov); $("gobat").onclick = () => done(0); $("gonone").onclick = () => done(null);
   return true;
 }
 function skillsHooks() {
   if (gameOversPrompt()) return;
+  if (weekPopup()) return;
   if (weeklyUpsell()) return;
   if (!S.user || !S.profile || S.profile.role === "coach" || needsPremium() || S.onboardingOpen || $("sheet").hidden === false) return;
   if (pref("onboardingDone-" + S.user.id, "") !== "1") return;
@@ -1847,7 +1851,7 @@ function weekCard() {
     <div class="row2" style="margin-top:10px"><button class="btn ghost" style="min-height:44px" data-act="cardio">🏃 Log a run</button><button class="btn ghost" style="min-height:44px" data-act="timer">⏱ Timer</button></div>
     <button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="meals">🍝 ${games ? "Game-week meal plan" : "Meal plan"}</button>
     ${onPro() ? "" : `<button class="btn ghost" style="margin-top:10px;min-height:44px" data-act="skillstoggle">${pref("skillsDay", "1") === "1" ? "🎯 Skills day is on · turn off" : "🎯 Add a skills day (bowling or batting)"}</button>`}
-    <p class="note" style="margin:8px 0 0">${games ? "⚡ Elite primer the day before your game: flexibility, then fast and sharp, so you play electric, not sore. Tap a day to start it." : "Gym, running and bike/swim days are spread out so you recover between them. Days tick off by themselves when you log them, or when Strava brings them in."}</p></div>`;
+    <p class="note" style="margin:8px 0 0">${games ? "⚡ Elite primer the day before your game: flexibility, then fast and sharp, so you play electric, not sore. Tap a day to start it." : "Gym, running and bike/swim days are spread out so you recover between them. Days tick off by themselves when you log them."}</p></div>`;
 }
 // The week plan with any sessions the player has moved or skipped this week (saved on this phone).
 const MOVABLE = ["gym", "double", "run", "offfeet", "primer", "skills"];
@@ -3903,7 +3907,6 @@ async function notifCard() {
   $("noff").onclick = async () => { try { await Store.deletePushSub(sub.endpoint).catch(() => {}); await sub.unsubscribe(); toast("Reminders off"); notifCard(); } catch (x) { toast("Couldn't turn off. Try again."); } };
 }
 
-// ---------- Strava: runs, rides and swims flow into the diary ----------
 // Parent view: a private, read-only link for mum or dad (workload and injury risk only).
 // Family plan: shown only to the person who paid for it. They add up to 4 players by email.
 async function familyCard() {
@@ -3935,34 +3938,6 @@ async function parentCard() {
   };
   if ($("pvoff")) $("pvoff").onclick = async () => { if (!confirm("Turn off the parent link? Anyone with it won't be able to see it any more. You can make a new one later.")) return; try { await Store.deleteParentLink(); toast("Parent link turned off"); } catch (x) { toast("Couldn't turn it off. Try again."); } parentCard(); };
 }
-async function stravaCard() {
-  const el = $("stravacard"); if (!el) return;
-  let st = null; try { st = await Store.strava("status"); } catch (x) { st = { error: x.message }; }
-  if (!st || st.error === "demo") { el.innerHTML = ""; return; }
-  const head = `<div style="display:flex;align-items:center;gap:10px"><span style="width:36px;height:36px;border-radius:10px;background:#FC4C02;display:grid;place-items:center;font-weight:900;color:#fff" aria-hidden="true">S</span><div style="flex:1"><b>Strava</b><div class="muted" style="font-size:13px">`;
-  if (st.error === "not_configured") { el.innerHTML = `<div class="card">${head}Coming soon: runs, rides and swims straight into your diary.</div></div></div></div>`; return; }
-  if (st.error) { el.innerHTML = `<div class="card">${head}Couldn't reach Strava right now.</div></div></div></div>`; return; }
-  if (!st.connected) {
-    el.innerHTML = `<div class="card">${head}Bring in your runs, rides and swims automatically. They count toward your training, not your overs.</div></div></div><button class="btn" id="stravago" style="margin-top:10px;background:#FC4C02;color:#fff">Connect with Strava</button></div>`;
-    $("stravago").onclick = async () => { $("stravago").disabled = true; try { const r = await Store.strava("start"); location.href = r.url; } catch (x) { toast("Couldn't start Strava"); $("stravago").disabled = false; } };
-    return;
-  }
-  el.innerHTML = `<div class="card">${head}Connected${st.name ? " as " + esc(st.name) : ""}${st.last_sync ? " · synced " + esc(new Date(st.last_sync).toLocaleDateString("en-AU", { day: "numeric", month: "short" })) : ""}</div></div></div>
-    <div class="row2" style="margin-top:10px"><button class="btn ghost" id="stravasync" style="min-height:44px">Sync now</button><button class="btn ghost" id="stravaoff" style="min-height:44px">Disconnect</button></div></div>`;
-  $("stravasync").onclick = async () => { $("stravasync").disabled = true; try { const r = await Store.strava("sync"); toast(r.added ? `Added ${r.added} from Strava` : "Already up to date"); await reloadSessions(); } catch (x) { toast("Strava sync failed"); } stravaCard(); };
-  $("stravaoff").onclick = async () => { try { await Store.strava("disconnect"); toast("Strava disconnected"); } catch (x) { toast("Couldn't disconnect"); } stravaCard(); };
-}
-async function reloadSessions() { try { S.sessions = await Store.sessions(addDays(today(), -120)); render(); } catch (x) {} }
-// Back from Strava's approval page: finish connecting, then tidy the address bar.
-async function stravaReturn() {
-  const q = new URLSearchParams(location.search); if (!q.get("strava")) return;
-  history.replaceState(null, "", location.pathname);
-  if (q.get("error")) return toast("Strava wasn't connected");
-  try { const r = await Store.strava("connect", { code: q.get("code"), state: q.get("state"), scope: q.get("scope") }); toast(`Strava connected${r.added ? `: ${r.added} activities added` : ""}`); await reloadSessions(); S.tab = "me"; render(); }
-  catch (x) { toast(/need_permission/.test(x.message) ? "Please allow Crease to read your activities" : "Couldn't connect Strava"); }
-}
-// Once a day, pull new activities quietly.
-async function stravaDaily() { if (pref("stravaDay", "") === today()) return; setPref("stravaDay", today()); try { const st = await Store.strava("status"); if (st.connected) { const r = await Store.strava("sync"); if (r.added) { await reloadSessions(); toast(`Added ${r.added} from Strava`); } } } catch (x) {} }
 // Brisbane clubs for the club picker. Typed names are matched to these, so "holland park cc" becomes "Holland Park".
 const CLUBS = ["Albany Creek", "Ashgrove", "Bulimba", "Burpengary", "Carina", "Everton", "Ferny District", "Gold Crest", "Holland Park", "Ipswich", "Logan", "Mansfield", "Northern Suburbs", "Pine Rivers", "Redcliffe City", "Redlands", "Sandgate-Redcliffe", "South Brisbane", "St Patrick's College", "St Paul's School", "The Lakes", "Toombul", "University of Queensland", "Valley", "Western Suburbs", "Wilston North", "Wynnum Manly"];
 const CLUB_ALIAS = { uq: "University of Queensland", uqcc: "University of Queensland", wests: "Western Suburbs", souths: "South Brisbane", norths: "Northern Suburbs", valleys: "Valley", "sandgate redcliffe": "Sandgate-Redcliffe", "st patricks": "St Patrick's College", "st pauls": "St Paul's School" };
@@ -4014,12 +3989,12 @@ const BETTER = { relRatio: 1, kneeFfc: 1, collapse: -1, headOff: -1, trunk: -1, 
 const LABEL = { relRatio: ["Release height", (v) => Math.round(v * 100) + "%"], kneeFfc: ["Front knee at landing", (v) => Math.round(v) + "°"], collapse: ["Front-leg bend", (v) => Math.round(v) + "°"], headOff: ["Head behind front foot", (v) => Math.round(v * 100) + "%"], trunk: ["Side lean", (v) => Math.round(v) + "°"],
   bob: ["Head movement", (v) => Math.round(v * 100) + "%"], headOver: ["Head past front knee", (v) => Math.round(v * 100) + "%"], stride: ["Stride", (v) => Math.round(v * 100) + "%"], ball: ["Ball speed (AI)", (v) => Math.round(v) + " km/h"], hand: ["Hand speed", (v) => Math.round(v) + " km/h"], runup: ["Run-up speed", (v) => Math.round(v) + " km/h"] };
 // Gym progress for the weekly check-in: each lift's best per week (last 8 weeks) as a little graph, plus what to improve.
-function gymProgress() {
-  const ws = weekStart(), weeks = []; for (let i = 7; i >= 0; i--) weeks.push(addDays(ws, -7 * i));
+function gymProgress(ws = weekStart()) {
+  const we = addDays(ws, 6), weeks = []; for (let i = 7; i >= 0; i--) weeks.push(addDays(ws, -7 * i));
   const wkOf = (d) => { for (let i = weeks.length - 1; i >= 0; i--) if (d >= weeks[i]) return i; return -1; };
   const by = {};
   for (const w of S.workouts || []) {
-    const wi = wkOf(w.day); if (wi < 0 || !Array.isArray(w.sets)) continue;
+    const wi = w.day > we ? -1 : wkOf(w.day); if (wi < 0 || !Array.isArray(w.sets)) continue;
     for (const e of w.sets) {
       if (!e || !e.ex || !Array.isArray(e.reps) || !e.reps.length) continue;
       const top = Math.max(...e.reps), kg = num(e.kg);
@@ -4039,7 +4014,7 @@ function gymProgress() {
     return `<svg viewBox="0 0 300 62" width="100%" height="62" aria-hidden="true"><polyline points="${P.map((p) => p.join(",")).join(" ")}" fill="none" stroke="var(--lime)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${P.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === P.length - 1 ? 5 : 3}" fill="var(--lime)"/>`).join("")}</svg>`; };
   // Consistency: gym days done this week vs the plan.
   let target = 2; try { const m = JSON.parse(pref("myplan", "null")); if (m && m.days) target = m.days; } catch (e) {}
-  const doneWk = (S.workouts || []).filter((w) => w.day >= ws).length;
+  const doneWk = (S.workouts || []).filter((w) => w.day >= ws && w.day <= we).length;
   const tips = [];
   if (!lifts.length) return `<div class="card" style="background:var(--s1)"><h2>📈 Gym progress</h2><p class="soft" style="margin:0">Log a couple of gym sessions with your reps and weights and your graphs show up here, week by week.</p></div>`;
   const rows = lifts.map(([name, d]) => { const t = trend(d.pts), last = d.pts.filter((x) => x !== null).slice(-1)[0];
@@ -4051,20 +4026,39 @@ function gymProgress() {
   return `<div class="card" style="background:var(--s1)"><h2>📈 Gym progress</h2><p class="muted" style="margin:0 0 4px;font-size:13px">Your best each week, last 8 weeks</p>${rows.join("")}
   <h2 style="margin:14px 0 6px;font-size:17px">Where to improve</h2>${tips.length ? tips.map((t) => `<p style="margin:0 0 6px;font-size:15px">• ${t}</p>`).join("") : `<p style="margin:0;font-size:15px">Everything's going up. Keep doing what you're doing. 💪</p>`}</div>`;
 }
-async function weekSheet() {
-  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Weekly check-in</h2><button class="close" data-close aria-label="Close">×</button></div><p class="muted" style="text-align:center">Loading your week…</p>`);
-  const ws = weekStart(), lws = addDays(ws, -7), prevStart = addDays(ws, -56);
+// On Sundays from 4pm the week opens by itself, once. Missed it? It opens on Monday or Tuesday instead, for the week just gone.
+// Only for players who logged something that week.
+function weekPopup() {
+  if (!S.user || !S.profile || S.profile.role === "coach" || S.onboardingOpen || $("sheet").hidden === false) return false;
+  if (pref("onboardingDone-" + S.user.id, "") !== "1") return false;
+  const now = new Date(), d = now.getDay(); let ws;
+  if (d === 0 && now.getHours() >= 16) ws = weekStart(); else if (d === 1 || d === 2) ws = addDays(weekStart(), -7); else return false;
+  if (pref("weekPop-" + S.user.id, "") >= ws) return false;
+  const inWk = (x) => x.day >= ws && x.day <= addDays(ws, 6);
+  if (!S.sessions.some(inWk) && !S.workouts.some(inWk)) return false;
+  setPref("weekPop-" + S.user.id, ws); weekSheet(ws); return true;
+}
+// The home-screen app often stays open in the background, so look again when they come back to it.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.tab === "home") setTimeout(() => { try { weekPopup(); } catch (x) {} }, 800); });
+// from: the Monday of a week to look back on (the Sunday pop-up). Left out, it's this week so far.
+async function weekSheet(from) {
+  const title = from ? "Your week" : "Weekly check-in";
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">${title}</h2><button class="close" data-close aria-label="Close">×</button></div><p class="muted" style="text-align:center">Loading your week…</p>`);
+  const ws = from || weekStart(), we = addDays(ws, 6), lws = addDays(ws, -7), prevStart = addDays(ws, -56);
   let speeds = [], ans = [];
   try { [speeds, ans] = await Promise.all([Store.speeds(prevStart).catch(() => []), Store.analyses(prevStart).catch(() => [])]); } catch (x) {}
-  const inW = (d) => d >= ws, inL = (d) => d >= lws && d < ws;
+  const inW = (d) => d >= ws && d <= we, inL = (d) => d >= lws && d < ws;
   const ses = S.sessions || [], wo = S.workouts || [];
   const stat = (f) => ({ now: f(inW), last: f(inL) });
   const sessions = stat((w) => ses.filter((x) => w(x.day)).length);
-  const overs = stat((w) => Math.round(ses.filter((x) => w(x.day)).reduce((a, x) => a + (num(x.overs) || 0), 0) * 10) / 10);
-  const gym = stat((w) => wo.filter((x) => w(x.day)).length);
+  const ovOf = (b) => Number(`${Math.floor(b / 6)}.${b % 6}`), balls = stat((w) => ses.filter((x) => w(x.day)).reduce((a, x) => a + ballsIn(num(x.overs) || 0), 0)); // overs add up in balls
+  const overs = { now: ovOf(balls.now), last: ovOf(balls.last), diff: ovOf(Math.abs(balls.now - balls.last)) };
+  const gym = stat((w) => { const d = new Set(wo.map((x) => x.day)); return wo.filter((x) => w(x.day)).length + ses.filter((x) => x.kind === "gym" && w(x.day) && !d.has(x.day)).length; }); // gym logged by hand counts too
   const fast = stat((w) => speeds.filter((x) => w(x.day)).reduce((a, x) => Math.max(a, x.kmh), 0));
-  const arrow = (n, l, up = 1) => n === l ? `<span class="muted">same</span>` : (n > l) === (up > 0) ? `<span style="color:var(--lime)">▲ ${Math.abs(Math.round((n - l) * 10) / 10)}</span>` : `<span style="color:var(--coral)">▼ ${Math.abs(Math.round((n - l) * 10) / 10)}</span>`;
-  const row = (k, st, unit = "") => `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--s2)"><b style="flex:1">${k}</b><span class="muted" style="font-size:14px">last wk ${st.last || 0}${unit}</span><b style="min-width:70px;text-align:right">${st.now || 0}${unit}</b><span style="min-width:54px;text-align:right;font-size:14px">${arrow(st.now || 0, st.last || 0)}</span></div>`;
+  // Big number tiles. More overs isn't "better" (a jump can mean injury), so overs stay a neutral colour.
+  const tile = (k, st, col, unit = "", plain) => { const n = st.now || 0, l = st.last || 0; if (!n && !l) return "";
+    const df = st.diff !== undefined ? st.diff : Math.abs(Math.round((n - l) * 10) / 10), same = n === l;
+    return `<div class="wkt" style="--c:${col}"><span>${k}</span><b>${n}${unit ? `<small>${unit}</small>` : ""}</b><em${same || plain ? "" : ` style="color:${n > l ? "var(--lime)" : "var(--coral)"}"`}>${same ? "Same as" : `${n > l ? "▲" : "▼"} ${df} vs`} ${from ? "week before" : "last week"}</em></div>`; };
   // Technique: newest analysis this week vs the one before it (same type)
   let tech = "";
   const thisWk = ans.find((a) => inW(a.day));
@@ -4081,29 +4075,40 @@ async function weekSheet() {
     tech = `<div class="card" style="background:var(--s1)"><h2>Technique <span class="muted" style="font-size:14px;font-weight:600">${thisWk.mode === "bat" ? "batting" : thisWk.style === "spin" ? "spin bowling" : "bowling"} analysis</span></h2>
       <p class="soft" style="margin:0 0 6px">${old ? (ups > downs ? `Nice: ${ups} thing${ups === 1 ? "" : "s"} got better since your last analysis.` : downs > ups ? `${downs} thing${downs === 1 ? "" : "s"} slipped since last time. Check you filmed from the same spot, then go back to your drills.` : "Pretty steady since last time.") : "Your first analysis. Do another next week and this will show what's improved."}</p>
       ${rows.map((r) => r.html).join("")}</div>`;
-  } else {
+  } else if (!from) {
     tech = `<div class="card" style="background:var(--s1)"><h2>Technique</h2><p class="soft" style="margin:0 0 10px">No AI analysis this week yet. Do one a week, filmed from the same spot, and this shows exactly what's improved.</p><button class="btn" id="wkan">Do this week's analysis</button></div>`;
   }
   let lb = "";
-  if (S.profile.leaderboard) {
+  if (S.profile.leaderboard && ws === weekStart()) {
     try { const rows = await Store.leaderboard("squad", "speedweek"); const me = rows.find((r) => r.me); lb = me ? `<p class="soft" style="margin:0">You're <b style="color:var(--lime)">#${me.pos}</b> for fastest ball in your squads this week.</p>` : ""; } catch (x) {}
   }
   let goal = {}; try { goal = JSON.parse(pref("weekGoal", "{}")); } catch (x) {}
-  const lastGoal = goal.week === lws ? goal.text : null, thisGoal = goal.week === ws ? goal.text : null;
-  $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">Weekly check-in</h2><button class="close" data-close aria-label="Close">×</button></div>
-    <p class="muted" style="margin-top:0">This week (from ${nice(ws)}) vs last week</p>
-    <div class="card" style="background:var(--s1)"><h2>Training</h2>${row("Sessions", sessions)}${row("Overs bowled", overs)}${row("Gym workouts", gym)}${row("Fastest ball", fast, " km/h")}${lb}</div>
-    ${gymProgress()}
+  const goalWk = from ? addDays(ws, 7) : ws; // looking back: rate that week's goal and set the next one
+  const lastGoal = goal.week === addDays(goalWk, -7) ? goal.text : null, thisGoal = goal.week === goalWk ? goal.text : null;
+  if (!$("sheet-title") || $("sheet-title").textContent !== title) return; // closed while it was loading
+  const days = new Set([...ses, ...wo].filter((x) => inW(x.day)).map((x) => x.day)).size, D = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+  // The week at a glance: how hard each day was, out of 21.
+  const wkDays = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(ws, i)), sv = wkDays.map((d) => (d > today() ? 0 : Number(strainOf(d)) || 0)), big = sv.indexOf(Math.max(...sv));
+  const over = `<div class="wkh"><span class="wkd">${`${D(ws)} to ${D(we)}`.toUpperCase()}</span>
+    <div class="wkn"><b>${days}</b><p><strong>${days === 1 ? "day" : "days"} on</strong>${balls.now ? `${balls.now} ${balls.now === 1 ? "ball" : "balls"} bowled` : "out of 7"}</p></div>
+    <div class="wkc" role="img" aria-label="Strain each day: ${wkDays.map((d, i) => `${new Date(d + "T12:00:00").toLocaleDateString("en-AU", { weekday: "long" })} ${sv[i]}`).join(", ")}">${sv.map((v, i) => `<div><u style="color:${strainColor(v)}">${v ? v : ""}</u><i><s style="height:${v ? Math.max(8, v / 21 * 100) : 0}%;--c:${strainColor(v)};animation-delay:${i * 60}ms"></s></i><em${wkDays[i] === today() ? ' class="td"' : ""}>${"MTWTFSS"[i]}</em></div>`).join("")}</div>
+    <p class="wkf">${Math.max(...sv) ? `Strain out of 21. Hardest day: <b>${new Date(wkDays[big] + "T12:00:00").toLocaleDateString("en-AU", { weekday: "long" })}</b>` : "Nothing logged yet this week."}</p></div>`;
+  $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">${title}</h2><button class="close" data-close aria-label="Close">×</button></div>
+    ${over}
+    <div class="wkg">${tile("SESSIONS", sessions, "var(--lime)")}${tile("OVERS", overs, "var(--sky)", "", true)}${tile("GYM", gym, "#B08CFF")}${tile("FASTEST", fast, "var(--gold)", "km/h")}</div>${lb}
+    ${from ? `<button class="btn" id="wkshare" style="margin-bottom:12px">Share my week</button>` : ""}
+    ${from && !S.workouts.length ? "" : gymProgress(ws)}
     ${tech}
-    ${bestWhen()}
-    ${lastGoal ? `<div class="card" style="background:var(--s1)"><h2>Last week's goal</h2><p style="margin:0 0 10px">"${esc(lastGoal)}"</p><div style="display:flex;gap:8px">${["Nailed it", "Partly", "Not this time"].map((x) => `<button class="btn ${goal.result === x ? "" : "ghost"}" data-gr="${x}" style="flex:1;min-height:44px;font-size:14px">${x}</button>`).join("")}</div></div>` : ""}
-    <div class="card" style="background:var(--s1)"><h2>${thisGoal ? "This week's goal" : "Set a goal for this week"}</h2>
+    ${from && S.sessions.filter((x) => x.kind === "match").length < 3 ? "" : bestWhen()}
+    ${lastGoal ? `<div class="card" style="background:var(--s1)"><h2>${from ? "How did your goal go?" : "Last week's goal"}</h2><p style="margin:0 0 10px">"${esc(lastGoal)}"</p><div style="display:flex;gap:8px">${["Nailed it", "Partly", "Not this time"].map((x) => `<button class="btn ${goal.result === x ? "" : "ghost"}" data-gr="${x}" style="flex:1;min-height:44px;font-size:14px">${x}</button>`).join("")}</div></div>` : ""}
+    <div class="card" style="background:var(--s1)"><h2>${from ? (thisGoal ? "Next week's goal" : "Set a goal for next week") : thisGoal ? "This week's goal" : "Set a goal for this week"}</h2>
       <label class="f" style="margin:0 0 10px">One thing you'll work on<input id="wkg" maxlength="100" value="${esc(thisGoal || "")}" placeholder="e.g. Land with a firm front leg every ball"></label>
       <button class="btn" id="wkgs">${thisGoal ? "Update goal" : "Save goal"}</button></div>
     <p class="note">Your check-in is private. Weekly leaderboards reset every Monday.</p>`;
   if ($("wkan")) $("wkan").onclick = () => analyseSheet();
-  $("sheet-body").querySelectorAll("[data-gr]").forEach((b) => (b.onclick = () => { goal.result = b.dataset.gr; setPref("weekGoal", JSON.stringify(goal)); toast(b.dataset.gr === "Nailed it" ? "Legend. Set a new one for this week." : "All good. Keep at it."); weekSheet(); }));
-  $("wkgs").onclick = () => { const t = $("wkg").value.trim(); if (!t) return toast("Type a goal first"); setPref("weekGoal", JSON.stringify({ week: ws, text: t })); toast("Goal saved"); weekSheet(); };
+  $("sheet-body").querySelectorAll("[data-gr]").forEach((b) => (b.onclick = () => { goal.result = b.dataset.gr; setPref("weekGoal", JSON.stringify(goal)); toast(b.dataset.gr === "Nailed it" ? `Legend. Set a new one for ${from ? "next" : "this"} week.` : "All good. Keep at it."); weekSheet(from); }));
+  $("wkgs").onclick = () => { const t = $("wkg").value.trim(); if (!t) return toast("Type a goal first"); setPref("weekGoal", JSON.stringify({ week: goalWk, text: t })); toast("Goal saved"); weekSheet(from); };
+  if ($("wkshare")) $("wkshare").onclick = () => shareDaySheet(we);
 }
 
 // ---------- leaderboards: off until the player switches them on ----------
@@ -5372,7 +5377,6 @@ async function boot() {
   }
   render(); hideSplash();
   if (S.user && S.profile) { setTimeout(() => { syncSkillsPush(); skillsHooks(); }, 1500); }
-  if (S.user && S.profile) { if (new URLSearchParams(location.search).get("strava")) stravaReturn(); else setTimeout(stravaDaily, 4000); }
   if (S.user && S.profile) setTimeout(autoJoin, 1200);
 }
 Store.onAuth((ev) => { if (ev === "PASSWORD_RECOVERY") { S.recovering = true; location.hash = "reset"; S.user = null; render(); } });

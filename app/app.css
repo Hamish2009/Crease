@@ -320,3 +320,26 @@ nav.tabs .plus{box-shadow:0 6px 22px rgba(200,240,49,.28)}
 .call span{font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--c)}
 .call b{display:block;font-size:21px;letter-spacing:-.02em;line-height:1.2;margin:2px 0}
 .call p{margin:0;color:var(--soft);font-size:14.5px}
+/* Your week: a big headline, a strain bar for each day, then number tiles */
+.wkh{position:relative;border-radius:24px;padding:18px 18px 14px;margin-bottom:10px;background:radial-gradient(120% 90% at 100% 0,rgba(200,240,49,.16),transparent 60%),linear-gradient(170deg,#151B18,#0B0E0D);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.wkd{font-size:11.5px;font-weight:800;letter-spacing:.14em;color:var(--lime)}
+.wkn{display:flex;align-items:center;gap:12px;margin:4px 0 14px}
+.wkn>b{font-size:76px;line-height:1;font-weight:850;letter-spacing:-.05em}
+.wkn p{margin:0;color:var(--mut);font-size:15px;line-height:1.3}
+.wkn strong{display:block;color:var(--ink);font-size:22px;letter-spacing:-.02em}
+.wkc{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.wkc div{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.wkc u{text-decoration:none;font-size:12px;font-weight:800;height:16px;line-height:16px}
+.wkc i{display:flex;align-items:flex-end;width:100%;max-width:30px;height:112px;border-radius:9px;background:rgba(255,255,255,.045);overflow:hidden}
+.wkc s{display:block;width:100%;border-radius:9px;background:var(--c);transform-origin:bottom}
+.wkc em{font-style:normal;font-size:12px;font-weight:700;color:var(--mut)}
+.wkc em.td{color:var(--lime)}
+.wkf{margin:12px 0 0;font-size:13px;color:var(--mut)}.wkf b{color:var(--ink)}
+.wkg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.wkt{border-radius:20px;padding:14px 16px;background:linear-gradient(160deg,#151B18,#0D1110);box-shadow:inset 0 0 0 1px rgba(255,255,255,.055);min-width:0}
+.wkt:last-child:nth-child(odd){grid-column:1/-1}
+.wkt span{font-size:11.5px;font-weight:800;letter-spacing:.12em;color:var(--c)}
+.wkt b{display:block;font-size:40px;line-height:1.1;font-weight:850;letter-spacing:-.04em;margin:4px 0 2px}
+.wkt small{font-size:15px;color:var(--mut);letter-spacing:0;margin-left:4px}
+.wkt em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--mut)}
+@media (prefers-reduced-motion:no-preference){.wkc s{animation:wkup .6s cubic-bezier(.2,.9,.3,1) both}@keyframes wkup{from{transform:scaleY(0)}}}
