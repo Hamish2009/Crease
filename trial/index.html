@@ -88,7 +88,7 @@ footer{padding-top:26px;padding-bottom:40px;color:var(--mut);font-size:14px;bord
 <script src="../config.js"></script>
 <script src="../data.js?v=9"></script>
 <script>
-// Ad pixels: load only after an adult visitor accepts. Never used in /app/.
+// Ad pixels: load only after an adult visitor accepts. The app loads no pixel: it reports one sign-up (adSignup in app/app.js).
 (function(){
 const ID='4491733517637799',TIKTOK_ID='DCN0F7JC77U2RQ0NLLJ0',KEY='crease-ad-choice',bar=document.getElementById('adbar');
 let loaded=false,allowed=false;
@@ -119,9 +119,9 @@ const c=read();if(c==='yes')start();else if(c!=='no')bar.hidden=false;
 })();
 </script>
 <script>
-// Clicks on the trial buttons: our own stats, and a Lead for the ads if they accepted ad tracking.
+// Clicks on the trial buttons: our own stats only. The Lead is sent when they make an account (app/app.js).
 if(window.Crease)setTimeout(()=>{try{Crease.trackView()}catch(e){}},0);
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-trial]');if(!a)return;try{Crease.trackStep('join','trial_'+a.dataset.trial)}catch(x){}if(window.creaseAdEvent)creaseAdEvent('Lead')});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-trial]');if(!a)return;try{Crease.trackStep('join','trial_'+a.dataset.trial)}catch(x){}});
 </script>
 </body>
 </html>

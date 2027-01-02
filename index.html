@@ -295,7 +295,7 @@ const d=Math.floor(left/864e5),h=Math.floor(left/36e5)%24,m=Math.floor(left/6e4)
 if(tick())setInterval(tick,30000)})();
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#deal-buy');if(a)st('plan_click','Premium yearly (deal)')});
 const upd=()=>{const sk=document.getElementById('sticky'),hero=document.querySelector('.hero'),pr=document.getElementById('pricing'),ab=document.getElementById('adbar');if(!sk||!hero||!pr)return;const h=hero.getBoundingClientRect().bottom<0,r=pr.getBoundingClientRect(),inPr=r.top<innerHeight&&r.bottom>0;sk.classList.toggle('show',h&&!inPr&&(!ab||ab.hidden))};addEventListener('scroll',upd,{passive:true});setInterval(upd,1500);
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href="app/"]');if(a){if(a.id==='hero-free')st('join','start_free');if(window.creaseAdEvent)creaseAdEvent('Lead')}})})();Crease.getContent().then(render).catch(()=>{});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href="app/"]');if(a&&a.id==='hero-free')st('join','start_free')})})();Crease.getContent().then(render).catch(()=>{});
 Crease.waitlistCount().then(n=>{const c=document.querySelector('.c-limit');const lim=Number(c&&c.textContent)||500;const left=Math.max(0,lim-n);document.getElementById('spots').textContent=n>=20?n+' players already on the list.':''}).catch(()=>{});}
 const wf=document.getElementById('wf'),em=document.getElementById('em'),ok=document.getElementById('ok'),er=document.getElementById('err');
 const wb=document.getElementById('wbtn');
@@ -304,7 +304,7 @@ wf.addEventListener('submit',async e=>{e.preventDefault();if(!/^[^\s@]+@[^\s@]+\
 er.style.display='none';wb.disabled=true;wb.textContent='Joining…';
 try{const r=await Crease.joinWaitlist({email:em.value,role:document.getElementById('role').value,club:document.getElementById('club').value.trim(),ref_code:applied?applied.code:null});
 document.getElementById('codebox').style.display='none';
-wf.style.display='none';ok.classList.add('show');if(!r.already&&window.creaseAdEvent)creaseAdEvent('Lead');if(window.creaseStep)creaseStep('join');if(r.already)ok.innerHTML='<strong style="color:var(--lime)">You\'re already on the list.</strong> Your 20% off is saved.';}
+wf.style.display='none';ok.classList.add('show');if(window.creaseStep)creaseStep('join');if(r.already)ok.innerHTML='<strong style="color:var(--lime)">You\'re already on the list.</strong> Your 20% off is saved.';}
 catch(x){er.textContent='Sorry, that didn\'t go through. Please try again in a minute.';er.style.display='block';wb.disabled=false;wb.textContent='Keep my 20% off';}});
 // ---------- sponsored-player codes ----------
 let applied=null;const cb=document.getElementById('codebox');
@@ -327,7 +327,7 @@ if(!rm&&kv)setInterval(()=>{n=(n+1)%SP.length;if(n===0)best=0;const v=SP[n],isPb
 <div><button type="button" class="btn" id="adno">No thanks</button><button type="button" class="btn" id="adyes">I'm 18+, OK</button></div>
 </section>
 <script>
-// Ad pixels: load only after an adult visitor accepts. Never used in /app/.
+// Ad pixels: load only after an adult visitor accepts. The app loads no pixel: it reports one sign-up (adSignup in app/app.js).
 (function(){
 const ID='4491733517637799',TIKTOK_ID='DCN0F7JC77U2RQ0NLLJ0',KEY='crease-ad-choice',bar=document.getElementById('adbar');
 let loaded=false,allowed=false;

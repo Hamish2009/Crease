@@ -350,7 +350,23 @@ function consentView(root) {
   const check = wireConsent();
   $("cf").onsubmit = async (e) => { e.preventDefault(); const r = check(); if (r.err) return ($("cerr").textContent = r.err); await recordConsent(r.ok); render(); };
 }
+// Tells Meta "one sign-up" (a Lead) when an adult who accepted ad cookies on our website makes a new account.
+// Just one small image request, once per account: no Meta code runs in the app, and no name, email or role is sent.
+function adSignup() {
+  try {
+    const u = S.user, um = (u && u.user_metadata) || {};
+    if (!u || um.under18 !== false || localStorage.getItem("crease-ad-choice") !== "yes") return;
+    if (u.created_at && Date.now() - Date.parse(u.created_at) > 7 * 864e5) return; // old account, not a new sign-up
+    const key = "crease-ad-signup-" + u.id; if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, "1");
+    const ck = (n) => (document.cookie.match("(?:^|; )" + n + "=([^;]*)") || [])[1] || "";
+    const q = new URLSearchParams({ id: "4491733517637799", ev: "Lead", dl: location.origin + "/app/", ts: String(Date.now()), noscript: "1" });
+    ["_fbp", "_fbc"].forEach((n) => { if (ck(n)) q.set(n.slice(1), decodeURIComponent(ck(n))); });
+    const im = new Image(); im.referrerPolicy = "origin"; im.src = "https://www.facebook.com/tr/?" + q;
+  } catch (x) { /* never block sign-up */ }
+}
 function setupView(root, editing) {
+  if (!editing && Store.live) adSignup();
   const p = S.profile || {}, um = (S.user && S.user.user_metadata) || {};
   // Agreed on the create account screen (same questions, same wording)? Save that instead of asking again.
   const agreed = !editing && um.consent_full && um.terms_version === TERMS_V && (um.under18 === false || (um.under18 === true && um.parent_ok === true)) ? { version: um.terms_version, under18: um.under18, guardian: um.under18 } : null;
