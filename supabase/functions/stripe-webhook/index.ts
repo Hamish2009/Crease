@@ -108,9 +108,17 @@ Deno.serve(async (req) => {
       const { error } = await db.from("purchases").update({ subscription_status: status }).eq("subscription", String(o.id));
       if (error) throw error;
       if (status === "canceled") { const { error: ce } = await db.from("purchases").update({ canceled_at: new Date((o.ended_at ?? o.canceled_at ?? Date.now() / 1000) * 1000).toISOString() }).eq("subscription", String(o.id)); if (ce) console.error("canceled_at not saved", ce); }
-    } else if (ev.type === "charge.refunded" && o.payment_intent) {
-      const { error } = await db.from("purchases").update({ status: "refunded" }).eq("payment_intent", o.payment_intent);
-      if (error) throw error;
+    } else if (ev.type === "charge.refunded" && o.refunded === true) { // full refunds only: a partial refund keeps their plan on
+      if (o.payment_intent) { const { error } = await db.from("purchases").update({ status: "refunded" }).eq("payment_intent", o.payment_intent); if (error) throw error; }
+      // Monthly and yearly checkouts come without a payment id, so find the first payment by email, amount and time.
+      const email = String(o.billing_details?.email ?? o.receipt_email ?? "").trim().toLowerCase(), paid = Number(o.created ?? 0) * 1000;
+      if (email && paid) {
+        const { data, error } = await db.from("purchases").select("id,email,created_at").eq("amount_cents", Number(o.amount ?? 0)).is("payment_intent", null).not("subscription", "is", null);
+        if (error) throw error;
+        const hit = (data ?? []).filter((p) => String(p.email ?? "").toLowerCase() === email && Math.abs(Date.parse(p.created_at) - paid) < 864e5)
+          .sort((a, b) => Math.abs(Date.parse(a.created_at) - paid) - Math.abs(Date.parse(b.created_at) - paid))[0];
+        if (hit) { const { error: he } = await db.from("purchases").update({ status: "refunded" }).eq("id", hit.id); if (he) throw he; }
+      }
     }
   } catch (e) { console.error(e); return new Response("error", { status: 500 }); }
   return new Response("ok");

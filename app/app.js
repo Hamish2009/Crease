@@ -5429,7 +5429,7 @@ async function boot() {
     S.user = await Store.user();
     if (S.user) { S.profile = await Store.getProfile(S.user.id); if (S.profile) await refresh(); S.isAdmin = await Store.unlimited().catch(() => undefined); S.prem = await Store.premiumSource().catch(() => null); }
   } catch (x) {
-    $("root").innerHTML = `<div class="auth"><h1>Can't connect.</h1><p class="lede">${esc(x.message || "Check your internet and try again.")}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
+    $("root").innerHTML = `<div class="auth"><h1>Can't connect.</h1><p class="lede">${esc(!x.message || /fetch|network|load failed|timeout/i.test(x.message) ? "You look offline. Check your internet and try again. Everything you've logged is safe." : x.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;
     hideSplash(); return;
   }
   render(); hideSplash();

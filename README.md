@@ -38,13 +38,13 @@ The anon key is meant to be public. The rules in `schema.sql` let anyone *join* 
 
 Your own visits aren't counted once you've opened the admin page on that browser. No IP addresses or emails are stored for visitors.
 
-## 2c. Sponsored-player codes
-1. In Supabase, open **SQL Editor**, paste everything from `supabase/codes.sql`, press **Run**.
-2. In `admin.html`, open the **Sponsored** tab and add the player: their name, a code like `JAKE10`, and the discount for their followers.
+## 2c. Ambassadors
+1. In Supabase, open **SQL Editor**, paste everything from `supabase/codes.sql`, press **Run**. Then do the same with `supabase/ambassador_tracking.sql`.
+2. In `admin.html`, open the **Ambassadors** tab and add them: their name, a code like `JAKE10`, the discount for their followers and their commission (0 for none).
 3. Press **Copy link** and send it to them. It looks like `https://creasecricket.app/?code=JAKE10`. Followers can also type the code under the sign-up form.
-4. Every sign-up through a code shows up in the Sponsored tab and in a Code column on the Waitlist (and in the CSV). Pause a code to stop it working without losing its sign-ups.
+4. The Ambassadors tab counts link opens, app sign-ups, sales and what you owe. Waitlist sign-ups also show in a Code column on the Waitlist (and in the CSV). Pause a code to stop it working without losing its sign-ups.
 
-The website only checks whether a code is valid. It never shows the list of codes or the players' names. The discount is held for launch: when payments go live, make the same codes in Stripe.
+The website only checks whether a code is valid. It never shows the list of codes or the players' names. Make the same code as a promo code in Stripe, or it won't take money off.
 
 ## 3. Automatic welcome email (sent the second someone joins)
 Uses [Resend](https://resend.com) (free for up to 3,000 emails a month) and the Supabase Edge Function in `supabase/functions/welcome-email/`.

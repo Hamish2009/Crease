@@ -39,6 +39,7 @@ nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px
 .stepn{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--lime);color:#000;font-weight:900;font-size:20px;margin-bottom:12px}
 .founder{margin-top:28px;border-left:4px solid var(--lime);padding:6px 0 6px 22px;max-width:44em}.founder .fq{font-size:clamp(20px,2.4vw,26px);font-weight:700;line-height:1.4;margin:0 0 8px}.founder .fn{color:var(--mut);margin:0;font-weight:700}
 .deal{max-width:640px;margin:0 auto 26px;text-align:center;background:linear-gradient(180deg,#141a12,#0d110f);border:2px solid var(--lime);border-radius:28px;padding:30px 22px;box-shadow:0 20px 60px #c8f03122}
+[data-urg][hidden]{display:none!important}
 .dtag{display:inline-block;background:#FF7A59;color:#000;font-weight:900;font-size:14px;border-radius:999px;padding:7px 14px}
 .dprice{display:flex;justify-content:center;align-items:baseline;gap:12px;flex-wrap:wrap}.dprice .was{color:var(--mut);text-decoration:line-through;font-size:26px;font-weight:700}.dprice .now{font-size:64px;font-weight:900;color:var(--lime);letter-spacing:-.03em}.dprice .per{color:var(--mut);font-weight:700}
 .dweek{margin:4px 0 18px;color:var(--ink);font-weight:700}
@@ -147,7 +148,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <div class="cta"><a class="btn" href="app/" id="hero-free">Start 7-day free trial with Premium</a><a class="btn alt" href="#deal" id="hero-plans">Get Premium · A$119.20 first year</a></div>
 <ul class="trust"><li>Built on Cricket Australia's junior pace bowling guidelines</li><li>Just a phone. No radar gun, no setup</li><li>Videos are checked on the phone, never uploaded</li><li>Mum or dad get their own view, and coaches never see sleep or diary notes</li></ul>
 <div id="join">
-<p class="joinh">Not ready yet? Leave your email and keep your 20% off.</p>
+<p class="joinh" data-after="Not ready yet? Leave your email and I'll keep you posted.">Not ready yet? Leave your email and keep your 20% off.</p>
 <form id="wf" novalidate>
 <label for="em" style="position:absolute;left:-9999px">Email address</label>
 <input id="em" type="email" placeholder="you@email.com" autocomplete="email" required>
@@ -155,12 +156,12 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <select id="role"><option value="player">I'm a player</option><option value="parent">I'm a parent</option><option value="coach">I'm a coach</option><option value="club">I run a club</option></select>
 <label for="club" style="position:absolute;left:-9999px">Club (optional)</label>
 <input id="club" type="text" placeholder="Your club" autocomplete="organization" hidden>
-<button class="btn" type="submit" id="wbtn">Keep my 20% off</button>
+<button class="btn" type="submit" id="wbtn" data-after="Keep me posted">Keep my 20% off</button>
 </form>
 <div class="code" id="codebox"><button type="button" class="link" id="havecode">Have a code from a Crease player?</button></div>
-<div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> Your founding deal is saved: 20% off Pro or Premium for your first year with code FOUNDING20, whenever you're ready.</div>
+<div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> <span data-urg>Use code FOUNDING20 for 20% off your first year of Pro or Premium, until 31 January.</span></div>
 <p class="note" id="err" role="alert" style="display:none;color:var(--coral)">Please enter a valid email address.</p>
-<p class="note">Leave your email and we'll hold your <strong>founding deal: 20% off Pro or Premium for your first year</strong>. Free, no card. <span id="spots"></span></p>
+<p class="note"><span data-after="Leave your email for Crease news and tips.">Leave your email and we'll hold your <strong>founding deal: 20% off Pro or Premium for your first year</strong>.</span> Free, no card. <span id="spots"></span></p>
 </div>
 </div>
 
@@ -239,6 +240,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <script src="config.js"></script>
 <script src="data.js?v=12"></script>
 <script>
+function DEAL_ON(){return Date.now()<Date.parse('2027-01-31T23:59:59+10:00')}
 {
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tick='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C8F031" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
@@ -266,15 +268,16 @@ const P=[
 ['Premium','A$'+money(c.monthly_price),'per month',yr(c.monthly_price,c.yearly_price),['Everything in Pro','Unlimited AI analysis and speed checks','Live pitch map and DRS-style LBW reviews','Bowling plans and field settings','Skills coach and nets chase','Biomechanics and 3D replay','Then vs now and Season Wrapped'],1,'Most popular'],
 ['Club','A$400+','per season','A$400 to A$1,200 by club size',['Premium for every player','Squads, team sheets and scorecards','Weekly game plans','Squad load at a glance','Messages to players and parents','Founding clubs: first month free + 20% off'],0,'For coaches']];
 document.getElementById('pg').innerHTML=P.map(([n,p,per,y,f,hi,tag])=>`<div class="plan${hi?' hi':''}">${tag?`<span class="tagp">${esc(tag)}</span>`:''}<span class="n">${esc(n)}</span><span class="p">${esc(p)}</span><span class="per">${esc(per)}</span>${y?`<span class="yr">${esc(y)}</span>`:''}<ul>${f.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${BUY[n]?`<div class="buy"><a class="btn" href="${BUY[n][0]}" target="_blank" rel="noopener">Get monthly</a><a class="btn ghost" href="${BUY[n][1]}" target="_blank" rel="noopener">Get yearly</a></div>`:''}</div>`).join('');
-const Qd=[['Can we use it now?','Yes. Crease works today in your phone\'s browser. Sign up free, add it to your Home Screen and it works like an app. Get Premium and it switches on within a day. App Store versions are coming.'],
+const DEAL=DEAL_ON();
+const Qd=[['Can we use it now?','Yes. Crease works today in your phone\'s browser. Sign up free, add it to your Home Screen and it works like an app. Get Premium and it switches on as soon as you sign in with the same email. App Store versions are coming.'],
 ['How does it know how much is too much?','Crease uses Cricket Australia\'s Junior Pace Bowling Workload Guidelines for your child\'s age group: overs per spell, overs per match day and bowling days per week. It\'s general guidance, not medical advice, and you can set lower limits if a coach or physio wants them to bowl less.'],
 ['Do I need a radar gun or any gear?','No. Logging overs needs nothing but the app. For speed, prop the phone side-on at the nets and film a ball.'],
 ['Is it safe for juniors?','Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded.'],
-['What does it cost?','The Free plan stays free forever, and every new account starts with 7 days of Premium free, no card needed. Premium is A$149 a year, and founding members get 20% off their first year until 31 January. There\'s also Pro from A$9.99 a month. Cancel any time.'],
+['What does it cost?','The Free plan stays free forever, and every new account starts with 7 days of Premium free, no card needed. Premium is A$149 a year'+(DEAL?', and founding members get 20% off their first year until 31 January':'')+'. There\'s also Pro from A$9.99 a month. Cancel any time.'],
 ['My child is under 18. Who pays?','A parent pays and approves the account. Under-18s need a parent\'s OK to sign up.'],
 ['Does it work for whole clubs?','Yes. Coaches bring a whole team in with one code, and club plans start from A$400 a season.']];
-const FIX=[[/pay now/i,'You don\'t have to. The Free plan stays free forever. If you want Pro or Premium, use code FOUNDING20 at checkout for 20% off your first year.'],[/phones/i,'Any iPhone or Android. Crease runs in your phone\'s browser: add it to your Home Screen and it works like an app, with notifications. App Store versions are coming.'],[/safe for juniors/i,'Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded.']];
-const Q=Qd.map(([q,a])=>/when does crease launch/i.test(q)?['Can we use it now?','Yes. Crease works today in your phone\'s browser: sign up free, then add it to your Home Screen and it works like an app. Get Pro or Premium and it switches on within a day. App Store versions are coming.']:[q,a]).map(([q,a])=>{const f=FIX.find(([re])=>re.test(q));return f?[q,f[1]]:[q,a]});
+const FIX=[[/pay now/i,'You don\'t have to. The Free plan stays free forever. '+(DEAL?'If you want Pro or Premium, use code FOUNDING20 at checkout for 20% off your first year, until 31 January.':'You can get Pro or Premium any time.')],[/phones/i,'Any iPhone or Android. Crease runs in your phone\'s browser: add it to your Home Screen and it works like an app, with notifications. App Store versions are coming.'],[/safe for juniors/i,'Coaches only see training numbers like overs and load, never sleep, check-ins or diary notes. Coach messages go to the whole squad, never one-to-one. Videos are analysed on the phone and never uploaded.']];
+const Q=Qd.map(([q,a])=>/when does crease launch/i.test(q)?['Can we use it now?','Yes. Crease works today in your phone\'s browser: sign up free, then add it to your Home Screen and it works like an app. Get Pro or Premium and it switches on as soon as you sign in with the same email. App Store versions are coming.']:[q,a]).map(([q,a])=>{const f=FIX.find(([re])=>re.test(q));return f?[q,f[1]]:[q,a]});
 document.getElementById('fq').innerHTML=Q.map(([q,a],i)=>`<details${i===0?' open':''}><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
 const set=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.textContent=v);
 const OLD=/free for founding|pre-orders open|out now|how fast does your kid bowl|check their speed with just a phone|20% off for founding|Bowl faster\. Stay on the park|Film one ball\. The AI clocks/i;if(c.launch_text&&!OLD.test(c.launch_text))document.getElementById('c-launch').textContent=c.launch_text;if(c.headline&&!OLD.test(c.headline))document.getElementById('c-headline').textContent=c.headline;if(c.lede&&!OLD.test(c.lede))document.getElementById('c-lede').textContent=c.lede;
@@ -290,7 +293,7 @@ const PL={};Object.entries(BUY).forEach(([n,[m,y]])=>{PL[m]=n+' monthly';PL[y]=n
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="https://buy.stripe.com/"]');if(a)st('plan_click',PL[a.href.split('?')[0]]||'other')});
 window.creaseStep=st;
 (()=>{const END=Date.parse('2027-01-31T23:59:59+10:00');const $$=id=>document.getElementById(id);
-const tick=()=>{const left=END-Date.now();if(left<=0){document.querySelectorAll('[data-urg]').forEach(e=>e.hidden=true);['d-now','d-now2'].forEach(i=>$$(i)&&($$(i).textContent=$$('d-was').textContent));const b=$$('deal-buy');if(b)b.href=b.href.split('?')[0];const l=$$('c-launch');if(l)l.textContent='Out now';const h=$$('hero-plans');if(h)h.textContent='Get Premium';const k=$$('sk-t');if(k)k.textContent='Crease Premium';return false}
+const tick=()=>{const left=END-Date.now();if(left<=0){document.querySelectorAll('[data-urg]').forEach(e=>e.hidden=true);document.querySelectorAll('[data-after]').forEach(e=>{e.textContent=e.dataset.after;e.removeAttribute('data-after')});['d-now','d-now2'].forEach(i=>$$(i)&&($$(i).textContent=$$('d-was').textContent));const b=$$('deal-buy');if(b)b.href=b.href.split('?')[0];const l=$$('c-launch');if(l)l.textContent='Out now';const h=$$('hero-plans');if(h)h.textContent='Get Premium';const k=$$('sk-t');if(k)k.textContent='Crease Premium';return false}
 const d=Math.floor(left/864e5),h=Math.floor(left/36e5)%24,m=Math.floor(left/6e4)%60;$$('cd-d').textContent=d;$$('cd-h').textContent=h;$$('cd-m').textContent=m;const k=$$('sk-t');if(k)k.textContent=d>0?`Founding price ends in ${d} day${d==1?'':'s'}`:'Founding price ends today';return true};
 if(tick())setInterval(tick,30000)})();
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#deal-buy');if(a)st('plan_click','Premium yearly (deal)')});
@@ -305,8 +308,8 @@ er.style.display='none';wb.disabled=true;wb.textContent='Joining…';
 try{const r=await Crease.joinWaitlist({email:em.value,role:document.getElementById('role').value,club:document.getElementById('club').value.trim(),ref_code:applied?applied.code:null});
 document.getElementById('codebox').style.display='none';
 wf.style.display='none';ok.classList.add('show');if(window.creaseStep)creaseStep('join');if(r.already)ok.innerHTML='<strong style="color:var(--lime)">You\'re already on the list.</strong> Your 20% off is saved.';}
-catch(x){er.textContent='Sorry, that didn\'t go through. Please try again in a minute.';er.style.display='block';wb.disabled=false;wb.textContent='Keep my 20% off';}});
-// ---------- sponsored-player codes ----------
+catch(x){er.textContent='Sorry, that didn\'t go through. Please try again in a minute.';er.style.display='block';wb.disabled=false;wb.textContent=DEAL_ON()?'Keep my 20% off':'Keep me posted';}});
+// ---------- ambassador codes ----------
 let applied=null;const cb=document.getElementById('codebox');
 function showApplied(c){applied=c;cb.innerHTML=`<span class="applied">Code <b>${esc(c.code)}</b> applied · ${Number(c.discount_pct)}% off</span>`;try{sessionStorage.setItem('crease-code',c.code)}catch(e){}if(window.Crease&&Crease.setRef)Crease.setRef(c.code);}
 function codeForm(msg){cb.innerHTML=`<label for="cin" style="position:absolute;left:-9999px">Code</label><input id="cin" maxlength="20" autocomplete="off" placeholder="Enter code"><button type="button" class="btn" id="capply">Apply</button><span id="cmsg" role="status">${esc(msg||'')}</span>`;
