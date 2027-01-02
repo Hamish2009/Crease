@@ -19,9 +19,9 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, serverKey());
 
 const LINES: Record<string, string> = {
   player: "Crease films your batting and bowling, shows you exactly what to fix, and tracks your bowling load so you stay off the injury list.",
-  parent: "Crease puts your kids' training times, pick-ups and coach messages in one place, and sends you a short wrap every Sunday on how they're going.",
-  coach: "Crease builds your sessions from one sentence, shows who's coming without a group chat, and flags players who are bowling too much.",
-  club: "Crease helps your coaches run training, keeps junior parents in the loop, and links with PlayHQ. Ask me about a founding-club deal for your club.",
+  parent: "Crease gives you a private link to see how much your child is bowling and whether they're at risk of overdoing it, plus notes from their coach.",
+  coach: "Crease shows you how much each of your bowlers is bowling, flags anyone doing too much, and lets you message your whole squad.",
+  club: "Crease helps your coaches keep an eye on how much their young bowlers are bowling, message their squads, and give junior parents their own view. Ask me about a founding-club deal for your club.",
 };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
