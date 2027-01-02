@@ -77,6 +77,20 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .savebar{position:sticky;bottom:12px;margin-top:16px;background:var(--s2);border-radius:999px;padding:8px 8px 8px 20px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .msg{font-size:14px;color:var(--mut)}
 .empty{color:var(--mut);padding:24px 8px;text-align:center}
+.nb{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--coral);color:#000;font-size:11px;margin-left:6px;padding:0 5px}
+.amb{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;margin-top:12px}
+.acard{background:var(--s1);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.acard.off{opacity:.55}
+.ah{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ah h3{font-size:20px;margin:0;overflow-wrap:anywhere}.ah small{color:var(--mut);font-size:13px;overflow-wrap:anywhere}
+.ac{font:800 14px Inter;background:rgba(200,240,49,.12);color:var(--lime);border-radius:999px;padding:6px 12px;white-space:nowrap}
+.as{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.as div{background:var(--s2);border-radius:14px;padding:10px 12px}.as b{display:block;font:800 24px/1.1 'Inter Tight',sans-serif}.as span{color:var(--mut);font-size:12px}
+.ao{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:14px}
+.ao b{display:block;font:800 26px/1.1 'Inter Tight',sans-serif}.ao span{color:var(--mut);font-size:13px}
+.aa{display:flex;flex-wrap:wrap;gap:8px}.aa .btn,.ao .btn{min-height:40px;padding:0 14px;font-size:13px}
+.acard details{font-size:13px;color:var(--mut)}.acard summary{cursor:pointer;min-height:32px}
+.app{border-top:1px solid var(--line);padding:14px 0;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}.app>div{flex:1 1 260px}.app p{margin:6px 0 0;line-height:1.45}
 #login{max-width:400px;margin:12vh auto;background:var(--s1);border-radius:28px;padding:28px;display:grid;gap:14px}
 #login input{width:100%}
 [hidden]{display:none!important}
@@ -115,7 +129,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <button role="tab" data-t="sales" aria-selected="false">Sales</button>
 <button role="tab" data-t="list" aria-selected="false">Waitlist</button>
 <button role="tab" data-t="users" aria-selected="false">App users</button>
-<button role="tab" data-t="codes" aria-selected="false">Sponsored</button>
+<button role="tab" data-t="codes" aria-selected="false">Ambassadors<span id="anew" class="nb" hidden></span></button>
 <button role="tab" data-t="content" aria-selected="false">Site content</button>
 </div>
 <button class="btn ghost" id="out" hidden>Sign out</button>
@@ -194,22 +208,25 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </section>
 
 <section id="t-codes" hidden>
-<div class="panel" id="pmissing" style="margin-top:0" hidden><h2>Sponsored codes aren't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/codes.sql</code> in your GitHub repo, and press <strong>Run</strong>. Then refresh this page.</p></div>
+<div class="panel" id="pmissing" style="margin-top:0" hidden><h2>Ambassador codes aren't switched on yet</h2><p style="margin:0;color:var(--mut);line-height:1.5">In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/codes.sql</code> in your GitHub repo, and press <strong>Run</strong>. Then refresh this page.</p></div>
 <div id="pwrap">
+<div class="panel" id="asetup" style="margin:0 0 12px" hidden><h2>One setup step left</h2><p style="margin:0;color:var(--mut);line-height:1.5">Link opens, app sign-ups and sales aren't being counted yet. In Supabase, open <strong>SQL Editor</strong>, paste everything from <code>supabase/ambassador_tracking.sql</code>, and press <strong>Run</strong>. Then refresh this page.</p></div>
 <div class="kpis" id="pkpis"></div>
+<div class="panel" id="apanel" hidden><h2>New applications</h2><div id="apps"></div></div>
+<div class="amb" id="prows"></div>
 <form class="panel" id="pf">
-<h2>Add a sponsored player</h2>
+<h2 id="pfh">Add an ambassador</h2>
 <div class="form">
-<label>Player's name (only you see this)<input name="player_name" required maxlength="80" placeholder="Jake Smith"></label>
+<label>Name (only you see this)<input name="player_name" required maxlength="80" placeholder="Jake Smith"></label>
 <label>Their code<input name="code" required maxlength="20" pattern="[A-Za-z0-9]{3,20}" placeholder="JAKE10" style="text-transform:uppercase"></label>
 <label>Discount for their followers (%)<input name="discount_pct" type="number" min="1" max="100" step="1" value="10" required></label>
+<label>Their commission (%, 0 for none)<input name="commission_pct" type="number" min="0" max="100" step="1" value="10" required></label>
+<label>Email<input name="email" type="email" maxlength="200" placeholder="jake@example.com"></label>
+<label>Instagram, TikTok or YouTube<input name="handle" maxlength="120" placeholder="@jakebowls"></label>
 </div>
-<div class="tools" style="margin:14px 0 0"><button class="btn" type="submit">Create code</button><span class="msg" id="pmsg">Letters and numbers only, 3 to 20 characters.</span></div>
+<div class="tools" style="margin:14px 0 0"><button class="btn" type="submit" id="pfs">Add ambassador</button><button class="btn ghost" type="button" id="pfc" hidden>Cancel</button><span class="msg" id="pmsg" role="status">The code also needs to be a promo code in Stripe, or it won't take money off.</span></div>
 </form>
-<div class="panel"><h2>Codes</h2>
-<p class="msg" style="margin:-6px 0 12px">Each player shares their link. Anyone who joins through it is counted here, and the discount is held for launch.</p>
-<div class="scroll"><table><thead><tr><th>Code</th><th>Player</th><th class="num">Off</th><th class="num">Sign-ups</th><th class="hide-s">Link</th><th><span style="position:absolute;left:-9999px">Actions</span></th></tr></thead><tbody id="prows"></tbody></table></div>
-</div>
+<p class="msg" style="margin:14px 4px 0;line-height:1.5">Someone counts for an ambassador if they open the link, then sign up within 30 days on the same phone. Money is before Stripe fees and leaves out refunds. Monthly plans are estimated, so check Stripe before you pay anyone.</p>
 </div>
 </section>
 
@@ -238,7 +255,7 @@ td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="data.js?v=11"></script>
+<script src="data.js?v=12"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -283,7 +300,7 @@ const metricRows=[
  [fmtNum(sumAccountMetric('sessions30')),'Training sessions','Last 30 days'],
  [fmtNum(sumAccountMetric('analyses7')),'AI analyses','Last 7 days'],
  [fmtNum(sumAccountMetric('analyses30')),'AI analyses','Last 30 days'],
- [fmtNum(Array.isArray(codes)?codes.filter(c=>c.active).length:codes===null?null:undefined),'Active sponsored codes',''],
+ [fmtNum(Array.isArray(codes)?codes.filter(c=>c.active).length:codes===null?null:undefined),'Active ambassadors',''],
  [fmtNum(codes===null?null:codes===undefined?undefined:rows.filter(r=>r.ref_code).length),'Code referrals','Waitlist sign-ups'],
  [fmtNum(viewCount),'Page views','Last 30 days'],
  [fmtNum(recentRevenue),'Sales received','Last 30 days · excludes refunds'],
@@ -436,28 +453,48 @@ $('scsv').onclick=()=>{const h=['date','name','email','plan','billing','paid_aud
 const csv=[h.join(',')].concat(sales.map(s=>[s.created_at,s.name,s.email,s.plan,s.billing,(s.amount_cents||0)/100,(s.discount_cents||0)/100,s.status].map(q).join(','))).join('\n');
 const u=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const l=document.createElement('a');l.href=u;l.download='crease-sales.csv';l.click();URL.revokeObjectURL(u)};
 
-// ---------- sponsored codes ----------
-let codes=[];
-const SITE='https://creasecricket.app/';
+// ---------- ambassadors ----------
+let codes=[],astats=[],apps=[],editing=null,fromApp=null;
+const SITE='https://creasecricket.app/',$$c=c=>'A$'+(Number(c||0)/100).toFixed(2),dmy=d=>new Date(d).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
+const statOf=c=>{const s=(Array.isArray(astats)&&astats.find(x=>x.code===c.code))||{},po=s.payouts||[],paid=po.reduce((a,p)=>a+p.amount_cents,0);return{opens:0,joined:0,sales:0,revenue_cents:0,earned_cents:0,...s,payouts:po,paid,owed:(Number(s.earned_cents)||0)-paid}};
 function codesView(){
 overviewData.codes=Array.isArray(codes)?codes:codes===null?null:undefined;renderOverview();
 if(codes&&codes.missing){$('pmissing').hidden=false;$('pwrap').hidden=true;return}
 $('pmissing').hidden=true;$('pwrap').hidden=false;
-const used={};for(const r of rows)if(r.ref_code)used[r.ref_code]=(used[r.ref_code]||0)+1;
-const total=Object.values(used).reduce((a,b)=>a+b,0),top=codes.slice().sort((a,b)=>(used[b.code]||0)-(used[a.code]||0))[0];
-$('pkpis').innerHTML=[[codes.filter(c=>c.active).length,'Active codes',''],[total,'Sign-ups from codes',rows.length?Math.round(total/rows.length*100)+'% of all sign-ups':''],[top&&used[top.code]?top.code:'—','Top code',top&&used[top.code]?used[top.code]+' sign-ups':'none yet']].map(([v,l,d])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div>${d?`<div class="d" style="color:var(--mut)">${esc(d)}</div>`:''}</div>`).join('');
-$('prows').innerHTML=codes.length?codes.map(c=>`<tr style="${c.active?'':'opacity:.5'}"><td><strong>${esc(c.code)}</strong>${c.active?'':' <span class="msg">(paused)</span>'}</td><td>${esc(c.player_name)}</td><td class="num">${Number(c.discount_pct)}%</td><td class="num">${used[c.code]||0}</td><td class="hide-s"><button class="btn ghost" style="min-height:36px" data-copy="${esc(c.code)}">Copy link</button></td><td style="white-space:nowrap"><button class="btn ghost" style="min-height:36px" data-toggle="${esc(c.code)}">${c.active?'Pause':'Resume'}</button><button class="x" data-del="${esc(c.code)}" aria-label="Delete ${esc(c.code)}">×</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No codes yet. Add your first sponsored player above.</td></tr>'}
-async function loadCodes(){try{codes=await Crease.listCodes()}catch(x){codes=undefined;overviewData.codes=undefined;renderOverview();$('pmissing').hidden=false;$('pmissing').querySelector('h2').textContent='Could not load sponsored codes';$('pwrap').hidden=true;return}codesView()}
-$('pf').addEventListener('submit',async e=>{e.preventDefault();const f=$('pf'),c={player_name:f.player_name.value,code:f.code.value.trim().toUpperCase(),discount_pct:f.discount_pct.value};
+const ready=Array.isArray(astats);$('asetup').hidden=ready;
+const wl={};for(const r of rows)if(r.ref_code)wl[r.ref_code]=(wl[r.ref_code]||0)+1;
+const all=codes.map(c=>({c,s:statOf(c)})).sort((a,b)=>(b.c.active-a.c.active)||b.s.revenue_cents-a.s.revenue_cents||b.s.joined-a.s.joined||b.s.opens-a.s.opens),sum=k=>all.reduce((a,x)=>a+Number(x.s[k]||0),0),owed=all.reduce((a,x)=>a+Math.max(0,x.s.owed),0),n=v=>ready?v:'—';
+$('pkpis').innerHTML=[[codes.filter(c=>c.active).length,'Active ambassadors',''],[n(sum('joined')),'People they brought in',n(sum('opens').toLocaleString('en-AU'))+' opened a link'],[n($$c(sum('revenue_cents'))),'Sales they brought in',n(sum('sales'))+(sum('sales')===1?' sale':' sales')],[n($$c(owed)),'You owe them',n($$c(sum('paid')))+' paid so far']].map(([v,l,d])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div>${d?`<div class="d" style="color:var(--mut)">${esc(d)}</div>`:''}</div>`).join('');
+$('prows').innerHTML=all.length?all.map(({c,s})=>`<article class="acard${c.active?'':' off'}"><div class="ah"><div><h3>${esc(c.player_name)}</h3><small>${[c.handle,c.email].filter(Boolean).map(esc).join(' · ')||'No contact details yet'}</small></div><span class="ac">${esc(c.code)}${c.active?'':' · paused'}</span></div>
+<div class="as"><div><b>${n(s.opens)}</b><span>opened link</span></div><div><b>${n(s.joined)}</b><span>joined app</span></div><div><b>${n(s.sales)}</b><span>paid</span></div></div>
+<div class="ao">${Number(c.commission_pct??10)===0&&!s.payouts.length?`<div><b style="font-size:18px">No commission</b><span>Discount code only · ${n($$c(s.revenue_cents))} in sales</span></div>`:`<div><b style="color:${s.owed>0?'var(--lime)':'inherit'}">${n((s.owed<0?'−':'')+$$c(Math.abs(s.owed)))}</b><span>${s.owed<0?'paid ahead':'owed'} · ${Number(c.commission_pct??10)}% of ${n($$c(s.revenue_cents))}${s.estimate?' (estimate)':''}</span></div>`}${ready&&s.owed>0?`<button class="btn" data-paid="${esc(c.code)}" data-amt="${s.owed}">Mark as paid</button>`:''}</div>
+${s.payouts.length?`<details><summary>${$$c(s.paid)} paid so far</summary>${s.payouts.map(p=>`<div style="display:flex;align-items:center;justify-content:space-between"><span>${esc(dmy(p.paid_at))} · ${$$c(p.amount_cents)}</span><button class="x" data-undo="${esc(p.id)}" aria-label="Remove this payment record">×</button></div>`).join('')}</details>`:''}
+<div class="aa"><button class="btn ghost" data-copy="${esc(c.code)}">Copy link</button><button class="btn ghost" data-edit="${esc(c.code)}">Edit</button><button class="btn ghost" data-toggle="${esc(c.code)}">${c.active?'Pause':'Resume'}</button><button class="btn danger" data-del="${esc(c.code)}">Delete</button></div>
+<small style="color:var(--mut)">${Number(c.discount_pct)}% off for their followers${wl[c.code]?` · ${wl[c.code]} on the waitlist`:''}</small></article>`).join(''):'<div class="panel empty">No ambassadors yet. Add your first one below.</div>';
+const fresh=apps.filter(a=>a.status==='new');$('apanel').hidden=!fresh.length;$('anew').hidden=!fresh.length;$('anew').textContent=fresh.length;
+$('apps').innerHTML=fresh.map(a=>`<div class="app"><div><strong>${esc(a.name)}</strong> <span class="msg">${[a.handle,a.followers&&a.followers+' followers'].filter(Boolean).map(esc).join(' · ')}</span><div class="msg">${esc(a.email)} · applied ${esc(dmy(a.created_at))}</div>${a.why?`<p>${esc(a.why)}</p>`:''}</div><div class="aa" style="flex:0 1 auto"><button class="btn" data-ok="${esc(a.id)}">Approve</button><button class="btn ghost" data-no="${esc(a.id)}">Decline</button></div></div>`).join('')}
+async function loadCodes(){try{[codes,astats,apps]=await Promise.all([Crease.listCodes(),Crease.ambassadorStats().catch(()=>({missing:true})),Crease.applications().catch(()=>[])])}catch(x){codes=undefined;overviewData.codes=undefined;renderOverview();$('pmissing').hidden=false;$('pmissing').querySelector('h2').textContent='Could not load ambassadors';$('pwrap').hidden=true;return}codesView()}
+function formMode(c,app){const f=$('pf');editing=c&&!app?c.code:null;fromApp=app||null;f.reset();
+if(c)for(const k of['player_name','code','discount_pct','commission_pct','email','handle'])f[k].value=c[k]??(k==='commission_pct'?10:'');
+f.code.readOnly=!!editing;$('pfh').textContent=editing?'Edit '+c.player_name:app?'Approve '+c.player_name:'Add an ambassador';$('pfs').textContent=editing?'Save changes':app?'Approve and create code':'Add ambassador';$('pfc').hidden=!c;if(c)f.scrollIntoView({behavior:'smooth',block:'center'})}
+$('pfc').onclick=()=>{formMode();$('pmsg').textContent=''};
+$('pf').addEventListener('submit',async e=>{e.preventDefault();const f=$('pf'),old=editing&&codes.find(x=>x.code===editing),c={player_name:f.player_name.value,code:f.code.value.trim().toUpperCase(),discount_pct:f.discount_pct.value,active:old?old.active:true};
+if(Array.isArray(astats))Object.assign(c,{commission_pct:f.commission_pct.value,email:f.email.value,handle:f.handle.value});
 if(!/^[A-Z0-9]{3,20}$/.test(c.code)){$('pmsg').textContent='Codes can only use letters and numbers (3 to 20).';return}
-if(codes.some(x=>x.code===c.code)){$('pmsg').textContent=c.code+' already exists.';return}
+if(!editing&&codes.some(x=>x.code===c.code)){$('pmsg').textContent=c.code+' already exists.';return}
 $('pmsg').textContent='Saving…';
-try{await Crease.saveCode(c);f.reset();f.discount_pct.value=10;$('pmsg').textContent='Created. Copy the link and send it to them.';loadCodes()}catch(x){$('pmsg').textContent='Could not save: '+(x.message||'try again')}});
-$('prows').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
-if(b.dataset.copy){try{await navigator.clipboard.writeText(SITE+'?code='+b.dataset.copy);b.textContent='Copied!'}catch(x){b.textContent=SITE+'?code='+b.dataset.copy}setTimeout(()=>{if(b.isConnected)b.textContent='Copy link'},2500);return}
-if(b.dataset.toggle){const c=codes.find(x=>x.code===b.dataset.toggle);try{await Crease.saveCode({...c,active:!c.active});loadCodes()}catch(x){$('pmsg').textContent='Could not update that code.'}return}
-if(b.dataset.del){if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Delete?';b.style.color='var(--coral)';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='×';b.style.color=''}},3000);return}
-try{await Crease.deleteCode(b.dataset.del);loadCodes()}catch(x){$('pmsg').textContent='Could not delete that code.'}}});
+try{await Crease.saveCode(c);if(fromApp)await Crease.setApplication(fromApp,'approved');const was=editing;formMode();$('pmsg').textContent=was?'Saved.':c.code+' is ready. Add it as a promo code in Stripe, then copy the link and send it to them.';loadCodes()}catch(x){$('pmsg').textContent='Could not save: '+(x.message||'try again')}});
+const arm=(b,t)=>{if(b.dataset.armed==='1')return true;const o=b.textContent;b.dataset.armed='1';b.textContent=t;setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent=o}},4000);return false};
+$('apps').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.ok){const a=apps.find(x=>x.id===b.dataset.ok),base=(a.name.split(/\s+/)[0]||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,17);formMode({player_name:a.name,code:base?base+'10':'',discount_pct:10,commission_pct:10,email:a.email,handle:a.handle},a.id);$('pmsg').textContent='Check the details, then approve. They won\'t be emailed.';return}
+if(b.dataset.no&&arm(b,'Tap again to decline'))try{await Crease.setApplication(b.dataset.no,'declined');loadCodes()}catch(x){b.textContent='Could not decline'}});
+$('prows').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.copy){try{await navigator.clipboard.writeText(SITE+'?code='+d.copy);b.textContent='Copied!'}catch(x){b.textContent=SITE+'?code='+d.copy}setTimeout(()=>{if(b.isConnected)b.textContent='Copy link'},2500);return}
+if(d.edit){formMode(codes.find(x=>x.code===d.edit));$('pmsg').textContent='';return}
+if(d.toggle){const c=codes.find(x=>x.code===d.toggle);try{await Crease.saveCode({code:c.code,player_name:c.player_name,discount_pct:c.discount_pct,active:!c.active,...(c.commission_pct===undefined?{}:{commission_pct:c.commission_pct,email:c.email,handle:c.handle})});loadCodes()}catch(x){b.textContent='Could not update'}return}
+if(d.paid){if(arm(b,'Paid '+$$c(d.amt)+'? Tap again'))try{b.disabled=true;await Crease.addPayout(d.paid,Number(d.amt));loadCodes()}catch(x){b.disabled=false;b.textContent='Could not save'}return}
+if(d.undo){if(arm(b,'Remove?'))try{await Crease.deletePayout(d.undo);loadCodes()}catch(x){b.textContent='Could not remove'}return}
+if(d.del&&arm(b,'Delete for good?'))try{await Crease.deleteCode(d.del);loadCodes()}catch(x){b.textContent=x.code==='23503'?'Has sign-ups: pause instead':'Could not delete'}});
 
 // ---------- content ----------
 function faqRow(q='',a=''){const d=document.createElement('div');d.className='q';

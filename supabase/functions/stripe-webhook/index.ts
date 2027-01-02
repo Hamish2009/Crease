@@ -92,8 +92,11 @@ Deno.serve(async (req) => {
         subscription: o.subscription ? String(o.subscription) : null,
         subscription_status: o.mode === "subscription" ? "active" : null };
       if (uid) { const { data } = await db.from("profiles").select("id").eq("id", uid).maybeSingle(); if (data) row.user_id = uid; }
+      // Bought from the website after opening an ambassador's link (the site adds ref-CODE to the checkout link).
+      const ref = /^ref-([A-Z0-9]{3,20})$/.exec(String(o.client_reference_id ?? ""))?.[1] ?? null;
       const { data: seen } = await db.from("purchases").select("id").eq("id", o.id).maybeSingle();
       const { error } = await db.from("purchases").upsert(row, { onConflict: "id" }); if (error) throw error;
+      if (ref) { const { error: re } = await db.from("purchases").update({ ref_code: ref }).eq("id", o.id); if (re) console.error("ref_code not saved", re); } // never lose a sale over this
       if (!seen && row.email && (plan === "premium" || plan === "pro" || plan === "family")) {
         const m = unlockedEmail(esc(row.email), plan, row.name ? esc(row.name) : null);
         await sendMail(row.email, `You're in: how to open Crease ${plan === "pro" ? "Pro" : plan === "family" ? "Family" : "Premium"}`, m.text, m.html);
@@ -104,6 +107,7 @@ Deno.serve(async (req) => {
       const status = ev.type === "customer.subscription.deleted" ? "canceled" : String(o.status ?? "unknown");
       const { error } = await db.from("purchases").update({ subscription_status: status }).eq("subscription", String(o.id));
       if (error) throw error;
+      if (status === "canceled") { const { error: ce } = await db.from("purchases").update({ canceled_at: new Date((o.ended_at ?? o.canceled_at ?? Date.now() / 1000) * 1000).toISOString() }).eq("subscription", String(o.id)); if (ce) console.error("canceled_at not saved", ce); }
     } else if (ev.type === "charge.refunded" && o.payment_intent) {
       const { error } = await db.from("purchases").update({ status: "refunded" }).eq("payment_intent", o.payment_intent);
       if (error) throw error;

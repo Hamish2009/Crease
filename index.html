@@ -237,7 +237,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
-<script src="data.js?v=9"></script>
+<script src="data.js?v=12"></script>
 <script>
 {
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -308,7 +308,7 @@ wf.style.display='none';ok.classList.add('show');if(window.creaseStep)creaseStep
 catch(x){er.textContent='Sorry, that didn\'t go through. Please try again in a minute.';er.style.display='block';wb.disabled=false;wb.textContent='Keep my 20% off';}});
 // ---------- sponsored-player codes ----------
 let applied=null;const cb=document.getElementById('codebox');
-function showApplied(c){applied=c;cb.innerHTML=`<span class="applied">Code <b>${esc(c.code)}</b> applied · ${Number(c.discount_pct)}% off</span>`;try{sessionStorage.setItem('crease-code',c.code)}catch(e){}}
+function showApplied(c){applied=c;cb.innerHTML=`<span class="applied">Code <b>${esc(c.code)}</b> applied · ${Number(c.discount_pct)}% off</span>`;try{sessionStorage.setItem('crease-code',c.code)}catch(e){}if(window.Crease&&Crease.setRef)Crease.setRef(c.code);}
 function codeForm(msg){cb.innerHTML=`<label for="cin" style="position:absolute;left:-9999px">Code</label><input id="cin" maxlength="20" autocomplete="off" placeholder="Enter code"><button type="button" class="btn" id="capply">Apply</button><span id="cmsg" role="status">${esc(msg||'')}</span>`;
 const ci=document.getElementById('cin'),go=async()=>{const v=ci.value.trim();if(!v)return;document.getElementById('cmsg').textContent='Checking…';const c=window.Crease?await Crease.checkCode(v):null;if(c)showApplied(c);else document.getElementById('cmsg').textContent="That code isn't valid."};
 document.getElementById('capply').onclick=go;ci.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});ci.focus()}

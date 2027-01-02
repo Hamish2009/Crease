@@ -406,7 +406,7 @@ function setupView(root, editing) {
     const cons = checkConsent ? checkConsent() : null; if (cons && cons.err) return ($("perr").textContent = cons.err);
     const t = role === "coach" || $("pt").value === "" ? null : Math.max(0, Math.min(200, Math.round(Number($("pt").value))));
     if (role === "coach") skill = "";
-    try { await Store.saveProfile(S.user.id, { name, role, club: clubName($("pc").value), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); if (cons) await recordConsent(cons.ok); if (role !== "coach") setTimeout(autoJoin, 800); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
+    try { await Store.saveProfile(S.user.id, { name, role, club: clubName($("pc").value), skill: skill || null, weekly_overs_target: t }); S.profile = await Store.getProfile(S.user.id); if (cons) await recordConsent(cons.ok); claimRef(); if (role !== "coach") setTimeout(autoJoin, 800); closeSheet(); if (!S.loaded) await refresh(); render(); if (editing) toast("Profile saved"); }
     catch (x) { $("perr").textContent = x.message || "Could not save. Try again."; }
   };
 }
@@ -622,11 +622,12 @@ function home() {
   const lastS = S.sessions[0];
   return `<div class="top">${logo}<span class="tr">${meBtn()}</span></div>
   <div class="greet" style="margin:2px 0 14px"><h1 style="font-size:26px;line-height:1.15;margin:0">${greet}, ${first} 👋</h1><p style="margin:4px 0 0;color:var(--mute,#9aa59f);font-size:15px">${esc(homeLine())}</p></div>
-  <div class="rings">
+  <div class="rings${bats() && showLoad() ? " four" : ""}">
     <button class="ring" data-act="checkin" aria-label="Recovery ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
       <div class="l" style="color:${r === null ? "var(--mut)" : readyColor(r)}">RECOVERY</div><div class="s">${r === null ? "Check in to see it" : rf && rf.sore.length ? `Sore ${esc(rf.sore[0].toLowerCase())}` : rf && rf.feel <= 2 ? "Felt flat" : rec.big >= 8 ? "Big day yesterday" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy"}</div></button>
-    <button class="ring${L.acute >= L.target ? " full" : ""}" id="loadring" data-tab="load" aria-label="Load ${fmt(L.acute)} of ${L.target} overs">${ringSvg(L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", `<div class="v">${fmt(L.acute)}</div><div class="u">of ${L.target} overs</div>`)}
-      <div class="l" style="color:var(--sky)">LOAD</div><div class="s">Last 7 days</div></button>
+    ${showLoad() ? `<button class="ring${L.acute >= L.target ? " full" : ""}" id="loadring" data-tab="load" aria-label="Load ${fmt(L.acute)} of ${L.target} overs">${ringSvg(L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", `<div class="v">${fmt(L.acute)}</div><div class="u">of ${L.target} overs</div>`)}
+      <div class="l" style="color:var(--sky)">LOAD</div><div class="s">Last 7 days</div></button>` : ""}
+    ${bats() ? batRing() : ""}
     ${(() => { const sv = strainOf(today()), y = strainOf(addDays(today(), -1)); return `<button class="ring" data-tab="load" aria-label="Strain today ${sv} out of 21">${ringSvg(sv / 21, strainColor(sv), `<div class="v">${sv}</div><div class="u">of 21</div>`)}
       <div class="l" style="color:${strainColor(sv)}">STRAIN</div><div class="s">${sv === 0 ? (y ? `Yesterday ${y}` : "Nothing yet today") : sv >= 14 ? "Big day" : sv >= 10 ? "Solid work" : "Light"}</div></button>`; })()}
   </div>
@@ -646,7 +647,7 @@ function home() {
   ${focusCard()}
   ${homeTiles()}
   <div class="card"><h2>This week</h2><div class="stats">
-    <div class="stat"><b>${L.n7}</b><span>sessions</span></div><div class="stat"><b>${fmt(L.acute)}</b><span>overs</span></div><div class="stat"><b>${Math.round(L.mins7 / 6) / 10}</b><span>hours</span></div></div></div>
+    <div class="stat"><b>${L.n7}</b><span>sessions</span></div><div class="stat"><b>${showLoad() ? fmt(L.acute) : batWeek()}</b><span>${showLoad() ? "overs" : "balls faced"}</span></div><div class="stat"><b>${Math.round(L.mins7 / 6) / 10}</b><span>hours</span></div></div></div>
   <div class="card"><h2>Last entry</h2>${lastS ? entryHtml(lastS, false) : `<p class="empty" style="padding:8px">Nothing logged yet. Tap <b style="color:var(--lime)">+</b> after your next session.</p>`}</div>`;
 }
 
@@ -722,9 +723,45 @@ function homeTiles() {
   </div>`;
 }
 
+// ---------- balls faced: the batting version of overs ----------
+// Nets and games both keep balls faced in extra.balls. It's a training count, not an injury warning.
+const BAT_COL = "#FF9F43", BAT_GOAL = { batter: 200, keeper: 150, "all-rounder": 120 };
+const bats = () => !!BAT_GOAL[S.profile && S.profile.skill];
+const showLoad = () => !["batter", "keeper"].includes(S.profile && S.profile.skill) || S.sessions.some((s) => num(s.overs) > 0 && s.day >= addDays(today(), -27)); // a batter who bowls still gets the bowling ring
+const facedOf = (s) => (["nets", "match"].includes(s.kind) && s.extra && num(s.extra.balls)) || 0;
+const facedIn = (from, to) => S.sessions.filter((s) => s.day >= from && s.day <= to).reduce((a, s) => a + facedOf(s), 0);
+const batGoal = () => num(pref("batGoal", "")) || BAT_GOAL[S.profile && S.profile.skill] || 120;
+const batWeek = () => facedIn(addDays(today(), -6), today());
+function batRing() {
+  const n = batWeek(), g = batGoal();
+  return `<button class="ring" data-act="batting" aria-label="Batting: ${n} balls faced of ${g} in the last 7 days">${ringSvg(n / g, BAT_COL, `<div class="v">${n}</div><div class="u">of ${g} balls</div>`)}
+      <div class="l" style="color:${BAT_COL}">BATTING</div><div class="s">${n >= g ? "Goal hit" : "Last 7 days"}</div></button>`;
+}
+function batCard() {
+  const t = today(), days = [6, 5, 4, 3, 2, 1, 0].map((i) => addDays(t, -i)), per = days.map((d) => facedIn(d, d)), mx = Math.max(1, ...per);
+  return `<div class="card"><h2>Balls faced, last 7 days</h2><div class="bars">${per.map((n, i) => `<div class="b"><span>${n || ""}</span><i style="height:${(n / mx) * 100}%;background:${BAT_COL}"></i><span>${esc(new Date(days[i] + "T12:00:00").toLocaleDateString("en-AU", { weekday: "narrow" }))}</span></div>`).join("")}</div></div>`;
+}
+function battingSheet() {
+  const t = today(), week = batWeek(), w = S.sessions.filter((s) => s.day >= addDays(t, -6)), nets = w.filter((s) => s.kind === "nets").reduce((a, s) => a + facedOf(s), 0);
+  const weeks = [3, 2, 1, 0].map((i) => facedIn(addDays(t, -7 * i - 6), addDays(t, -7 * i))), wmx = Math.max(1, ...weeks);
+  let g = batGoal();
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Balls faced</h2><button class="close" data-close aria-label="Close">×</button></div>
+  <div style="display:flex;align-items:baseline;gap:10px;margin:0 0 2px"><b style="font-size:52px;line-height:1;letter-spacing:-.04em">${week}</b><span class="soft" style="font-weight:700">in the last 7 days</span></div>
+  <p class="muted" style="margin:0 0 14px">${week ? `${nets} in the nets · ${week - nets} in games` : "Log a net and add the balls you faced."}</p>
+  <button class="btn" id="bflog" style="margin-bottom:12px">Log a net</button>
+  ${batCard()}
+  <div class="card"><h2>Week by week</h2><div class="bars">${weeks.map((n, i) => `<div class="b"><span>${n}</span><i style="height:${(n / wmx) * 100}%;background:${BAT_COL}"></i><span>${i === 3 ? "This wk" : 3 - i + " ago"}</span></div>`).join("")}</div></div>
+  <div class="card"><div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><h2 style="margin:0">Weekly goal</h2><span class="muted" style="font-size:14px">Balls faced</span></div>
+    <button type="button" class="chip" id="bgm" aria-label="Lower goal" style="min-width:44px">−</button><b id="bgv" aria-live="polite" style="min-width:48px;text-align:center;font-size:22px">${g}</b><button type="button" class="chip" id="bgp" aria-label="Raise goal" style="min-width:44px">+</button></div></div>
+  <p class="note">Not sure of the number? One over is 6 balls, so 5 overs of throwdowns is 30.</p>`);
+  const set = (d) => { g = Math.max(30, Math.min(2000, g + d)); $("bgv").textContent = g; setPref("batGoal", String(g)); render(); };
+  $("bgm").onclick = () => set(-30); $("bgp").onclick = () => set(30);
+  $("bflog").onclick = () => logSheet(null, { kind: "nets" });
+}
+
 function entryHtml(s, del) {
   const [label, col] = KINDS[s.kind] || KINDS.other;
-  const bits = [s.minutes ? s.minutes + " min" : "", num(s.overs) ? fmt(num(s.overs)) + " overs" : "", s.effort ? "effort " + s.effort + "/10" : ""].filter(Boolean).join(" · ");
+  const bits = [s.minutes ? s.minutes + " min" : "", num(s.overs) ? fmt(num(s.overs)) + " overs" : "", s.kind === "nets" && facedOf(s) ? facedOf(s) + (facedOf(s) === 1 ? " ball" : " balls") + " faced" : "", s.effort ? "effort " + s.effort + "/10" : ""].filter(Boolean).join(" · ");
   const x = s.extra || {}, mood = x.mood ? MOODS[x.mood - 1] : null;
   const bat = x.runs !== undefined ? `${x.runs}${x.out === false ? "*" : ""}${x.balls ? ` (${x.balls})` : ""}` : "", bowl = x.wkts !== undefined || x.conceded !== undefined ? `${x.wkts ?? 0}/${x.conceded ?? "-"}` : "";
   const feats = [x.runs >= 100 ? "💯 Century. Raise the bat!" : x.runs >= 50 ? "🏏 Half-century. Raise the bat!" : "", x.wkts >= 5 ? "☝️ Five-for. Keep the ball!" : "", x.runs === 111 ? "🦵 Nelson. One leg up!" : ""].filter(Boolean);
@@ -813,7 +850,7 @@ function dayItems() {
       st = [km ? [fmt2(km), "KM"] : null, secs ? [clock(secs), "TIME"] : null, km && secs ? (sp === "Ride" ? [fmt(km / (secs / 3600)), "KM/H"] : sp === "Swim" ? null : [clock(Math.round(secs / km)), "PER KM"]) : null, eff];
     } else if (s.kind === "match") {
       st = [x.runs !== undefined ? [`${x.runs}${x.out === false ? "*" : ""}`, x.runs === 1 ? "RUN" : "RUNS"] : null, x.wkts !== undefined && x.conceded !== undefined ? [`${x.wkts}/${x.conceded}`, "BOWLING"] : x.wkts !== undefined ? [String(x.wkts), x.wkts === 1 ? "WICKET" : "WICKETS"] : null, ov, x.catches ? [String(x.catches), x.catches === 1 ? "CATCH" : "CATCHES"] : null, mins, eff];
-    } else st = [ov, ov ? ballsStat([s]) : null, mins, eff];
+    } else { const f = s.kind === "nets" && facedOf(s); st = [ov, f ? [String(f), "FACED"] : ov ? ballsStat([s]) : null, mins, eff]; }
     out.push({ e, name, col, k: s.kind === "other" && x.sport ? (x.sport === "Run" ? "run" : "cardio") : s.kind, ov: num(s.overs) || 0, st: st.filter(Boolean).slice(0, 3) });
   }
   out.reverse(); // the order they did it in
@@ -836,7 +873,7 @@ function weekItems() {
     if (k === "gym") { const kg = Math.round(wos.reduce((a, w) => a + (w.sets || []).reduce((b, z) => b + (Number(z.kg) || 0) * (z.reps || []).reduce((c, q) => c + (Number(q) || 0), 0), 0), 0)); st = [pl(n + extraGym, "SESSION"), tm, kg ? [kg >= 1000 ? fmt(kg / 1000) + "t" : kg + "kg", "LIFTED"] : null]; }
     else if (k.startsWith("s:")) { const sp = k.slice(2), km = sum(l, (x) => x.extra.km); e = SPORT_E[sp] || "⚡"; name = sp === "Other" ? "Cardio" : sp; col = "#FF9F43"; st = [pl(n, sp === "Run" ? "RUN" : sp === "Ride" ? "RIDE" : sp === "Swim" ? "SWIM" : sp === "Walk" ? "WALK" : "SESSION"), km ? [fmt(km), "KM"] : null, tm]; }
     else if (k === "match") { const has = (q) => l.some((x) => x.extra && x.extra[q] !== undefined), tot = (q) => sum(l, (x) => x.extra && x.extra[q]); st = [[String(n), n === 1 ? "GAME" : "GAMES"], has("runs") ? pl(tot("runs"), "RUN") : null, has("wkts") ? pl(tot("wkts"), "WICKET") : null, ovs, tm]; }
-    else st = ovs ? [ovs, ballsStat(l), tm] : [pl(n, "SESSION"), tm];
+    else { const f = k === "nets" ? l.reduce((a, x) => a + facedOf(x), 0) : 0, fs = f ? [String(f), "FACED"] : null; st = ovs ? [ovs, fs || ballsStat(l), tm] : [pl(n, "SESSION"), fs, tm]; }
     return { e, name, col, mins, k: k === "s:Run" ? "run" : k.startsWith("s:") ? "cardio" : k, ov, st: st.filter(Boolean).slice(0, 3) };
   }).sort((a, b) => (CRICKET.includes(b.k) - CRICKET.includes(a.k)) || b.mins - a.mins); // cricket first
 }
@@ -953,7 +990,8 @@ async function stickerRings() {
     x.fillStyle = col; x.font = F(900, 38); x.fillText(label, cx, cy + rad + 70); x.shadowBlur = 0;
   };
   ring(190, r === null ? 0 : r / 100, r === null ? "#8a948f" : readyColor(r), r === null ? "–" : String(r), r === null ? "" : "%", "RECOVERY");
-  ring(540, L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", String(fmt(L.acute)), `of ${L.target} overs`, "LOAD");
+  if (!showLoad() && bats()) ring(540, batWeek() / batGoal(), BAT_COL, String(batWeek()), `of ${batGoal()} balls`, "BATTING");
+  else ring(540, L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", String(fmt(L.acute)), `of ${L.target} overs`, "LOAD");
   ring(890, sv / 21, strainColor(sv), String(sv), "of 21", "STRAIN");
   x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 12; x.fillStyle = "#fff"; x.font = F(900, 34); x.fillText("crease.", 540, 505); x.shadowBlur = 0;
   return c;
@@ -978,7 +1016,8 @@ async function shareRings(sticker) {
     x.fillStyle = col; x.font = F(900, 44); x.fillText(label, cx, cy + rad + 90); x.fillStyle = "#C9D1CC"; x.font = F(600, 36); x.fillText(sub, cx, cy + rad + 140);
   };
   ring(540, 610, 190, r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), r === null ? "–" : String(r), r === null ? "no check-in" : "%", "RECOVERY", r === null ? "" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy");
-  ring(290, 1240, 170, L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", String(fmt(L.acute)), `of ${L.target} overs`, "LOAD", "Last 7 days");
+  if (!showLoad() && bats()) ring(290, 1240, 170, batWeek() / batGoal(), BAT_COL, String(batWeek()), `of ${batGoal()} balls`, "BATTING", "Last 7 days");
+  else ring(290, 1240, 170, L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", String(fmt(L.acute)), `of ${L.target} overs`, "LOAD", "Last 7 days");
   ring(790, 1240, 170, sv / 21, strainColor(sv), String(sv), "of 21", "STRAIN", sv >= 14 ? "Big day" : sv >= 10 ? "Solid work" : sv ? "Light" : "Rest day");
   x.fillStyle = "#C8F031"; x.beginPath(); x.roundRect(300, 1740, 480, 100, 50); x.fill(); x.fillStyle = "#000"; x.font = F(800, 46); x.fillText("creasecricket.app", 540, 1806);
   x.fillStyle = "#F0F4F1"; x.font = F(900, 56); x.fillText("crease.", 540, 1690);
@@ -1169,16 +1208,17 @@ function loadView() {
   const weeks = [3, 2, 1, 0].map((w) => { const end = addDays(t, -7 * w), start = addDays(end, -6); return S.sessions.filter((s) => s.day >= start && s.day <= end).reduce((a, s) => a + (num(s.overs) || 0), 0); });
   const wmx = Math.max(1, ...weeks, L.target);
   const ratioTxt = L.ratio === null ? "Log 3 weeks of bowling and Crease will compare each week with your usual, to spot risky spikes." : L.ratio > 1.5 ? "Spike: well above your usual. Ease back." : L.ratio > 1.3 ? "More than your usual week. Keep the next few days lighter." : L.ratio < 0.8 ? "Lighter than usual. Build back up gradually." : "Steady. This is the sweet spot.";
-  return `<div class="top"><h1 style="font-size:28px">Bowling load</h1></div>
+  return `<div class="top"><h1 style="font-size:28px">${showLoad() ? (bats() ? "Your load" : "Bowling load") : "Your training"}</h1></div>
   ${statSeg()}
   <button class="btn ghost" data-act="sharerings" style="min-height:44px;margin:0 0 12px">📤 Share my rings (sticker or story)</button>
+  ${bats() ? batCard() + `<button class="btn ghost" data-act="batting" style="margin:0 0 12px">Balls faced and weekly goal</button>` : ""}
   ${riskCard()}
-  ${caCard()}
+  ${!showLoad() ? "" : `${caCard()}
   <div class="card"><h2>Overs, last 7 days</h2><div class="bars">${per.map((o, i) => `<div class="b"><span>${o ? fmt(o) : ""}</span><i style="height:${(o / mx) * 100}%"></i><span>${esc(new Date(days[i] + "T12:00:00").toLocaleDateString("en-AU", { weekday: "narrow" }))}</span></div>`).join("")}</div></div>
   <div class="card"><h2>Week by week</h2><div class="bars">${weeks.map((o, i) => `<div class="b"><span>${fmt(o)}</span><i style="height:${(o / wmx) * 100}%;background:${o > L.target ? "var(--coral)" : "var(--sky)"}"></i><span>${i === 3 ? "This wk" : 3 - i + " ago"}</span></div>`).join("")}</div>
   <p class="note" style="margin:10px 0 0">Your weekly limit is ${L.target} overs. Change it in Me.</p></div>
   <div class="card"><h2>This week vs your usual</h2><div style="display:flex;align-items:baseline;gap:10px"><b style="font-size:36px;letter-spacing:-.03em">${L.ratio === null ? "–" : fmt(L.ratio) + "×"}</b><span class="muted">${fmt(L.acute)} overs vs ${fmt(L.weekly)} a week on average</span></div>
-  <p class="soft" style="margin:8px 0 0">${ratioTxt}</p><p class="note" style="margin:10px 0 0">A guide only, not medical advice. Always follow your coach's and club's bowling limits, and tell an adult if anything hurts.</p></div>`;
+  <p class="soft" style="margin:8px 0 0">${ratioTxt}</p><p class="note" style="margin:10px 0 0">A guide only, not medical advice. Always follow your coach's and club's bowling limits, and tell an adult if anything hurts.</p></div>`}`;
 }
 
 function me() {
@@ -2998,9 +3038,17 @@ function newSquadSheet() {
 (function captureLinks() {
   try { const q = new URLSearchParams(location.search);
     if (q.get("coach") === "1") { localStorage.setItem("crease-wantCoach", "1"); authView.mode = "up"; authView.role = "coach"; }
+    const rc = (q.get("code") || "").trim().toUpperCase(); if (/^[A-Z0-9]{3,20}$/.test(rc)) { localStorage.setItem("crease-ref", JSON.stringify({ code: rc, at: Date.now() })); authView.mode = "up"; }
     const j = (q.get("join") || "").toUpperCase(); if (/^[A-Z0-9]{6}$/.test(j)) { localStorage.setItem("crease-joinCode", j); authView.mode = "up"; authView.role = "player"; }
   } catch (e) {}
 })();
+// Came from an ambassador's link in the last 30 days? Credit them once. The server only accepts new accounts.
+async function claimRef() {
+  let r = null; try { r = JSON.parse(pref("ref", "null")); } catch (e) {}
+  if (!r || !S.user || !S.profile) return;
+  if (!(Date.now() - r.at < 30 * 864e5)) return setPref("ref", "");
+  try { await Store.claimReferral(r.code); setPref("ref", ""); } catch (e) { /* try again next time */ }
+}
 async function autoJoin() {
   const code = pref("joinCode", ""); if (!code || !S.user || !S.profile || S.profile.role === "coach") return;
   setPref("joinCode", "");
@@ -4054,6 +4102,7 @@ async function weekSheet(from) {
   const ovOf = (b) => Number(`${Math.floor(b / 6)}.${b % 6}`), balls = stat((w) => ses.filter((x) => w(x.day)).reduce((a, x) => a + ballsIn(num(x.overs) || 0), 0)); // overs add up in balls
   const overs = { now: ovOf(balls.now), last: ovOf(balls.last), diff: ovOf(Math.abs(balls.now - balls.last)) };
   const gym = stat((w) => { const d = new Set(wo.map((x) => x.day)); return wo.filter((x) => w(x.day)).length + ses.filter((x) => x.kind === "gym" && w(x.day) && !d.has(x.day)).length; }); // gym logged by hand counts too
+  const faced = stat((w) => ses.filter((x) => w(x.day)).reduce((a, x) => a + facedOf(x), 0));
   const fast = stat((w) => speeds.filter((x) => w(x.day)).reduce((a, x) => Math.max(a, x.kmh), 0));
   // Big number tiles. More overs isn't "better" (a jump can mean injury), so overs stay a neutral colour.
   const tile = (k, st, col, unit = "", plain) => { const n = st.now || 0, l = st.last || 0; if (!n && !l) return "";
@@ -4090,12 +4139,12 @@ async function weekSheet(from) {
   // The week at a glance: how hard each day was, out of 21.
   const wkDays = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(ws, i)), sv = wkDays.map((d) => (d > today() ? 0 : Number(strainOf(d)) || 0)), big = sv.indexOf(Math.max(...sv));
   const over = `<div class="wkh"><span class="wkd">${`${D(ws)} to ${D(we)}`.toUpperCase()}</span>
-    <div class="wkn"><b>${days}</b><p><strong>${days === 1 ? "day" : "days"} on</strong>${balls.now ? `${balls.now} ${balls.now === 1 ? "ball" : "balls"} bowled` : "out of 7"}</p></div>
+    <div class="wkn"><b>${days}</b><p><strong>${days === 1 ? "day" : "days"} on</strong>${balls.now ? `${balls.now} ${balls.now === 1 ? "ball" : "balls"} bowled` : bats() && faced.now ? `${faced.now} ${faced.now === 1 ? "ball" : "balls"} faced` : "out of 7"}</p></div>
     <div class="wkc" role="img" aria-label="Strain each day: ${wkDays.map((d, i) => `${new Date(d + "T12:00:00").toLocaleDateString("en-AU", { weekday: "long" })} ${sv[i]}`).join(", ")}">${sv.map((v, i) => `<div><u style="color:${strainColor(v)}">${v ? v : ""}</u><i><s style="height:${v ? Math.max(8, v / 21 * 100) : 0}%;--c:${strainColor(v)};animation-delay:${i * 60}ms"></s></i><em${wkDays[i] === today() ? ' class="td"' : ""}>${"MTWTFSS"[i]}</em></div>`).join("")}</div>
     <p class="wkf">${Math.max(...sv) ? `Strain out of 21. Hardest day: <b>${new Date(wkDays[big] + "T12:00:00").toLocaleDateString("en-AU", { weekday: "long" })}</b>` : "Nothing logged yet this week."}</p></div>`;
   $("sheet-body").innerHTML = `<div class="sheet-head"><h2 id="sheet-title">${title}</h2><button class="close" data-close aria-label="Close">×</button></div>
     ${over}
-    <div class="wkg">${tile("SESSIONS", sessions, "var(--lime)")}${tile("OVERS", overs, "var(--sky)", "", true)}${tile("GYM", gym, "#B08CFF")}${tile("FASTEST", fast, "var(--gold)", "km/h")}</div>${lb}
+    <div class="wkg">${tile("SESSIONS", sessions, "var(--lime)")}${tile("OVERS", overs, "var(--sky)", "", true)}${bats() ? tile("BALLS FACED", faced, BAT_COL, "", true) : ""}${tile("GYM", gym, "#B08CFF")}${tile("FASTEST", fast, "var(--gold)", "km/h")}</div>${lb}
     ${from ? `<button class="btn" id="wkshare" style="margin-bottom:12px">Share my week</button>` : ""}
     ${from && !S.workouts.length ? "" : gymProgress(ws)}
     ${tech}
@@ -4885,11 +4934,14 @@ function logSheet(edit, preset) {
   const v = edit ? { ...edit } : { day: (preset && preset.day) || today(), kind: (preset && preset.kind) || "nets", extra: preset && preset.extra ? preset.extra : undefined, minutes: "", overs: "", effort: null, went_well: "", work_on: "" };
   if (!edit && preset && preset.overs !== undefined) v.overs = preset.overs;
   const ex = { ...(v.extra || {}) };
+  const facedF = `<div id="lbw"><label class="f" style="margin-bottom:8px">Balls faced<input id="lbf" type="number" inputmode="numeric" min="0" max="1000" placeholder="0" value="${esc(ex.balls ?? "")}"></label>
+      <div class="chips" style="margin:0 0 14px">${[6, 30, 60].map((n) => `<button type="button" class="chip" data-bf="${n}" aria-label="Add ${n} balls faced">+${n}</button>`).join("")}</div></div>`;
+  const batOnly = ["batter", "keeper"].includes(S.profile.skill), oversF = `<label class="f" id="low">${batOnly ? "Overs bowled (if you bowled)" : "Overs bowled"}<input id="lo" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0" value="${esc(v.overs ?? "")}"></label>`, countF = batOnly ? facedF + oversF : oversF + facedF;
   const q = (h, sub) => `<p class="mpk"></p><h2 class="mpq">${h}</h2>${sub ? `<p class="mps">${sub}</p>` : ""}`;
   const H = {
     kind: `<div class="chips tiles" id="lk">${Object.entries(KINDS).map(([k, [l]]) => { const [e, d] = KIND_TILE[k] || ["•", ""]; return `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === v.kind}"><span class="e" aria-hidden="true">${e}</span><b style="display:block">${l}</b><small style="display:block">${d}</small></button>`; }).join("")}</div>`,
     when: `<div class="row2"><label class="f">Day<input id="ld" type="date" value="${v.day}" max="${today()}"></label><label class="f">Minutes<input id="lm" type="number" inputmode="numeric" min="0" max="600" placeholder="60" value="${esc(v.minutes ?? "")}"></label></div>
-      <label class="f" id="low">Overs bowled<input id="lo" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0" value="${esc(v.overs ?? "")}"></label>`,
+      ${countF}`,
     effort: `${scale("lf", 10, v.effort)}<div class="scale-l"><span>Easy</span><span>Flat out</span></div><p class="elabel" id="lfl"></p>`,
     feel: `<div class="f"><span>How did you feel about it?</span><div class="chips mood" id="lmood">${MOODS.map(([e, l], i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${ex.mood === i + 1}" aria-label="${l}">${e}<small>${l}</small></button>`).join("")}</div></div>
       <div class="f"><span>Anything sore? (tap any)</span><div class="chips" id="lsore">${SORE.map((x) => `<button type="button" class="chip" aria-pressed="${(ex.sore || []).includes(x)}" data-v="${x}">${x}</button>`).join("")}</div></div>`,
@@ -4911,7 +4963,7 @@ function logSheet(edit, preset) {
   if (!edit) {
     const steps = [
       { key: "kind", html: q("What did you do?", "Tap one.") + H.kind + (preset ? "" : '<button type="button" class="btn ghost" data-act="cardio" style="margin-top:10px">🏃 Log a run, bike or swim</button>') },
-      { key: "when", html: q("When, and how long?", "Overs only count for nets and games.") + H.when },
+      { key: "when", html: q("When, and how long?", bats() ? "Add what you remember. A good guess is fine." : "Overs only count for nets and games.") + H.when },
       { key: "effort", html: q("How hard was it?", "1 is easy, 10 is flat out.") + H.effort },
       { key: "feel", html: q("How did you feel?", "Optional. Sore spots help Crease spot a niggle early.") + H.feel },
       { key: "match", html: q("How did the game go?", "Fill in what you remember.") + `<div id="lmatch" class="matchbox" style="margin:0">${matchHTML}</div>` },
@@ -4923,7 +4975,7 @@ function logSheet(edit, preset) {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">${edit ? "Edit entry" : "Log a session"}</h2><button class="close" data-close aria-label="Close">×</button></div>
   <div class="f"><span>What was it?</span><div class="chips" id="lk">${Object.entries(KINDS).map(([k, [l]]) => `<button type="button" class="chip" data-v="${k}" aria-pressed="${k === v.kind}">${l}</button>`).join("")}</div></div>
   <div class="row2"><label class="f">Day<input id="ld" type="date" value="${v.day}" max="${today()}"></label><label class="f">Minutes<input id="lm" type="number" inputmode="numeric" min="0" max="600" placeholder="60" value="${esc(v.minutes ?? "")}"></label></div>
-  <label class="f" id="low">Overs bowled<input id="lo" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="0" value="${esc(v.overs ?? "")}"></label>
+  ${countF}
   <div class="f"><span>How hard was it? (1 easy, 10 flat out)</span>${scale("lf", 10, v.effort)}</div>
   <details class="more" ${ex.mood || (ex.sore || []).length ? "open" : ""}><summary>How you felt${(ex.sore || []).length ? " · " + (ex.sore || []).length + " sore" : ""}</summary>
   <div class="f"><span>How did you feel about it?</span><div class="chips mood" id="lmood">${MOODS.map(([e, l], i) => `<button type="button" class="chip" data-v="${i + 1}" aria-pressed="${ex.mood === i + 1}" aria-label="${l}">${e}<small>${l}</small></button>`).join("")}</div></div>
@@ -4954,7 +5006,8 @@ function logSheet(edit, preset) {
   };
   document.querySelectorAll("#mll .chip").forEach((b) => (b.onclick = () => { const on = b.getAttribute("aria-pressed") === "true"; document.querySelectorAll("#mll .chip").forEach((x) => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", on ? "false" : "true"); }));
   document.querySelectorAll("#merr .chip").forEach((b) => (b.onclick = () => b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true")));
-  const showOvers = () => { $("low").hidden = !["nets", "match"].includes(v.kind); $("lmatch").hidden = v.kind !== "match"; };
+  const showOvers = () => { $("low").hidden = !["nets", "match"].includes(v.kind); $("lbw").hidden = v.kind !== "nets" || !(bats() || num(ex.balls) > 0); $("lmatch").hidden = v.kind !== "match"; };
+  document.querySelectorAll("#lbw [data-bf]").forEach((b) => (b.onclick = () => { $("lbf").value = Math.min(1000, (Math.round(Number($("lbf").value)) || 0) + Number(b.dataset.bf)); }));
   $("lsore").onclick = (e) => { const b = e.target.closest("[data-v]"); if (b) b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); };
   document.querySelectorAll("#lmood .chip").forEach((b) => (b.onclick = () => { const n = Number(b.dataset.v); ex.mood = ex.mood === n ? null : n; document.querySelectorAll("#lmood .chip").forEach((x) => x.setAttribute("aria-pressed", String(Number(x.dataset.v) === ex.mood))); }));
   document.querySelectorAll("#lk .chip").forEach((b) => (b.onclick = () => { v.kind = b.dataset.v; document.querySelectorAll("#lk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); showOvers(); }));
@@ -4966,10 +5019,13 @@ function logSheet(edit, preset) {
     const overs = $("low").hidden || $("lo").value === "" ? null : Math.round(Number($("lo").value) * 10) / 10;
     if (mins !== null && (mins < 0 || mins > 600)) return ($("lerr").textContent = "Minutes should be between 0 and 600.");
     if (overs !== null && (overs < 0 || overs > 100)) return ($("lerr").textContent = "Overs should be between 0 and 100.");
+    const faced = $("lbw").hidden || $("lbf").value === "" ? undefined : Math.round(Number($("lbf").value));
+    if (faced !== undefined && !(faced >= 0 && faced <= 1000)) return ($("lerr").textContent = "Balls faced should be between 0 and 1000.");
     const row = { day, kind: v.kind, minutes: mins, overs, effort: v.effort, went_well: $("lw").value.trim() || null, work_on: $("lx").value.trim() || null };
     const n = (id, max) => { const x = $(id).value; if (x === "") return undefined; const k = Math.round(Number(x)); return k >= 0 && k <= max ? k : undefined; };
     const soreSel = [...document.querySelectorAll('#lsore [aria-pressed="true"]')].map((b) => b.dataset.v);
     const extra = { ...ex, mood: ex.mood || undefined, sore: soreSel.length ? soreSel : undefined, best: $("lbest").value.trim().slice(0, 200) || undefined };
+    if (v.kind !== "match") extra.balls = faced || undefined;
     if (v.kind === "match") Object.assign(extra, { runs: n("mr", 400), balls: n("mb", 500), out: $("mo").value === "" ? undefined : $("mo").value === "1", wkts: n("mw", 10), conceded: n("mc", 300), catches: n("mk", 10) });
     if (v.kind === "match") { const ll = document.querySelector('#mll [aria-pressed="true"]'), errs = [...document.querySelectorAll('#merr [aria-pressed="true"]')].map((b) => b.dataset.v), diff = ($("mdiff").value || "").trim().slice(0, 200); Object.assign(extra, { ll: ll ? ll.dataset.v : undefined, errs: errs.length ? errs : undefined, diff: diff || undefined }); }
     Object.keys(extra).forEach((k) => extra[k] === undefined && delete extra[k]);
@@ -5115,6 +5171,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "cond") condSheet(t.dataset.v);
   else if (a === "skillsday") { if (needsPremium()) premiumSheet(SKILL_WHY); else skillsSheet(); }
   else if (a === "skill") { if (needsPremium()) premiumSheet(SKILL_WHY); else { setPref("skillFocus", t.dataset.v); syncSkillsPush(); skillsSheet(t.dataset.v); } }
+  else if (a === "batting") battingSheet();
   else if (a === "sharerings") shareRingsSheet();
   else if (a === "shareday") shareDaySheet();
   else if (a === "skillstoggle") { setPref("skillsDay", pref("skillsDay", "1") === "1" ? "0" : "1"); render(); }
@@ -5204,9 +5261,9 @@ function maybeShowWelcome() {
 function guidedTour() {
   const T = [
     { sel: '.rings [data-act="checkin"]', h: "Check in each morning", t: "Tap your Recovery ring for a 20-second check-in on sleep, soreness and energy. It's private to you." },
-    { sel: ".rings", h: "Your three rings", t: "Recovery is how ready you are. Load is your overs this week against your limit. Strain is how hard today was. Tap any ring for more." },
+    { sel: ".rings", h: "Your rings", t: `Recovery is how ready you are. ${showLoad() ? "Load is your overs this week against your limit. " : ""}${bats() ? "Batting is the balls you've faced this week against your goal. " : ""}Strain is how hard today was. Tap any ring for more.` },
     { sel: '.plus[data-act="log"]', h: "Tap + after every session", t: "Nets, games, gym or fielding. It takes about 10 seconds, and Crease counts your overs for you." },
-    { sel: 'nav.tabs [data-tab="load"]', h: "Stats", t: "Your bowling load, injury risk and your training diary." },
+    { sel: 'nav.tabs [data-tab="load"]', h: "Stats", t: `${showLoad() ? "Your bowling load" : "Your batting"}, injury risk and your training diary.` },
     { sel: 'nav.tabs [data-tab="match"]', h: "Match", t: "Pitch maps, DRS-style reviews, nets chase and bowling plans." },
     { sel: 'nav.tabs [data-tab="gym"]', h: "Gym", t: "Gym plans built for cricketers, with rest timers and a warm-up." },
     { sel: '[data-tab="me"]', h: "Me", t: "Your profile, age group, overs limit, parent link and reminders." },
@@ -5376,7 +5433,7 @@ async function boot() {
     hideSplash(); return;
   }
   render(); hideSplash();
-  if (S.user && S.profile) { setTimeout(() => { syncSkillsPush(); skillsHooks(); }, 1500); }
+  if (S.user && S.profile) { setTimeout(() => { syncSkillsPush(); skillsHooks(); claimRef(); }, 1500); }
   if (S.user && S.profile) setTimeout(autoJoin, 1200);
 }
 Store.onAuth((ev) => { if (ev === "PASSWORD_RECOVERY") { S.recovering = true; location.hash = "reset"; S.user = null; render(); } });

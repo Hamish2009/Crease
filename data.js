@@ -108,13 +108,58 @@ window.Crease = (() => {
   const missingErr = (e) => e && (e.code === "42P01" || e.code === "42703" || e.code === "PGRST205" || e.code === "PGRST204" || /promo_codes|ref_code/.test(e.message || ""));
   async function listCodes() {
     if (!live) return demoCodes();
-    const { data, error } = await sb.from("promo_codes").select("code,player_name,discount_pct,active,created_at").order("created_at", { ascending: false });
+    let { data, error } = await sb.from("promo_codes").select("code,player_name,discount_pct,active,created_at,commission_pct,email,handle").order("created_at", { ascending: false });
+    if (error && error.code === "42703") ({ data, error } = await sb.from("promo_codes").select("code,player_name,discount_pct,active,created_at").order("created_at", { ascending: false })); // ambassador_tracking.sql not run yet
     if (missingErr(error)) return { missing: true };
     if (error) throw error;
     return data || [];
   }
+  // ---------- ambassadors ----------
+  // Opening creasecricket.app/?code=JAKE10 is remembered on this phone for 30 days, so a sign-up or sale later still counts for them.
+  const REF = "crease-ref", REF_DAYS = 30;
+  const getRef = () => { const r = lsGet(REF, null); return r && /^[A-Z0-9]{3,20}$/.test(r.code) && Date.now() - r.at < REF_DAYS * 864e5 ? r.code : null; };
+  const setRef = (code) => lsSet(REF, { code, at: Date.now() });
+  (async () => {
+    try {
+      const q = new URLSearchParams(location.search).get("code"); if (!q) return;
+      const c = await checkCode(q); if (!c) return;
+      setRef(c.code); trackStep("code_open", c.code);
+    } catch (e) { /* never let tracking break the site */ }
+  })();
+  document.addEventListener("click", (e) => { // buying on the website: tell Stripe whose link it was
+    const a = e.target.closest && e.target.closest('a[href^="https://buy.stripe.com/"]'), code = a && getRef();
+    if (code && !/client_reference_id=/.test(a.href)) a.href += (a.href.includes("?") ? "&" : "?") + "client_reference_id=ref-" + code;
+  }, true);
+  const LS_A = "crease-demo-apps", LS_O = "crease-demo-payouts";
+  const DEMO_APPS = [{ id: "a1", name: "Tess (sample)", email: "tess@example.com", handle: "@tessbowls", followers: "4,200", why: "I coach under 14s and post drills every week.", status: "new", created_at: new Date(Date.now() - 864e5).toISOString() }];
+  async function ambassadorStats() {
+    if (!live) { const po = lsGet(LS_O, []), base = { JAKE10: [214, 18, 3, 27820], MIA15: [96, 7, 1, 5997] };
+      return demoCodes().map((c) => { const [opens, joined, sales, rev] = base[c.code] || [0, 0, 0, 0]; return { code: c.code, opens, joined, sales, revenue_cents: rev, earned_cents: Math.round(rev * (c.commission_pct ?? 10) / 100), estimate: c.code === "MIA15", payouts: po.filter((p) => p.code === c.code) }; }); }
+    const { data, error } = await sb.rpc("ambassador_stats");
+    if (error) { if (error.code === "PGRST202" || error.code === "42883") return { missing: true }; throw error; }
+    return data || [];
+  }
+  async function applications() {
+    if (!live) return lsGet(LS_A, DEMO_APPS);
+    const { data, error } = await sb.from("ambassador_applications").select("id,name,email,handle,followers,why,status,created_at").order("created_at", { ascending: false });
+    if (error) { if (error.code === "42P01" || error.code === "PGRST205") return []; throw error; }
+    return data || [];
+  }
+  async function setApplication(id, status) {
+    if (!live) { lsSet(LS_A, lsGet(LS_A, DEMO_APPS).map((a) => a.id === id ? { ...a, status } : a)); return; }
+    const { error } = await sb.from("ambassador_applications").update({ status }).eq("id", id); if (error) throw error;
+  }
+  async function addPayout(code, amount_cents) {
+    if (!live) { lsSet(LS_O, [{ id: "p" + Date.now(), code, amount_cents, paid_at: new Date().toISOString() }, ...lsGet(LS_O, [])]); return; }
+    const { error } = await sb.from("ambassador_payouts").insert({ code, amount_cents }); if (error) throw error;
+  }
+  async function deletePayout(id) {
+    if (!live) { lsSet(LS_O, lsGet(LS_O, []).filter((p) => p.id !== id)); return; }
+    const { error } = await sb.from("ambassador_payouts").delete().eq("id", id); if (error) throw error;
+  }
   async function saveCode(c) {
     const row = { code: String(c.code).trim().toUpperCase(), player_name: String(c.player_name).trim(), discount_pct: Number(c.discount_pct), active: c.active !== false };
+    if (c.commission_pct !== undefined) Object.assign(row, { commission_pct: Number(c.commission_pct), email: String(c.email || "").trim().toLowerCase() || null, handle: String(c.handle || "").trim() || null });
     if (!live) { const l = demoCodes().filter((x) => x.code !== row.code); l.unshift({ ...row, created_at: c.created_at || new Date().toISOString() }); lsSet(LS_P, l); return; }
     const { error } = await sb.from("promo_codes").upsert(row);
     if (error) throw error;
@@ -272,5 +317,5 @@ window.Crease = (() => {
     if (error) { if (error.code === "PGRST202" || error.code === "42883" || /app_users_list/.test(error.message || "")) return { missing: true }; throw error; }
     return data || [];
   }
-  return { trackStep, signupSteps, funnelStats, sales, appUsers, checkCode, listCodes, saveCode, deleteCode, trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
+  return { getRef, setRef, ambassadorStats, applications, setApplication, addPayout, deletePayout, trackStep, signupSteps, funnelStats, sales, appUsers, checkCode, listCodes, saveCode, deleteCode, trackView, viewStats, markAdminBrowser, live, DEFAULT_CONTENT, getContent, saveContent, joinWaitlist, waitlistCount, listWaitlist, deleteSignup, resetDemo, session, signIn, signOut, isAdmin };
 })();

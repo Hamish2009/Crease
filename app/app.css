@@ -343,3 +343,11 @@ nav.tabs .plus{box-shadow:0 6px 22px rgba(200,240,49,.28)}
 .wkt small{font-size:15px;color:var(--mut);letter-spacing:0;margin-left:4px}
 .wkt em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--mut)}
 @media (prefers-reduced-motion:no-preference){.wkc s{animation:wkup .6s cubic-bezier(.2,.9,.3,1) both}@keyframes wkup{from{transform:scaleY(0)}}}
+/* All-rounders get four rings: recovery, load, batting, strain */
+.wrap .rings.four{grid-template-columns:repeat(4,1fr);gap:0;margin-inline:-6px}
+.rings.four .ring svg{width:min(92px,22vw)}
+.rings.four .v{font-size:clamp(24px,7.4vw,32px)}
+.rings.four .u{font-size:13px;letter-spacing:-.02em}
+.rings.four .l{font-size:10px;letter-spacing:.03em}
+.rings.four .l::after{content:""}
+.rings.four .s{font-size:11px}
