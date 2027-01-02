@@ -49,38 +49,62 @@ footer{padding-top:26px;padding-bottom:40px;color:var(--mut);font-size:14px;bord
 #adbar[hidden]{display:none}#adbar p{margin:0 0 14px}#adbar div{display:flex;flex-wrap:wrap;gap:10px}#adbar button{flex:1 1 180px;background:var(--ink)}
 </style>
 <style>#adbar{left:10px!important;right:10px!important;bottom:10px!important;padding:10px 12px!important;border-radius:16px!important;max-width:560px!important;margin:0 auto!important;width:auto!important}#adbar p{font-size:12.5px!important;line-height:1.35!important;margin:0 0 8px!important}#adbar>div{display:flex!important;gap:8px!important;flex-wrap:nowrap!important}#adbar button{flex:1!important;min-height:38px!important;height:auto!important;padding:6px 10px!important;font-size:14px!important;margin:0!important;width:auto!important}</style>
+<style>
+.bar{position:sticky;top:0;z-index:15;max-width:none;padding:0;background:#000d;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}.bar>div{max-width:1040px;margin:0 auto;padding:12px max(5vw,18px);display:flex;align-items:center;justify-content:space-between}
+main{overflow-x:clip}section{scroll-margin-top:70px}.btn.sm{width:auto;min-height:44px;padding:0 18px;font-size:15px}
+.hero{padding:28px 0 0;gap:clamp(28px,6vw,80px);grid-template-columns:1.15fr .85fr;position:relative}.hero:before{content:"";position:absolute;z-index:-1;right:0;top:10%;width:70%;height:80%;background:radial-gradient(closest-side,#C8F03126,transparent)}
+h1{font-size:clamp(42px,6vw,76px);line-height:1}.ht .btn{min-width:min(100%,380px)}
+.ph{border:7px solid #20272400;border-color:#202724;border-radius:42px;overflow:hidden;background:#000;box-shadow:0 30px 80px #000,0 0 0 1px #39433e}.ph img,.ph video{display:block;width:100%;height:auto;max-height:none;border-radius:0}.ph video{aspect-ratio:600/1299;object-fit:cover;object-position:50% 50%}
+.ph.main{width:min(330px,100%);margin:0 auto;height:560px;border-bottom:0;border-radius:42px 42px 0 0;-webkit-mask:linear-gradient(#000 78%,transparent);mask:linear-gradient(#000 78%,transparent)}
+.ckwrap{max-width:560px;margin:0 auto;padding:24px 0 72px}
+.b .eye{color:var(--lime);font-weight:700;font-size:15px;margin-bottom:10px}h2{font-size:clamp(34px,5vw,56px)}
+section.b{border-top:0;padding:64px 0}
+.cards{display:grid;grid-auto-flow:column;grid-auto-columns:min(300px,78vw);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:max(5vw,18px);margin:0 calc(-1*max(5vw,18px));padding:4px max(5vw,18px) 18px;scrollbar-width:none}.cards::-webkit-scrollbar{display:none}.cards:focus-visible{outline:3px solid var(--sky);outline-offset:-3px}
+.cards article{scroll-snap-align:start;background:var(--s1);border-radius:28px;padding:24px 22px 0;height:590px;overflow:hidden;display:flex;flex-direction:column}.cards h3{font:800 24px/1.1 'Inter Tight',Inter,sans-serif;letter-spacing:-.02em;margin:0 0 8px}.cards p{color:var(--mut);font-size:16px;line-height:1.45;margin-bottom:20px}.cards .ph{margin-top:auto;height:370px;flex:none;border-bottom:0;border-radius:34px 34px 0 0;box-shadow:0 0 0 1px #39433e}
+.tiny{color:var(--mut);font-size:13px;margin-top:6px}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}.steps li{counter-increment:s}.steps li:before{content:counter(s);display:block;font:800 56px/1 'Inter Tight',Inter,sans-serif;color:var(--lime);margin-bottom:12px}.steps b{display:block;font-size:20px;margin-bottom:4px}.steps span{color:var(--mut)}
+.quote blockquote{margin:0 0 18px;font:800 clamp(28px,4.4vw,48px)/1.12 'Inter Tight',Inter,sans-serif;letter-spacing:-.025em;text-wrap:balance}.quote p{color:var(--mut)}.quote p b{color:var(--ink)}
+.faq details{border-bottom:1px solid var(--line)}.faq summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px;padding:20px 0;font-weight:700;font-size:18px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";color:var(--lime);font-size:26px;line-height:1}.faq details[open] summary:after{content:"\2013"}.faq details p{color:var(--mut);padding:0 0 20px;max-width:40em}.faq summary:focus-visible{outline:3px solid var(--sky)}
+.end h2{font-size:clamp(42px,7vw,84px)}#stick{display:none}
+@media(max-width:760px){.hero{grid-template-columns:1fr;gap:34px;padding-top:20px}.bar .btn{width:auto}.ph.main{height:470px}.steps{grid-template-columns:1fr}.steps li{display:grid;grid-template-columns:52px 1fr;column-gap:8px}.steps li:before{grid-row:1/3;font-size:44px}section.b{padding:52px 0}#stick:not([hidden]){display:flex;position:fixed;left:12px;right:12px;bottom:12px;width:auto;z-index:14;box-shadow:0 12px 40px #000}}
+</style>
 </head>
 <body>
-<header><a class="logo" href="../" aria-label="Crease home"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg><span>crease<b>.</b></span></a></header>
+<header class="bar"><div><a class="logo" href="../" aria-label="Crease home"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg><span>crease<b>.</b></span></a><a class="btn sm" href="../app/" data-trial="bar">Start free</a></div></header>
 <main>
-<div class="hero">
-<div>
+<section class="hero">
+<div class="ht">
 <h1>Coaches teach you how to bowl. <em>Nobody teaches you how much.</em></h1>
-<p class="lede">Crease counts every over your young quick bowls and warns you before they overdo it. All you need is a phone.</p>
+<p class="lede">Crease counts every over your young quick bowls and warns you before they overdo it.</p>
 <a class="btn" href="../app/" data-trial="top">Start 7-day free trial with Premium</a>
-<p class="sure">No card needed. Nothing to cancel. Parents can set it up for their child.</p>
+<p class="sure">No card needed. Nothing to cancel.</p>
 </div>
-<div id="checker" data-app="../app/" data-where="trial"></div>
-</div>
-<section class="b speed"><div><h2>See a big week coming</h2><p>Nets, school, club and rep all add up. Crease keeps the count and tells you when a week is getting too big.</p></div><figure class="week"><div class="risk"><span>Injury risk today</span><b>High</b><p>18 overs this week, over your limit of 16, and 1.5&times; your usual week. Take a lighter day or two.</p></div>
-<h2>Overs, week by week</h2><ul class="bars" aria-label="Example: 9, 9, 12, then 18 overs this week"><li><b>9</b><i style="height:55px"></i><span>Week 1</span></li><li><b>9</b><i style="height:55px"></i><span>Week 2</span></li><li><b>12</b><i style="height:73px"></i><span>Week 3</span></li><li class=big><b>18</b><i style="height:110px"></i><span>This week</span></li></ul><figcaption>An example week in Crease. A guide only, not medical advice.</figcaption></figure></section>
-<section class="b"><h2>Everything in Premium, free for 7 days</h2>
-<ul class="get">
-<li><b>Overs and injury warnings</b><span>Nets, school, club and rep, checked against Cricket Australia's junior guidelines.</span></li>
-<li><b>Match tools</b><span>Pitch maps, bowling plans and DRS-style LBW reviews.</span></li>
-<li><b>Technique analysis</b><span>See your action at release, with drills to work on.</span></li>
-<li><b>Gym plans built for cricket</b><span>For home or the gym, for every phase of the season.</span></li>
-</ul></section>
-<section class="b speed"><div><h2>Checks their speed too</h2><p>Prop the phone side-on, film a ball, and Crease works out how fast it was. No radar gun.</p></div><figure><video src="../media/nets-real.mp4" poster="../media/nets-real.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A real nets session filmed on a phone, with the bowling speed shown on screen"></video><figcaption>A real nets session, filmed on a phone.</figcaption></figure></section>
-<section class="b"><h2>How the trial works</h2>
-<ol class="days">
-<li><b>Today</b><span>Create an account with an email and type in the code we send. All of Premium is switched on.</span></li>
-<li><b>For 7 days</b><span>Log overs, film a few balls and see what a normal week looks like.</span></li>
-<li><b>After that</b><span>You move to the Free plan and keep your diary, overs count and warnings. Upgrade only if you want to.</span></li>
+<div class="ph main"><img src="../media/app-risk.jpg" width="600" height="1299" alt="The Crease app showing injury risk today as high: 18 overs this week, over the limit of 16. Example player."></div>
+</section>
+<section class="ckwrap"><div id="checker" data-app="../app/" data-where="trial"></div></section>
+<section class="b"><p class="eye">What you get</p><h2>Everything a young quick needs. On one phone.</h2>
+<div class="cards" tabindex="0" role="region" aria-label="What you get, swipe to see more">
+<article><h3>Know how ready they are.</h3><p>A 30-second check-in and three rings. One look and you know if today's a day to push.</p><div class="ph "><img src="../media/app-home.jpg" width="600" height="1299" alt="Crease home screen with recovery, load and strain rings. Example player." loading=lazy></div></article>
+<article><h3>Checked against the real limits.</h3><p>Nets, school, club and rep, measured against Cricket Australia's junior guidelines for their age.</p><div class="ph "><img src="../media/app-guideline.jpg" width="600" height="1299" alt="Crease checking a week of bowling against the Cricket Australia guidelines. Example player." loading=lazy></div></article>
+<article><h3>Find out how fast they are.</h3><p>Film a ball side-on and Crease works out the speed. No radar gun.</p><div class="ph"><video src="../media/nets-real.mp4" poster="../media/nets-real.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A real nets session filmed on a phone, with the bowling speed shown on screen"></video></div></article>
+<article><h3>Get strong for cricket.</h3><p>Gym plans built for cricketers, at home or in the gym, for every part of the season.</p><div class="ph "><img src="../media/app-gym.jpg" width="600" height="1299" alt="Crease gym plans screen with goals like bowl faster." loading=lazy></div></article>
+</div><p class="tiny">App screens show an example player.</p></section>
+<section class="b"><p class="eye">How it works</p><h2>Set up tonight. Ready for the next net.</h2>
+<ol class="steps">
+<li><b>Make an account</b><span>Just an email. Parents can set it up for their child, and all of Premium is switched on for 7 days.</span></li>
+<li><b>Log each session</b><span>Tap in the overs after nets or a game. It works with no internet too.</span></li>
+<li><b>Get the heads-up</b><span>Crease tells you when a week is getting too big, so you know when to back off.</span></li>
 </ol></section>
-<section class="b"><p style="font-size:22px;font-weight:700;line-height:1.4;max-width:32em">"I'm Hamish, a 17-year-old fast bowler from Brisbane. I've had rotator cuff, knee and ankle injuries. I built Crease so young quicks and their parents can see how much they're really bowling."</p><p style="color:var(--mut);margin-top:10px">Hamish, founder of Crease</p></section>
-<div class="end"><h2>Ready for the next nets session?</h2><a class="btn" href="../app/" data-trial="bottom">Start 7-day free trial with Premium</a><p class="sure">Under 18? Ask a parent or guardian first.</p></div>
+<section class="b quote"><blockquote>"I've had rotator cuff, knee and ankle injuries. I built Crease so young quicks and their parents can see how much they're really bowling."</blockquote><p><b>Hamish</b>, 17-year-old fast bowler from Brisbane and founder of Crease</p></section>
+<section class="b"><h2>Quick questions</h2><div class="faq">
+<details><summary>What happens after 7 days?</summary><p>You move to the Free plan and keep your diary, overs count and warnings. You only pay if you choose to upgrade. <a href="../product/">See plans and prices</a></p></details>
+<details><summary>Do I need a card?</summary><p>No. There's nothing to cancel either.</p></details>
+<details><summary>Do we need any gear?</summary><p>Just a phone. No radar gun and no sensors.</p></details>
+<details><summary>Who sees my child's videos?</summary><p>Videos are checked on the phone and never uploaded. Coaches see overs and load, never sleep, check-ins or diary notes.</p></details>
+</div></section>
+<section class="end"><h2>Keep them on the park.</h2><a class="btn" href="../app/" data-trial="bottom">Start 7-day free trial with Premium</a><p class="sure">No card needed. Under 18? Ask a parent or guardian first.</p></section>
 </main>
+<a class="btn" id="stick" href="../app/" data-trial="sticky" hidden>Start free trial</a>
 <footer><a href="../">Home</a><a href="../product/">Plans and prices</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="#" id="adchoices">Ad choices</a></footer>
 <section id="adbar" aria-label="Ad choices" hidden>
 <p><strong>Can we use Meta and TikTok Pixels to measure our ads?</strong> They use cookies that share your visit with Meta and TikTok. 18+ only. <a href="../privacy.html">Privacy</a></p>
@@ -122,6 +146,8 @@ const c=read();if(c==='yes')start();else if(c!=='no')creaseAskLater(()=>{if(!rea
 })();
 </script>
 <script>
+// The button follows you down the page, but never covers the cookie question, the week check or another start button.
+(()=>{const k=document.getElementById('stick'),bar=document.getElementById('adbar'),near=[...document.querySelectorAll('.ht .btn,#checker,.end .btn')];const upd=()=>{const seen=e=>{const r=e.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0};k.hidden=scrollY<300||!bar.hidden||near.some(seen)};addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);new MutationObserver(upd).observe(bar,{attributes:true});upd()})();
 // Clicks on the trial buttons: our own stats only. The Lead is sent when they make an account (app/app.js).
 if(window.Crease)setTimeout(()=>{try{Crease.trackView()}catch(e){}},0);
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-trial]');if(!a)return;try{Crease.trackStep('join','trial_'+a.dataset.trial)}catch(x){}});
