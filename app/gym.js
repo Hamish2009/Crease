@@ -195,7 +195,7 @@ window.GYM = (() => {
   };
   // Plan the week: game day, the primer the day before, recovery after, and gym days spread out between.
   function weekPlan(perWeek, phase, gameDay, trainDays = [], skills = 0) { // days 0 = Monday .. 6 = Sunday
-    const games = phase === "pre" || phase === "comp", days = Array.from({ length: 7 }, () => ({ kind: "rest" }));
+    const games = gameDay !== null && (phase === "pre" || phase === "comp"), days = Array.from({ length: 7 }, () => ({ kind: "rest" }));
     const g = ((gameDay % 7) + 7) % 7;
     for (const d of trainDays) if (d >= 0 && d <= 6) days[d] = { kind: "train" };
     if (games) { days[g] = { kind: "game" }; days[(g + 6) % 7] = { kind: "primer" }; if (phase === "comp") days[(g + 1) % 7] = { kind: "recover" }; }
