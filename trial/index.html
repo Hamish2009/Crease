@@ -89,17 +89,17 @@ section.b{border-top:0;padding:64px 0}
 <a class="btn" href="../app/?for=parent" data-trial="top">Start 7-day free trial with Premium</a>
 <p class="sure">No card needed. Nothing to cancel.</p>
 </div>
-<figure class="livew"><div class="ph live" id="live" role="img" aria-label="An example week in Crease: 5 overs at nets on Monday, 6 in a school game on Wednesday and 7 in a club game on Saturday. That makes 18 overs, over a weekly limit of 16, and Crease shows injury risk as high.">
+<figure class="livew"><div class="ph live" id="live" role="img" aria-label="An example week in Crease for a 15-year-old: nets on Monday, school training on Tuesday, nets on Thursday and a club game on Saturday. That makes 4 bowling days when the guideline is 3, and Crease shows injury risk as high.">
 <div class="lt"><b>This week</b><span id="lday">Saturday</span></div>
-<div class="lr"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86"/><circle id="lring" cx="100" cy="100" r="86" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 100 100)"/></svg><p><b id="lnum">18</b><span>of 16 overs</span></p></div>
-<ul><li><span>Mon</span>Nets<b>+5</b></li><li><span>Wed</span>School game<b>+6</b></li><li><span>Sat</span>Club game<b>+7</b></li></ul>
-<div class="la"><b>Injury risk: High</b>18 overs this week, over your limit of 16. Take a lighter day or two.</div>
-</div><figcaption>An example week. A guide only, not medical advice.</figcaption></figure>
+<div class="lr"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86"/><circle id="lring" cx="100" cy="100" r="86" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 100 100)"/></svg><p><b id="lnum">4</b><span>of 3 bowling days</span></p></div>
+<ul><li><span>Mon</span>Nets<b>5 overs</b></li><li><span>Tue</span>School training<b>3 overs</b></li><li><span>Thu</span>Nets<b>3 overs</b></li><li><span>Sat</span>Club game<b>7 overs</b></li></ul>
+<div class="la"><b>Injury risk: High</b>4 bowling days this week. The guideline is 3.</div>
+</div><figcaption>An example week for a 15-year-old, using Cricket Australia's guideline of 3 bowling days a week. Not medical advice.</figcaption></figure>
 </section>
 <section class="ckwrap"><div id="checker" data-app="../app/?for=parent" data-where="trial"></div></section>
 <section class="b gap" id="gap"><div class="g1"><p>The scorebook says</p><b>7</b></div><div class="g2"><p>They really bowled</p><b>18</b></div>
-<div class="gb" aria-hidden="true"><i style="flex:5">Nets 5</i><i style="flex:6">School 6</i><i class="c" style="flex:7">Club 7</i></div>
-<p class="gt">Their club coach sees Saturday. Their school coach sees Wednesday. <strong>Nobody adds it up.</strong> Crease does.</p></section>
+<div class="gb" aria-hidden="true"><i style="flex:5">Nets 5</i><i style="flex:4">School 3</i><i style="flex:4">Nets 3</i><i class="c" style="flex:7">Club 7</i></div>
+<p class="gt">Their club coach sees Saturday. Their school coach sees Tuesday. <strong>Nobody adds it up.</strong> Crease does.</p></section>
 <section class="b"><p class="eye">What you get</p><h2>Everything a young quick needs. On one phone.</h2>
 <div class="cards" tabindex="0" role="region" aria-label="What you get, swipe to see more">
 <article><h3>See trouble coming.</h3><p>Crease tells you when the risk is up, why, and what to do about it.</p><div class="ph"><img src="../media/app-risk.jpg" width="600" height="1299" alt="The Crease app showing injury risk today as high, and why. Example player." loading=lazy></div></article>
@@ -168,10 +168,10 @@ const c=read();if(c==='yes')start();else if(c!=='no')creaseAskLater(()=>{if(!rea
 // Hero: an example week fills up, then the warning lands. Without scripts, or with reduced motion on, it just shows the finished week.
 (()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches||!('IntersectionObserver' in window))return;
 const $=i=>document.getElementById(i),box=$('live'),li=[...box.querySelectorAll('li')],al=box.querySelector('.la'),wait=ms=>new Promise(r=>setTimeout(r,ms));
-const ring=n=>{$('lring').style.strokeDasharray=(n?Math.min(100,n/16*100):0)+' 100';$('lring').style.stroke=n>16?'#FF7A59':n>=11?'#F5C451':'#C8F031';$('lring').style.opacity=n?1:0};
+const ring=n=>{$('lring').style.strokeDasharray=(n?Math.min(100,n/3*100):0)+' 100';$('lring').style.stroke=n>3?'#FF7A59':n===3?'#F5C451':'#C8F031';$('lring').style.opacity=n?1:0};
 const count=(a,b)=>new Promise(r=>{const t0=performance.now();let end=0;const fin=()=>{if(end)return;end=1;$('lnum').textContent=b;r()};const f=t=>{const k=Math.min(1,(t-t0)/700);if(end)return;$('lnum').textContent=Math.round(a+(b-a)*k);k<1?requestAnimationFrame(f):fin()};requestAnimationFrame(f);setTimeout(fin,1100)});
 const reset=()=>{li.forEach(x=>x.classList.add('off'));al.classList.add('off');$('lnum').textContent='0';$('lday').textContent='Monday';ring(0)};
-let busy=false;const play=async()=>{if(busy)return;busy=true;reset();await wait(600);let n=0;for(const[i,d,o]of[[0,'Monday',5],[1,'Wednesday',6],[2,'Saturday',7]]){$('lday').textContent=d;li[i].classList.remove('off');ring(n+o);await count(n,n+o);n+=o;await wait(450)}al.classList.remove('off');busy=false};
+let busy=false;const play=async()=>{if(busy)return;busy=true;reset();await wait(600);let n=0;for(const[i,d,o]of[[0,'Monday',1],[1,'Tuesday',1],[2,'Thursday',1],[3,'Saturday',1]]){$('lday').textContent=d;li[i].classList.remove('off');ring(n+o);await count(n,n+o);n+=o;await wait(450)}al.classList.remove('off');busy=false};
 reset();const io=new IntersectionObserver(e=>{if(e[0].isIntersecting){io.disconnect();play()}},{threshold:.2});io.observe(box);box.addEventListener('click',play);
 const g=$('gap');g.classList.add('wait');const io2=new IntersectionObserver(e=>{if(e[0].isIntersecting){io2.disconnect();g.classList.remove('wait')}},{threshold:.5});io2.observe(g.querySelector('.gb'));
 })();

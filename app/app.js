@@ -111,9 +111,30 @@ function load() {
   const first = S.sessions.reduce((m, s) => (num(s.overs) && s.day < m ? s.day : m), t);
   const enough = first <= addDays(t, -21);                       // need 3+ weeks of bowling before comparing
   const weekly = chronic / 4;
-  const target = num(S.profile?.weekly_overs_target) || DEFAULT_TARGET[S.profile?.skill] || 25;
+  // Under 19 there's no official weekly overs number, so Crease never makes one up: it checks Cricket Australia's real rules.
+  // target is 0 when there isn't one. A limit they, a parent or a coach typed in always counts.
+  const age = pref("caAge", ""), g0 = CA_AGES.find((a) => a.k === age), jr = g0 ? { ...g0, ...caMine(g0) } : null;
+  const own = num(S.profile?.weekly_overs_target) || 0, target = own || (age === "adult" ? DEFAULT_TARGET[S.profile?.skill] || 25 : 0);
   const ratio = enough && weekly > 0 ? acute / weekly : null;
-  return { acute, weekly, target, ratio, mins7, n7 };
+  const wk = jr ? caWeek(jr) : null, breaks = jr ? caBreaks(jr, g0, wk) : [], over = breaks.length > 0 || (target > 0 && acute > target);
+  const ring = target ? { frac: acute / target, val: fmt(acute), unit: `of ${target} overs`, sub: "Last 7 days" }
+    : jr ? { frac: wk.nDays / jr.days, val: String(wk.nDays), unit: `of ${jr.days} days`, sub: `${fmt(acute)} over${acute === 1 ? "" : "s"}, 7 days` }
+    : { frac: 0, val: fmt(acute), unit: "overs", sub: "Add your age" };
+  return { acute, weekly, target, ratio, mins7, n7, jr, wk, breaks, over, ring: { ...ring, color: over ? "#FF7A59" : "#6EA8FF" } };
+}
+// The last 7 days against the Cricket Australia rules: bowling days, days in a row, and the most overs on a match day.
+function caWeek(g) {
+  const t = today(), days = [...Array(7)].map((_, i) => addDays(t, -6 + i)), sum = (d, kind) => S.sessions.filter((x) => x.day === d && (!kind || x.kind === kind)).reduce((a, x) => a + (num(x.overs) || 0), 0);
+  let run = 0, maxRun = 0, nDays = 0; for (const d of days) { const b = sum(d) > 0; run = b ? run + 1 : 0; maxRun = Math.max(maxRun, run); if (b) nDays++; }
+  return { nDays, maxRun, matchMax: Math.max(0, ...days.map((d) => sum(d, "match"))), hasMatch: days.some((d) => S.sessions.some((x) => x.day === d && x.kind === "match")), today: sum(t) > 0 };
+}
+const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+function caBreaks(g, g0, w) {
+  const lim = (k) => (g[k] < g0[k] ? "Your limit" : "The guideline"), out = [];
+  if (w.nDays > g.days) out.push({ pts: 2, t: `${w.nDays} bowling days this week. ${lim("days")} is ${g.days}` });
+  if (w.matchMax > g.match) out.push({ pts: 2, t: `${fmt(w.matchMax)} overs in one match day. ${lim("match")} is ${g.match}` });
+  if (w.maxRun > g.row) out.push({ pts: 1, t: `bowled ${w.maxRun} days in a row` });
+  return out;
 }
 function overSixDays() { const t = today(); const out = []; for (let i = 6; i >= 0; i--) out.push(addDays(t, -i)); return out; }
 
@@ -184,7 +205,7 @@ function render() {
 function loadParty(force) {
   try {
     const L = load(), el = $("loadring");
-    if (!el || !L.target || L.acute < L.target) return;
+    if (!el || L.jr || !L.target || L.acute < L.target) return; // never a party for a junior reaching a limit
     const last = pref("loadparty", ""), t = today();
     if (!force && last && last > addDays(t, -7)) return;
     setPref("loadparty", t);
@@ -418,7 +439,7 @@ function setupView(root, editing) {
   <label class="f">Club (optional)<input id="pc" maxlength="80" list="clublist" autocomplete="off" placeholder="Start typing, e.g. Holland Park" value="${esc(p.club || "")}"></label>
   <datalist id="clublist">${CLUBS.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
   <p class="note" style="margin:-6px 0 12px">Pick your club from the list so you line up with your clubmates on the club leaderboard.</p>
-  <div id="plimit" ${p.role === "coach" ? "hidden" : ""}><label class="f">Weekly overs limit (ask your coach)<input id="pt" type="number" inputmode="numeric" min="0" max="200" value="${esc(p.weekly_overs_target ?? "")}" placeholder="Leave blank for a sensible default"></label></div>
+  <div id="plimit" ${p.role === "coach" ? "hidden" : ""}><label class="f">Weekly overs limit (ask your coach)<input id="pt" type="number" inputmode="numeric" min="0" max="200" value="${esc(p.weekly_overs_target ?? "")}" placeholder="Leave blank if you don't have one"></label></div>
   ${editing ? "" : "</details>"}
   <div id="pplayer" ${p.role === "coach" ? "hidden" : ""}>
   <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">${par ? "What do they mainly do?" : "What do you mainly do?"}</span>
@@ -609,7 +630,7 @@ function bestWhen() {
     ["your recovery was 67% or higher", (s) => { const c = ck(s.day); if (!c) return null; const r = num(c.readiness) ?? readinessOf(c); return r >= 67; }],
     ["you did the primer the day before", (s) => S.workouts.some((w) => w.plan === "primer" && w.day === addDays(s.day, -1))],
     ["you rested the day before", (s) => !did(addDays(s.day, -1))],
-    ["your overs that week stayed under your limit", (s) => overs7(s.day) <= L.target],
+    ["your overs that week stayed under your limit", (s) => (L.target ? overs7(s.day) <= L.target : null)],
     ["you were in a good mood going in", (s) => { const c = ck(s.day); return c && c.mood ? num(c.mood) >= 4 : null; }]
   ];
   const avg = (xs) => xs.reduce((x, s) => x + score(s), 0) / xs.length;
@@ -652,7 +673,8 @@ function home() {
   const hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
   let alert = "";
   if (L.ratio !== null && L.ratio > 1.5 && L.acute >= 10) alert = `<div class="alert bad"><span class="dot" style="background:var(--coral)"></span><div><b>Big jump in overs.</b> You've bowled ${fmt(L.acute)} this week, about ${fmt(L.ratio)}× your usual. Sudden spikes are when bowlers get hurt, so ease back and talk to your coach.</div></div>`;
-  else if (L.acute > L.target) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Over your weekly limit.</b> ${fmt(L.acute)} of ${L.target} overs in the last 7 days. Take a lighter few days.</div></div>`;
+  else if (L.breaks.length) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Over the bowling guideline.</b> ${esc(L.breaks.map((b) => cap(b.t)).join(". "))}. Take a day or two off bowling.</div></div>`;
+  else if (L.target && L.acute > L.target) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Over your weekly limit.</b> ${fmt(L.acute)} of ${L.target} overs in the last 7 days. Take a lighter few days.</div></div>`;
   else if (r !== null && r < 34) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Low recovery today.</b> Keep it light: skills, fielding or recovery. If something hurts, tell a parent or coach.</div></div>`;
   const lastS = S.sessions[0];
   return `<div class="top">${logo}<span class="tr">${meBtn()}</span></div>
@@ -660,8 +682,8 @@ function home() {
   <div class="rings${bats() && showLoad() ? " four" : ""}">
     <button class="ring" data-act="checkin" aria-label="Recovery ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
       <div class="l" style="color:${r === null ? "var(--mut)" : readyColor(r)}">RECOVERY</div><div class="s">${r === null ? "Check in to see it" : rf && rf.sore.length ? `Sore ${esc(rf.sore[0].toLowerCase())}` : rf && rf.feel <= 2 ? "Felt flat" : rec.big >= 8 ? "Big day yesterday" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy"}</div></button>
-    ${showLoad() ? `<button class="ring${L.acute >= L.target ? " full" : ""}" id="loadring" data-tab="load" aria-label="Load ${fmt(L.acute)} of ${L.target} overs">${ringSvg(L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", `<div class="v">${fmt(L.acute)}</div><div class="u">of ${L.target} overs</div>`)}
-      <div class="l" style="color:var(--sky)">LOAD</div><div class="s">Last 7 days</div></button>` : ""}
+    ${showLoad() ? `<button class="ring${!L.jr && L.target && L.acute >= L.target ? " full" : ""}" id="loadring" data-tab="load" aria-label="Load ${L.ring.val} ${L.ring.unit}">${ringSvg(L.ring.frac, L.ring.color, `<div class="v">${L.ring.val}</div><div class="u">${L.ring.unit}</div>`)}
+      <div class="l" style="color:var(--sky)">LOAD</div><div class="s">${L.ring.sub}</div></button>` : ""}
     ${bats() ? batRing() : ""}
     ${(() => { const sv = strainOf(today()), y = strainOf(addDays(today(), -1)); return `<button class="ring" data-tab="load" aria-label="Strain today ${sv} out of 21">${ringSvg(sv / 21, strainColor(sv), `<div class="v">${sv}</div><div class="u">of 21</div>`)}
       <div class="l" style="color:${strainColor(sv)}">STRAIN</div><div class="s">${sv === 0 ? (y ? `Yesterday ${y}` : "Nothing yet today") : sv >= 14 ? "Big day" : sv >= 10 ? "Solid work" : "Light"}</div></button>`; })()}
@@ -1027,7 +1049,7 @@ async function stickerRings() {
   };
   ring(190, r === null ? 0 : r / 100, r === null ? "#8a948f" : readyColor(r), r === null ? "–" : String(r), r === null ? "" : "%", "RECOVERY");
   if (!showLoad() && bats()) ring(540, batWeek() / batGoal(), BAT_COL, String(batWeek()), `of ${batGoal()} balls`, "BATTING");
-  else ring(540, L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", String(fmt(L.acute)), `of ${L.target} overs`, "LOAD");
+  else ring(540, L.ring.frac, L.ring.color, L.ring.val, L.ring.unit, "LOAD");
   ring(890, sv / 21, strainColor(sv), String(sv), "of 21", "STRAIN");
   x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 12; x.fillStyle = "#fff"; x.font = F(900, 34); x.fillText("crease.", 540, 505); x.shadowBlur = 0;
   return c;
@@ -1053,7 +1075,7 @@ async function shareRings(sticker) {
   };
   ring(540, 610, 190, r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), r === null ? "–" : String(r), r === null ? "no check-in" : "%", "RECOVERY", r === null ? "" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy");
   if (!showLoad() && bats()) ring(290, 1240, 170, batWeek() / batGoal(), BAT_COL, String(batWeek()), `of ${batGoal()} balls`, "BATTING", "Last 7 days");
-  else ring(290, 1240, 170, L.acute / L.target, L.acute > L.target ? "#FF7A59" : "#6EA8FF", String(fmt(L.acute)), `of ${L.target} overs`, "LOAD", "Last 7 days");
+  else ring(290, 1240, 170, L.ring.frac, L.ring.color, L.ring.val, L.ring.unit, "LOAD", L.jr && !L.target ? L.ring.sub : "Last 7 days");
   ring(790, 1240, 170, sv / 21, strainColor(sv), String(sv), "of 21", "STRAIN", sv >= 14 ? "Big day" : sv >= 10 ? "Solid work" : sv ? "Light" : "Rest day");
   x.fillStyle = "#C8F031"; x.beginPath(); x.roundRect(300, 1740, 480, 100, 50); x.fill(); x.fillStyle = "#000"; x.font = F(800, 46); x.fillText("creasecricket.app", 540, 1806);
   x.fillStyle = "#F0F4F1"; x.font = F(900, 56); x.fillText("crease.", 540, 1690);
@@ -1135,7 +1157,8 @@ function diary() {
 function injuryRisk() {
   const L = load(), c = S.checkins.find((x) => x.day === today()) || S.checkins.find((x) => x.day === addDays(today(), -1));
   const why = []; let pts = 0;
-  if (L.acute > L.target * 1.1) { pts += 2; why.push(`${fmt(L.acute)} overs this week, over your limit of ${L.target}`); } else if (L.acute > L.target) { pts += 1; why.push(`just over your weekly limit (${fmt(L.acute)} of ${L.target} overs)`); }
+  for (const b of L.breaks) { pts += b.pts; why.push(b.t.replace(". The", " (the").replace(". Your", " (your") + (b.pts > 1 ? ")" : "")); }
+  if (!L.target) { /* no weekly overs limit to check */ } else if (L.acute > L.target * 1.1) { pts += 2; why.push(`${fmt(L.acute)} overs this week, over your limit of ${L.target}`); } else if (L.acute > L.target) { pts += 1; why.push(`just over your weekly limit (${fmt(L.acute)} of ${L.target} overs)`); }
   if (L.ratio !== null && L.acute >= 10) { if (L.ratio > 1.5) { pts += 2; why.push(`a big jump: ${fmt(L.ratio)}× your usual week`); } else if (L.ratio > 1.3) { pts += 1; why.push(`more than usual: ${fmt(L.ratio)}× your usual week`); } }
   if (c && num(c.soreness) >= 4) { pts += 2; why.push("you're feeling very sore"); } else if (c && num(c.soreness) === 3) { pts += 1; why.push("some soreness"); }
   if (c && num(c.sleep_hours) < 7) { pts += 1; why.push(`only ${fmt(num(c.sleep_hours))} hours' sleep`); }
@@ -1143,7 +1166,7 @@ function injuryRisk() {
   const bs = sore.filter((x) => BOWL_SORE.includes(x));
   if (bs.length) { pts += 2; why.push(`sore ${bs.map((x) => x.toLowerCase()).join(" and ")} after training (common bowling injury spots)`); } else if (sore.length) { pts += 1; why.push(`sore ${sore.map((x) => x.toLowerCase()).join(", ")} after training`); }
   if (recent.filter((s) => (num(s.extra.feel) || num(s.extra.mood)) && (num(s.extra.feel) || num(s.extra.mood)) <= 2).length >= 2) { pts += 1; why.push("you've felt flat after your last few sessions"); }
-  const lvl = pts >= 3 ? ["High", "var(--coral)", "Take a lighter day or two: fewer overs, no hard sprints or jumps. If anything hurts, tell your coach or a parent."] : pts >= 1 ? ["Moderate", "var(--gold)", "Keep an eye on it. Don't add extra overs this week, and get a big sleep."] : ["Low", "var(--lime)", "You're in a good spot. Keep building slowly."];
+  const lvl = pts >= 3 ? ["High", "var(--coral)", "Take a lighter day or two: fewer overs, no hard sprints or jumps. If anything hurts, tell your coach or a parent."] : pts >= 1 ? ["Moderate", "var(--gold)", "Keep an eye on it. Don't add extra overs this week, and get a big sleep."] : ["Low", "var(--lime)", !L.target && !L.jr && L.acute > 0 ? "Nothing stands out yet, but Crease can't check your overs until you pick your age group below." : "You're in a good spot. Keep building slowly."];
   return { level: lvl[0], color: lvl[1], advice: lvl[2], why, noData: !S.sessions.length && !c };
 }
 function riskCard() {
@@ -1194,13 +1217,7 @@ function caCard() {
   if (pref("caAge", "") === "adult") return adultLoadCard(picker);
   const src = `<p class="note" style="margin:12px 0 0">Recommended guidance from Cricket Australia's <a href="${CA_URL}" target="_blank" rel="noopener" style="color:var(--lime)">Junior Pace Bowling Workload Guidelines</a> (reviewed July 2023). General guidance, not medical advice. Always follow your coach's and club's limits.</p>`;
   if (!g) return `<div class="card"><h2>🏏 Cricket Australia guidelines</h2><p class="soft" style="margin:0">Pick your age group to see the recommended bowling limits for you.</p>${picker}${src}</div>`;
-  const t = today(), days = [...Array(7)].map((_, i) => addDays(t, -6 + i));
-  const ov = (d) => S.sessions.filter((x) => x.day === d).reduce((a, x) => a + (num(x.overs) || 0), 0);
-  const bowl = days.map((d) => ov(d) > 0);
-  const nDays = bowl.filter(Boolean).length;
-  let run = 0, maxRun = 0; bowl.forEach((b) => { run = b ? run + 1 : 0; maxRun = Math.max(maxRun, run); });
-  const matchMax = Math.max(0, ...days.map((d) => S.sessions.filter((x) => x.day === d && x.kind === "match").reduce((a, x) => a + (num(x.overs) || 0), 0)));
-  const hasMatch = days.some((d) => S.sessions.some((x) => x.day === d && x.kind === "match"));
+  const { nDays, maxRun, matchMax, hasMatch } = caWeek(g);
   const row = (ok, rule, now) => `<div class="entry"><span aria-hidden="true" style="flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;background:${ok === null ? "var(--s2)" : ok ? "rgba(200,240,49,.15)" : "rgba(255,122,89,.18)"};color:${ok === null ? "var(--mut)" : ok ? "var(--lime)" : "var(--coral)"}">${ok === null ? "–" : ok ? "✓" : "✕"}</span><div style="flex:1"><div class="t">${rule}</div><div class="m">${now}</div></div><span style="position:absolute;left:-9999px">${ok === null ? "Not tracked" : ok ? "On track" : (Object.keys(mine).length ? "Over your limit" : "Over the guideline")}</span></div>`;
   return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 style="margin:0">🏏 Cricket Australia guidelines</h2><span class="muted" style="font-size:14px;font-weight:700">${g.label}</span></div>
   <p class="soft" style="margin:6px 0 4px;font-size:14px">${g.row === 1 ? "Under 17: the 1, 3, 5 rule." : "17 to 19: the 2, 4, 6 rule."} Last 7 days:</p>
@@ -1242,7 +1259,7 @@ function loadView() {
   const per = days.map((d) => S.sessions.filter((s) => s.day === d).reduce((a, s) => a + (num(s.overs) || 0), 0));
   const mx = Math.max(1, ...per);
   const weeks = [3, 2, 1, 0].map((w) => { const end = addDays(t, -7 * w), start = addDays(end, -6); return S.sessions.filter((s) => s.day >= start && s.day <= end).reduce((a, s) => a + (num(s.overs) || 0), 0); });
-  const wmx = Math.max(1, ...weeks, L.target);
+  const wmx = Math.max(1, ...weeks, L.target || 0);
   const ratioTxt = L.ratio === null ? "Log 3 weeks of bowling and Crease will compare each week with your usual, to spot risky spikes." : L.ratio > 1.5 ? "Spike: well above your usual. Ease back." : L.ratio > 1.3 ? "More than your usual week. Keep the next few days lighter." : L.ratio < 0.8 ? "Lighter than usual. Build back up gradually." : "Steady. This is the sweet spot.";
   return `<div class="top"><h1 style="font-size:28px">${showLoad() ? (bats() ? "Your load" : "Bowling load") : "Your training"}</h1></div>
   ${statSeg()}
@@ -1251,8 +1268,8 @@ function loadView() {
   ${riskCard()}
   ${!showLoad() ? "" : `${caCard()}
   <div class="card"><h2>Overs, last 7 days</h2><div class="bars">${per.map((o, i) => `<div class="b"><span>${o ? fmt(o) : ""}</span><i style="height:${(o / mx) * 100}%"></i><span>${esc(new Date(days[i] + "T12:00:00").toLocaleDateString("en-AU", { weekday: "narrow" }))}</span></div>`).join("")}</div></div>
-  <div class="card"><h2>Week by week</h2><div class="bars">${weeks.map((o, i) => `<div class="b"><span>${fmt(o)}</span><i style="height:${(o / wmx) * 100}%;background:${o > L.target ? "var(--coral)" : "var(--sky)"}"></i><span>${i === 3 ? "This wk" : 3 - i + " ago"}</span></div>`).join("")}</div>
-  <p class="note" style="margin:10px 0 0">Your weekly limit is ${L.target} overs. Change it in Me.</p></div>
+  <div class="card"><h2>Week by week</h2><div class="bars">${weeks.map((o, i) => `<div class="b"><span>${fmt(o)}</span><i style="height:${(o / wmx) * 100}%;background:${L.target && o > L.target ? "var(--coral)" : "var(--sky)"}"></i><span>${i === 3 ? "This wk" : 3 - i + " ago"}</span></div>`).join("")}</div>
+  <p class="note" style="margin:10px 0 0">${L.target ? `Your weekly limit is ${L.target} overs. Change it in Me.` : L.jr ? "Cricket Australia doesn't set a weekly overs number for juniors, so Crease checks your bowling days, days in a row and match overs instead. Got a limit from your coach? Add it in Me." : "Pick your age group above and Crease will check your bowling against the right rules."}</p></div>
   <div class="card"><h2>This week vs your usual</h2><div style="display:flex;align-items:baseline;gap:10px"><b style="font-size:36px;letter-spacing:-.03em">${L.ratio === null ? "–" : fmt(L.ratio) + "×"}</b><span class="muted">${fmt(L.acute)} overs vs ${fmt(L.weekly)} a week on average</span></div>
   <p class="soft" style="margin:8px 0 0">${ratioTxt}</p><p class="note" style="margin:10px 0 0">A guide only, not medical advice. Always follow your coach's and club's bowling limits, and tell an adult if anything hurts.</p></div>`}`;
 }
@@ -1729,7 +1746,7 @@ function skillCard() {
 }
 // Skills day: its own day for bowling or batting skills, away from heavy leg days. Pick what you want to get better at.
 function skillsSheet(focus) {
-  const L = load(), over = L.acute >= L.target, room = Math.max(0, Math.round(L.target - L.acute));
+  const L = load(), noDays = !!L.jr && !L.wk.today && L.wk.nDays >= L.jr.days, over = L.over || noDays || (L.target > 0 && L.acute >= L.target), room = Math.max(0, Math.round(L.target - L.acute)), left = L.jr ? Math.max(0, L.jr.days - L.wk.nDays) : 0;
   const f = DRILLS[focus] ? focus : currentSkill() || "swing", [e, name, kind, drills0] = DRILLS[f], drills = hardDrills(kind, drills0), all = pref("skillFocus", "") === "all";
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">🎯 Skills session</h2><button class="close" data-close aria-label="Close">×</button></div>
   <p class="soft" style="margin:0 0 10px">What do you want to get better at?</p>
@@ -1738,7 +1755,7 @@ function skillsSheet(focus) {
   ${all ? `<p class="note" style="margin:-4px 0 12px">Working through every skill, a week each. This week: ${esc(DRILLS[f][1].toLowerCase())}.</p>` : ""}
   <div class="card" style="background:var(--s1)"><h2 style="margin:0 0 10px">${e} ${esc(name)}</h2>
   ${drills.map(([t, d], i) => `<div style="padding:10px 0;${i ? "border-top:1px solid var(--s2)" : ""}"><b>${i + 1}. ${esc(t)}</b><p class="soft" style="margin:4px 0 0;font-size:14px;line-height:1.5">${esc(d)}</p></div>`).join("")}</div>
-  ${kind === "bowl" ? (over ? `<p class="note" style="color:var(--coral)"><b>You're at your overs limit this week.</b> Skip the bowling drills today and do batting or fielding instead.</p>` : `<p class="note">${(() => { const balls = drills.reduce((n, d) => { const m = d[0].match(/(\d+) × (\d+) balls/), k = d[0].match(/\((\d+) balls\)/); return n + (m ? m[1] * m[2] : k ? +k[1] : 0); }, 0), ov = Math.ceil(balls / 6); return `These drills are about ${ov} over${ov === 1 ? "" : "s"}. You've got about <b>${room} overs</b> left this week under your limit.${ov > room ? " Cut the sets down so you stay under it." : ""}`; })()}</p>`) : ""}
+  ${kind === "bowl" ? (over ? `<p class="note" style="color:var(--coral)"><b>${noDays ? `You've had your ${L.jr.days} bowling days this week.` : "You're at your bowling limit this week."}</b> Skip the bowling drills today and do batting or fielding instead.</p>` : `<p class="note">${(() => { const balls = drills.reduce((n, d) => { const m = d[0].match(/(\d+) × (\d+) balls/), k = d[0].match(/\((\d+) balls\)/); return n + (m ? m[1] * m[2] : k ? +k[1] : 0); }, 0), ov = Math.ceil(balls / 6); return `These drills are about ${ov} over${ov === 1 ? "" : "s"}.${L.target ? ` You've got about <b>${room} overs</b> left this week under your limit.${ov > room ? " Cut the sets down so you stay under it." : ""}` : ""}${L.jr ? ` ${L.wk.today ? "Today already counts as a bowling day." : `You've got <b>${left} bowling day${left === 1 ? "" : "s"}</b> left this week.`} Keep each spell to ${L.jr.spell} overs or fewer.` : ""}`; })()}</p>`) : ""}
   <p class="soft" style="font-size:14px">Quality over quantity: stop when your skills start to drop.</p>
   <button class="btn" id="sklog">Done it, log it</button>`);
   document.querySelectorAll("[data-skf]").forEach((b) => (b.onclick = () => { setPref("skillFocus", b.dataset.skf); syncSkillsPush(); skillsSheet(b.dataset.skf === "all" ? currentSkill() : b.dataset.skf); }));
@@ -1749,7 +1766,7 @@ function condSheet(kind) {
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">${run ? "🏃" : "🚴"} ${esc(title)}</h2><button class="close" data-close aria-label="Close">×</button></div>
   <p class="soft" style="margin:0 0 12px">${run ? "Bowlers need running to stay match-fit: long spells, chasing the ball, running between the wickets." : "Off-feet conditioning (bike, swim, rower) builds your engine without the pounding that hurts backs and shins. Great for fast bowlers."}</p>
   <div class="card" style="background:var(--s1)"><ol style="margin:0;padding-left:20px;line-height:1.7">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol></div>
-  ${run && load().acute > load().target ? `<p class="soft" style="color:var(--coral)">You're over your overs limit this week, so swap this for the bike or pool today.</p>` : ""}
+  ${run && load().over ? `<p class="soft" style="color:var(--coral)">You're over your bowling limit this week, so swap this for the bike or pool today.</p>` : ""}
   ${(() => { const likes = cardioLikes().filter((k) => k !== "run" && CARDIO_SESSIONS[k]); if (!likes.length) return ""; return `<div class="daytitle">Or do it your way</div>` + likes.map((k) => { const c = CARDIO.find((x) => x[0] === k), st2 = CARDIO_SESSIONS[k][ph] || CARDIO_SESSIONS[k].prep; return `<div class="card" style="background:var(--s1)"><h2 style="margin:0 0 6px">${c[1]} ${esc(c[2])}</h2><ol style="margin:0;padding-left:20px;line-height:1.7">${st2.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>`; }).join(""); })()}
   <button class="btn ghost" id="condtimer" style="margin-bottom:10px">⏱ Start the timer</button>
   <button class="btn" id="condlog">Done it, log it</button>`);
@@ -2815,9 +2832,10 @@ async function loadSquads() {
   } catch (x) { S.squads = S.squads || []; S.joined = S.joined || []; S.messages = S.messages || []; }
 }
 function playerFlag(r) {
-  const o7 = Number(r.overs7) || 0, prev = Math.max(0, (Number(r.overs28) || 0) - o7) / 3, tgt = r.target || DEFAULT_TARGET[r.skill] || 25;
-  if (o7 > tgt) return ["var(--coral)", "Over limit"];
+  const o7 = Number(r.overs7) || 0, prev = Math.max(0, (Number(r.overs28) || 0) - o7) / 3, tgt = r.target || 0;
+  if (tgt && o7 > tgt) return ["var(--coral)", "Over limit"];
   if (prev > 0 && o7 >= 10 && o7 / prev > 1.5) return ["var(--coral)", "Big jump"];
+  if (!tgt) return o7 > (DEFAULT_TARGET[r.skill] || 25) ? ["var(--gold)", "Big week"] : ["#8B968F", "No limit set"];
   if (o7 > tgt * 0.85) return ["var(--gold)", "Near limit"];
   return ["var(--lime)", "OK"];
 }
@@ -2843,26 +2861,27 @@ const COACH_CSS = `<style>
   .ctools button{transition:transform .1s}.ctools button:active{transform:scale(.96)}
 </style>`;
 const playerRow = (q) => (r) => {
-  const [c, lbl] = playerFlag(r), tgt = r.target || DEFAULT_TARGET[r.skill] || 25, o = Number(r.overs7) || 0, pct = Math.min(100, Math.round((o / tgt) * 100));
+  const [c, lbl] = playerFlag(r), tgt = r.target || 0, o = Number(r.overs7) || 0, pct = tgt ? Math.min(100, Math.round((o / tgt) * 100)) : 0;
   const ini = String(r.name || "P").split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase();
   return `<div class="prow"><span class="av" style="background:${c}">${esc(ini)}</span><div style="flex:1;min-width:0">
     <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(r.name || "Player")}</b><b style="color:${c};font-size:13px;white-space:nowrap">${lbl}</b></div>
-    <div class="bar"><i style="width:${pct}%;background:${c}"></i></div>
-    <div class="m" style="font-size:13px">${fmt(o)} of ${tgt} overs · ${r.sessions7} session${r.sessions7 === 1 ? "" : "s"} · ${esc(ago(r.last_day))}</div></div>
+    ${tgt ? `<div class="bar"><i style="width:${pct}%;background:${c}"></i></div>` : ""}
+    <div class="m" style="font-size:13px">${tgt ? `${fmt(o)} of ${tgt} overs` : `${fmt(o)} overs this week`} · ${r.sessions7} session${r.sessions7 === 1 ? "" : "s"} · ${esc(ago(r.last_day))}</div></div>
     <button class="btn ghost" style="width:auto;min-height:36px;padding:0 12px;font-size:14px;flex:none" data-act="coachlog" data-p="${esc(r.player_id)}" data-n="${esc(r.name || "Player")}" aria-label="Log overs for ${esc(r.name || "player")}">+ Overs</button>
     <button class="x" data-act="kick" data-v="${esc(q.id)}" data-p="${esc(r.player_id)}" aria-label="Remove ${esc(r.name || "player")}">×</button></div>`;
 };
 function coachHero() {
   const all = (S.squads || []).flatMap((q) => (S.overview && S.overview[q.id]) || []);
-  const flags = all.map((r) => [r, playerFlag(r)[1]]), over = flags.filter(([, f]) => f === "Over limit" || f === "Big jump"), near = flags.filter(([, f]) => f === "Near limit");
+  const flags = all.map((r) => [r, playerFlag(r)[1]]), over = flags.filter(([, f]) => f === "Over limit" || f === "Big jump"), near = flags.filter(([, f]) => f === "Near limit" || f === "Big week"), noLim = all.filter((r) => !r.target).length;
   const wk = addDays(today(), -6), trained = all.filter((r) => r.last_day && r.last_day >= wk).length;
   const fb = (S.csf || []), avg = fb.length ? Math.round(fb.reduce((a, y) => a + y.feel, 0) / fb.length) : 0;
   const nm = (r) => esc(String(r.name || "Player").split(" ")[0]);
   const alerts = [...over.slice(0, 3).map(([r, f]) => `<div class="al"><i>🔴</i><span><b>${nm(r)}</b> ${f === "Big jump" ? "jumped a lot on last week. Worth a lighter week." : "is over their limit. Worth a rest or a short spell."}</span></div>`),
-    ...near.slice(0, 2).map(([r]) => `<div class="al"><i>🟡</i><span><b>${nm(r)}</b> is close to their limit this week.</span></div>`)];
+    ...near.slice(0, 2).map(([r, f]) => `<div class="al"><i>🟡</i><span><b>${nm(r)}</b> ${f === "Big week" ? `bowled ${fmt(Number(r.overs7) || 0)} overs this week. Check that's right for their age.` : "is close to their limit this week."}</span></div>`)];
   return `<div class="chero"><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.12em">THIS WEEK</div><h2>Your squad at a glance</h2>
     <div class="stats"><div class="st"><b>${all.length}</b><span>players</span></div><div class="st"><b style="color:var(--lime)">${trained}</b><span>trained</span></div><div class="st"><b style="color:${over.length ? "var(--coral)" : "var(--lime)"}">${over.length}</b><span>over limit</span></div></div>
-    ${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : all.length ? `<div class="alerts"><div class="al"><i>✅</i><span>Everyone's within their bowling limits.</span></div></div>` : ""}
+    ${alerts.length ? `<div class="alerts">${alerts.join("")}</div>` : all.length ? `<div class="alerts"><div class="al"><i>✅</i><span>${noLim ? "No big jumps in overs this week." : "Everyone's within their bowling limits."}</span></div></div>` : ""}
+    ${noLim ? `<p class="soft" style="margin:10px 0 0;font-size:13px">${noLim === all.length ? "No players have a weekly limit set yet" : `${noLim} player${noLim === 1 ? " has" : "s have"} no weekly limit set`}. They can add one in Me, then Edit profile.</p>` : ""}
     ${avg ? `<p class="soft" style="margin:10px 0 0;font-size:14px">Last sessions felt ${FEEL_E[avg]} on average.</p>` : ""}</div>`;
 }
 function coachToolsView() {
