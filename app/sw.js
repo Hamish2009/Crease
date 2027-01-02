@@ -1,5 +1,5 @@
 // Crease app offline shell: network first, fall back to the last copy. Never caches API calls.
-const C = "crease-app-v198";
+const C = "crease-app-v199";
 const SHELL = ["./", "index.html", "app.css", "store.js", "offline.js", "gym.js", "wrapped.js", "replay3d.js", "hawk.js", "pros.js", "app.js", "analyse.js", "ball.js", "../config.js", "manifest.webmanifest", "icon-192.png"];
 const LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"; // the app can't start without it
 // Also keep the exact ?v= files this page asks for, so the very next open works with no signal.

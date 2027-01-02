@@ -13,7 +13,7 @@ alter table public.site_events drop constraint if exists site_events_step_check;
 alter table public.site_events add constraint site_events_step_check
   check (step in ('features','pricing','faq','plan_click','join','paid',
                   'product_features','product_plans','product_compare','product_plan_select',
-                  'product_billing_select','product_checkout','product_start_free','product_club_enquiry','code_open'));
+                  'product_billing_select','product_checkout','product_start_free','product_club_enquiry','code_open','check_week'));
 create index if not exists site_events_created_at_idx on public.site_events (created_at);
 alter table public.site_events enable row level security;
 drop policy if exists "anyone can log a step" on public.site_events;

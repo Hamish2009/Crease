@@ -136,7 +136,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <body>
 <nav><div class="wrap">
 <a class="logo" href="#top" aria-label="Crease home"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg><span>crease<b>.</b></span></a>
-<div class="links"><a href="#how">How it works</a><a href="#features">Features</a><a href="#who">Who it's for</a><a href="#pricing">Pricing</a><a class="btn" href="product/" aria-label="Browse Crease products and plans">Products</a></div>
+<div class="links"><a href="#how">How it works</a><a href="#features">Features</a><a href="#who">Who it's for</a><a href="#pricing">Pricing</a><a class="btn" href="app/" id="nav-free">Start free</a></div>
 </div></nav>
 
 <main id="top">
@@ -145,24 +145,9 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <span class="tag" id="c-launch">⏳ Founding 20% off ends 31 January</span>
 <h1 id="c-headline">Keep your young quick on the park.</h1>
 <p class="lede" id="c-lede">Crease counts every over your kid bowls against Cricket Australia's junior guidelines, warns you before a big week, and checks their speed with just a phone.</p>
-<div class="cta"><a class="btn" href="app/" id="hero-free">Start 7-day free trial with Premium</a><a class="btn alt" href="#deal" id="hero-plans">Get Premium · A$119.20 first year</a></div>
+<div class="cta"><a class="btn" href="app/" id="hero-free">Start 7-day free trial with Premium</a><a class="btn alt" href="#pricing">See plans and prices</a></div>
 <ul class="trust"><li>Built on Cricket Australia's junior pace bowling guidelines</li><li>Just a phone. No radar gun, no setup</li><li>Videos are checked on the phone, never uploaded</li><li>Mum or dad get their own view, and coaches never see sleep or diary notes</li></ul>
-<div id="join">
-<p class="joinh" data-after="Not ready yet? Leave your email and I'll keep you posted.">Not ready yet? Leave your email and keep your 20% off.</p>
-<form id="wf" novalidate>
-<label for="em" style="position:absolute;left:-9999px">Email address</label>
-<input id="em" type="email" placeholder="you@email.com" autocomplete="email" required>
-<label for="role" style="position:absolute;left:-9999px">I am a</label>
-<select id="role"><option value="player">I'm a player</option><option value="parent">I'm a parent</option><option value="coach">I'm a coach</option><option value="club">I run a club</option></select>
-<label for="club" style="position:absolute;left:-9999px">Club (optional)</label>
-<input id="club" type="text" placeholder="Your club" autocomplete="organization" hidden>
-<button class="btn" type="submit" id="wbtn" data-after="Keep me posted">Keep my 20% off</button>
-</form>
-<div class="code" id="codebox"><button type="button" class="link" id="havecode">Have a code from a Crease player?</button></div>
-<div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> <span data-urg>Use code FOUNDING20 for 20% off your first year of Pro or Premium, until 31 January.</span></div>
-<p class="note" id="err" role="alert" style="display:none;color:var(--coral)">Please enter a valid email address.</p>
-<p class="note"><span data-after="Leave your email for Crease news and tips.">Leave your email and we'll hold your <strong>founding deal: 20% off Pro or Premium for your first year</strong>.</span> Free, no card. <span id="spots"></span></p>
-</div>
+<div id="checker" data-app="app/" data-where="home"></div>
 </div>
 
 <figure class="demo">
@@ -172,6 +157,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 </section>
 
 <div class="strip"><div class="wrap"><span>Overs vs CA guidelines</span><span>Injury warnings</span><span>Speed from video</span><span>Parent view</span><span>Coach squads</span></div></div>
+
+<section class="wrap"><div class="founder"><p class="fq">"I'm Hamish, a 17-year-old fast bowler from Brisbane. I've had rotator cuff, knee and ankle injuries. I built Crease so young quicks and their parents can see how much they're really bowling."</p><p class="fn">Hamish, founder of Crease</p></div></section>
 
 <section class="band" id="why"><div class="wrap">
 <h2 class="h2">Fast bowling is the hardest job on the field.</h2>
@@ -207,7 +194,6 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <div class="f"><h3>Private by design</h3><p>Videos are checked on the phone and never uploaded. Coaches see overs and load, never sleep, check-ins or diary notes.</p></div>
 <div class="f"><h3>No fiddly setup</h3><p>No radar gun, no tripod rig, no sensors. If you've got a phone, you've got Crease.</p></div>
 </div>
-<div class="founder"><p class="fq">"I'm Hamish, a 17-year-old fast bowler from Brisbane. I've had rotator cuff, knee and ankle injuries. I built Crease so young quicks and their parents can see how much they're really bowling."</p><p class="fn">Hamish, founder of Crease</p></div>
 </div></section>
 
 <section class="band pr" id="pricing"><div class="wrap">
@@ -232,6 +218,25 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <h2 class="h2" style="margin-bottom:24px">Questions</h2>
 <div id="fq"></div>
 </div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap" style="max-width:900px">
+<div id="join">
+<p class="joinh" data-after="Not ready yet? Leave your email and I'll keep you posted.">Not ready yet? Leave your email and keep your 20% off.</p>
+<form id="wf" novalidate>
+<label for="em" style="position:absolute;left:-9999px">Email address</label>
+<input id="em" type="email" placeholder="you@email.com" autocomplete="email" required>
+<label for="role" style="position:absolute;left:-9999px">I am a</label>
+<select id="role"><option value="player">I'm a player</option><option value="parent">I'm a parent</option><option value="coach">I'm a coach</option><option value="club">I run a club</option></select>
+<label for="club" style="position:absolute;left:-9999px">Club (optional)</label>
+<input id="club" type="text" placeholder="Your club" autocomplete="organization" hidden>
+<button class="btn" type="submit" id="wbtn" data-after="Keep me posted">Keep my 20% off</button>
+</form>
+<div class="code" id="codebox"><button type="button" class="link" id="havecode">Have a code from a Crease player?</button></div>
+<div class="ok" id="ok" role="status"><strong style="color:var(--lime)">You're on the list.</strong> <span data-urg>Use code FOUNDING20 for 20% off your first year of Pro or Premium, until 31 January.</span></div>
+<p class="note" id="err" role="alert" style="display:none;color:var(--coral)">Please enter a valid email address.</p>
+<p class="note"><span data-after="Leave your email for Crease news and tips.">Leave your email and we'll hold your <strong>founding deal: 20% off Pro or Premium for your first year</strong>.</span> Free, no card. <span id="spots"></span></p>
+</div>
+</div></section>
 </main>
 
 <footer><div class="wrap"><span><strong style="color:var(--ink)">crease.</strong> Made in Brisbane.</span><span>Contact: <a id="c-email" href="mailto:hello@crease.app">hello@crease.app</a> · <a href="ambassador/" style="color:var(--mut)">Ambassadors</a> · <a href="privacy.html" style="color:var(--mut)">Privacy</a> · <a href="terms.html" style="color:var(--mut)">Terms</a> · <a href="#" id="adchoices" style="color:var(--mut)">Ad choices</a> · <a href="admin.html" style="color:var(--mut)">Admin</a></span></div></footer>
@@ -239,6 +244,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="data.js?v=12"></script>
+<script src="checker.js?v=1"></script>
 <script>
 function DEAL_ON(){return Date.now()<Date.parse('2027-01-31T23:59:59+10:00')}
 {
@@ -298,7 +304,7 @@ const d=Math.floor(left/864e5),h=Math.floor(left/36e5)%24,m=Math.floor(left/6e4)
 if(tick())setInterval(tick,30000)})();
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#deal-buy');if(a)st('plan_click','Premium yearly (deal)')});
 const upd=()=>{const sk=document.getElementById('sticky'),hero=document.querySelector('.hero'),pr=document.getElementById('pricing'),ab=document.getElementById('adbar');if(!sk||!hero||!pr)return;const h=hero.getBoundingClientRect().bottom<0,r=pr.getBoundingClientRect(),inPr=r.top<innerHeight&&r.bottom>0;sk.classList.toggle('show',h&&!inPr&&(!ab||ab.hidden))};addEventListener('scroll',upd,{passive:true});setInterval(upd,1500);
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href="app/"]');if(a&&a.id==='hero-free')st('join','start_free')})})();Crease.getContent().then(render).catch(()=>{});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href="app/"]');if(a)st('join','start_free_'+(a.id||'page'))})})();Crease.getContent().then(render).catch(()=>{});
 Crease.waitlistCount().then(n=>{const c=document.querySelector('.c-limit');const lim=Number(c&&c.textContent)||500;const left=Math.max(0,lim-n);document.getElementById('spots').textContent=n>=20?n+' players already on the list.':''}).catch(()=>{});}
 const wf=document.getElementById('wf'),em=document.getElementById('em'),ok=document.getElementById('ok'),er=document.getElementById('err');
 const wb=document.getElementById('wbtn');
@@ -324,7 +330,7 @@ const rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').match
 if(!rm&&kv)setInterval(()=>{n=(n+1)%SP.length;if(n===0)best=0;const v=SP[n],isPb=v>best;best=Math.max(best,v);kv.textContent=v;kb.textContent=n+1;pb.style.display=isPb&&n>0?'block':'none';kmh.classList.remove('anim');void kmh.offsetWidth;kmh.classList.add('anim')},2200);
 }
 </script>
-<a id="sticky" href="#deal" aria-label="Get Premium"><span id="sk-t">Founding price ends 31 Jan</span><span>Get Premium</span></a>
+<a id="sticky" href="app/"><span>7 days free, no card</span><span>Start free trial</span></a>
 <section id="adbar" aria-label="Ad choices" hidden>
 <p><strong>Can we use Meta and TikTok Pixels to measure our ads?</strong> They use cookies that share your visit with Meta and TikTok. 18+ only. <a href="privacy.html">Privacy</a></p>
 <div><button type="button" class="btn" id="adno">No thanks</button><button type="button" class="btn" id="adyes">I'm 18+, OK</button></div>
@@ -357,7 +363,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('a[h
 document.getElementById('adyes').onclick=()=>{save('yes');bar.hidden=true;start()};
 document.getElementById('adno').onclick=()=>{save('no');bar.hidden=true;stop()};
 document.getElementById('adchoices').onclick=e=>{e.preventDefault();bar.hidden=false;document.getElementById('adno').focus()};
-const c=read();if(c==='yes')start();else if(c!=='no')bar.hidden=false;
+const c=read();if(c==='yes')start();else if(c!=='no')creaseAskLater(()=>{if(!read())bar.hidden=false});
 })();
 </script>
 </body>

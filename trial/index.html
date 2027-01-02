@@ -60,9 +60,10 @@ footer{padding-top:26px;padding-bottom:40px;color:var(--mut);font-size:14px;bord
 <a class="btn" href="../app/" data-trial="top">Start 7-day free trial with Premium</a>
 <p class="sure">No card needed. Nothing to cancel. Parents can set it up for their child.</p>
 </div>
-<figure class="week"><div class="risk"><span>Injury risk today</span><b>High</b><p>18 overs this week, over your limit of 16, and 1.5&times; your usual week. Take a lighter day or two.</p></div>
-<h2>Overs, week by week</h2><ul class="bars" aria-label="Example: 9, 9, 12, then 18 overs this week"><li><b>9</b><i style="height:55px"></i><span>Week 1</span></li><li><b>9</b><i style="height:55px"></i><span>Week 2</span></li><li><b>12</b><i style="height:73px"></i><span>Week 3</span></li><li class=big><b>18</b><i style="height:110px"></i><span>This week</span></li></ul><figcaption>An example week in Crease. A guide only, not medical advice.</figcaption></figure>
+<div id="checker" data-app="../app/" data-where="trial"></div>
 </div>
+<section class="b speed"><div><h2>See a big week coming</h2><p>Nets, school, club and rep all add up. Crease keeps the count and tells you when a week is getting too big.</p></div><figure class="week"><div class="risk"><span>Injury risk today</span><b>High</b><p>18 overs this week, over your limit of 16, and 1.5&times; your usual week. Take a lighter day or two.</p></div>
+<h2>Overs, week by week</h2><ul class="bars" aria-label="Example: 9, 9, 12, then 18 overs this week"><li><b>9</b><i style="height:55px"></i><span>Week 1</span></li><li><b>9</b><i style="height:55px"></i><span>Week 2</span></li><li><b>12</b><i style="height:73px"></i><span>Week 3</span></li><li class=big><b>18</b><i style="height:110px"></i><span>This week</span></li></ul><figcaption>An example week in Crease. A guide only, not medical advice.</figcaption></figure></section>
 <section class="b"><h2>Everything in Premium, free for 7 days</h2>
 <ul class="get">
 <li><b>Overs and injury warnings</b><span>Nets, school, club and rep, checked against Cricket Australia's junior guidelines.</span></li>
@@ -77,6 +78,7 @@ footer{padding-top:26px;padding-bottom:40px;color:var(--mut);font-size:14px;bord
 <li><b>For 7 days</b><span>Log overs, film a few balls and see what a normal week looks like.</span></li>
 <li><b>After that</b><span>You move to the Free plan and keep your diary, overs count and warnings. Upgrade only if you want to.</span></li>
 </ol></section>
+<section class="b"><p style="font-size:22px;font-weight:700;line-height:1.4;max-width:32em">"I'm Hamish, a 17-year-old fast bowler from Brisbane. I've had rotator cuff, knee and ankle injuries. I built Crease so young quicks and their parents can see how much they're really bowling."</p><p style="color:var(--mut);margin-top:10px">Hamish, founder of Crease</p></section>
 <div class="end"><h2>Ready for the next nets session?</h2><a class="btn" href="../app/" data-trial="bottom">Start 7-day free trial with Premium</a><p class="sure">Under 18? Ask a parent or guardian first.</p></div>
 </main>
 <footer><a href="../">Home</a><a href="../product/">Plans and prices</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="#" id="adchoices">Ad choices</a></footer>
@@ -87,6 +89,7 @@ footer{padding-top:26px;padding-bottom:40px;color:var(--mut);font-size:14px;bord
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../config.js"></script>
 <script src="../data.js?v=12"></script>
+<script src="../checker.js?v=1"></script>
 <script>
 // Ad pixels: load only after an adult visitor accepts. The app loads no pixel: it reports one sign-up (adSignup in app/app.js).
 (function(){
@@ -115,7 +118,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('a[h
 document.getElementById('adyes').onclick=()=>{save('yes');bar.hidden=true;start()};
 document.getElementById('adno').onclick=()=>{save('no');bar.hidden=true;stop()};
 document.getElementById('adchoices').onclick=e=>{e.preventDefault();bar.hidden=false;document.getElementById('adno').focus()};
-const c=read();if(c==='yes')start();else if(c!=='no')bar.hidden=false;
+const c=read();if(c==='yes')start();else if(c!=='no')creaseAskLater(()=>{if(!read())bar.hidden=false});
 })();
 </script>
 <script>
