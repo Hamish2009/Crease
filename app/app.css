@@ -72,11 +72,13 @@ textarea{padding:12px 14px;resize:vertical;min-height:80px}
 .bars .b{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%}
 .bars i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:var(--sky);min-height:3px}
 .bars span{font-size:11px;color:var(--mut)}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(0,0,0,.92);backdrop-filter:blur(12px);border-top:1px solid #151a18;padding:8px 6px calc(8px + var(--safe-b));display:flex;justify-content:center;z-index:5}
-nav.tabs .in{display:grid;grid-template-columns:repeat(5,1fr);max-width:440px;width:100%;align-items:center}
-nav.tabs button{background:none;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:700;min-height:50px}
-nav.tabs button[aria-current=page]{color:var(--lime)}
-nav.tabs .plus{width:56px;height:56px;border-radius:50%;background:var(--lime);color:#000;justify-self:center;font-size:30px;font-weight:600;display:grid;place-items:center;gap:0}
+/* Bottom bar: floats above the page and never hides. The page fades out behind it. */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;padding:22px 12px max(10px,calc(var(--safe-b) - 10px));display:flex;justify-content:center;z-index:5;transform:translateZ(0);pointer-events:none;background:linear-gradient(transparent,rgba(0,0,0,.9) 60%)}
+nav.tabs .in{pointer-events:auto;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;max-width:440px;width:100%;align-items:center;padding:5px;border-radius:32px;background:#151B18;border:1px solid #2A332F;box-shadow:0 14px 36px #000c}
+nav.tabs button{background:none;border:0;border-radius:27px;color:#9AA59F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;min-height:54px;padding:0;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .15s}
+nav.tabs button:active{transform:scale(.93)}nav.tabs button svg{display:block}
+nav.tabs button[aria-current=page]{color:#fff;font-weight:700;background:#29322E}nav.tabs [aria-current=page] svg{stroke-width:2.6}nav.tabs [aria-current=page] .f{fill:currentColor}nav.tabs [aria-current=page] .k{stroke:#29322E}
+nav.tabs .plus{width:48px;height:48px;min-height:0;border-radius:50%;background:var(--lime);color:#000;justify-self:center;position:relative}nav.tabs .plus::after{content:"";position:absolute;inset:-4px -8px}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10;display:flex;align-items:flex-end;justify-content:center}
 .sheet-card{background:#0C100E;border:1px solid #1C2320;border-radius:28px 28px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:20px 18px calc(24px + var(--safe-b))}
 .sheet-card h2{font-size:22px;margin-bottom:16px}
@@ -299,7 +301,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .wrap .top>h1::after{content:"";position:absolute;left:0;bottom:0;width:120px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--lime),transparent)}
 /* three stumps beside section titles */
 .daytitle::before{content:"";display:inline-block;width:10px;height:12px;margin-right:8px;vertical-align:-1px;background:repeating-linear-gradient(90deg,var(--lime) 0 2px,transparent 2px 4px)}
-nav.tabs .plus{box-shadow:0 6px 22px rgba(200,240,49,.28)}
 /* your week as an over: filled for a day done, a dot for a day off */
 .sk-week{gap:6px}
 .sk-week i{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,#8d9892 0 1.5px,transparent 2px) var(--s2)}

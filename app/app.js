@@ -164,15 +164,15 @@ function render() {
   const body = { home, diary, load: loadView, gym: gymView, match: matchView, me, tools: coachToolsView }[S.tab]();
   root.innerHTML = `<div class="wrap">${Store.live ? "" : '<div class="demo"><b>Demo mode.</b> Data is saved in this browser only.</div>'}<div id="offbar">${offlineBar()}</div>${installGuide()}${body}</div>
   <nav class="tabs" aria-label="Main"><div class="in">${isCoach ? `
-    ${tabBtn("home", "Squads", '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6.1 4.6 1.8 5.3 4.4"/>')}
-    <button class="plus" data-act="coachplus" aria-label="Log overs for a player">+</button>
-    ${tabBtn("tools", "Tools", '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/>')}
-    ${tabBtn("me", "Me", '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.4 4.1-6.5 8-6.5s7 2.1 8 6.5"/>')}` : `
-    ${tabBtn("home", "Home", '<path d="M3 11l9-8 9 8v10H3z"/>')}
-    ${tabBtn("load", "Stats", '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', S.tab === "diary")}
-    <button class="plus" data-act="log" aria-label="Log a session">+</button>
-    ${tabBtn("match", "Match", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>')}
-    ${tabBtn("gym", "Gym", '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>')}`}
+    ${tabBtn("home", "Squads", '<circle class="f" cx="9" cy="8" r="3.5"/><path class="f" d="M3 19.5c.5-3.3 2.8-5 6-5s5.5 1.7 6 5z"/><path d="M15.5 5a3.2 3.2 0 0 1 0 6.2M18 14.8c1.7.7 2.7 2.3 3 4.7"/>')}
+    <button class="plus" data-act="coachplus" aria-label="Log overs for a player"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+    ${tabBtn("tools", "Tools", '<rect class="f" x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V4.5h6v3"/><path class="k" d="M3.5 13h17"/>')}
+    ${tabBtn("me", "Me", '<circle class="f" cx="12" cy="8" r="4"/><path class="f" d="M4.5 20c.6-3.8 3.5-5.8 7.5-5.8s6.9 2 7.5 5.8z"/>')}` : `
+    ${tabBtn("home", "Home", '<path class="f" d="M4 10.8 12 4l8 6.8V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path class="k" d="M12 20v-5"/>')}
+    ${tabBtn("load", "Stats", '<path d="M3.5 17.5 9 11.5l4 4 7.5-8.5"/><path d="M15.5 7h5v5"/>', S.tab === "diary")}
+    <button class="plus" data-act="log" aria-label="Log a session"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+    ${tabBtn("match", "Match", '<path d="M6 9v11.5M12 9v11.5M18 9v11.5M5.5 5H11M13 5h5.5"/>')}
+    ${tabBtn("gym", "Gym", '<path d="M7 6v12M17 6v12M3.5 9v6M20.5 9v6M7 12h10"/>')}`}
   </div></nav>`;
   maybeShowWelcome();
   if (!S.wnTried) { S.wnTried = true; setTimeout(() => { try { maybeWhatsNew(); } catch (x) {} }, 1500); }
@@ -677,6 +677,7 @@ function home() {
   ${gameCard()}
   ${primerCard()}
   ${streakStrip()}
+  ${remindCard()}
   ${trialBanner()}
   ${roadCard()}
   ${focusCard()}
@@ -2014,7 +2015,7 @@ function gymView() {
     .ptile .pe{font-size:30px;line-height:1}.ptile b{font-size:16px;margin-top:4px}.ptile small{color:var(--mut);font-size:13px;line-height:1.3}.ptile i{font-style:normal;font-size:11px;font-weight:800;color:var(--gold);margin-top:2px}
     .ptile[aria-pressed=true]{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 12%,var(--s1))}.ptile[aria-pressed=true] b{color:var(--pc)}
     .ptile .pn{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;background:var(--pc);color:#000;font-weight:800;font-size:14px;display:grid;place-items:center}
-    .psave{position:sticky;bottom:84px;z-index:5;padding:12px 0 4px;background:linear-gradient(transparent,var(--bg) 35%)}</style>
+    .psave{position:sticky;bottom:calc(78px + max(10px,var(--safe-b) - 10px));z-index:5;padding:12px 0 4px;background:linear-gradient(transparent,var(--bg) 35%)}</style>
     <p class="soft" style="margin:0 0 14px">${S.isAdmin === false ? 'Pick one goal. <button class="link" data-act="gympremium" style="display:inline;padding:0;min-height:0">Premium</button> lets you put a few together (like Bowl faster + Fitness) and shows exactly what to beat each time.' : "Tap what you want to get better at. Pick a few and Crease blends them into one plan, with different exercises each day."}</p>
     <div class="ptiles">${Object.entries(GYM.PLANS).filter(([, p]) => !p.hidden).map(([k, p]) => { const on = draft.includes(k), n = draft.indexOf(k) + 1, em = (MP_GOALS.find(([g]) => g === k) || [k, "🏋️ "])[1].split(" ")[0];
       return `<button class="ptile" data-act="plan" data-v="${k}" aria-pressed="${on}" style="--pc:${p.color}">${on ? `<span class="pn">${draft.length > 1 ? n : "✓"}</span>` : ""}<span class="pe" aria-hidden="true">${em}</span><b>${esc(p.name)}</b><small>${esc(MP_SUB[k] || "")}</small>${p.premium ? '<i>★ ' + (onPro() ? "PRO" : "PREMIUM") + '</i>' : ""}</button>`; }).join("")}</div>
@@ -2051,16 +2052,23 @@ function gymView() {
 }
 // ---------- personalised plan (Premium) ----------
 const goalName = (k) => (MP_GOALS.find(([g]) => g === k) || [k, GYM.PLANS[k] ? GYM.PLANS[k].name : k])[1];
+// Asked on Home after the first log, not during sign-up.
+const canRemind = () => Store.live && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && Notification.permission === "default";
+function remindCard() {
+  if (!S.sessions.length || !canRemind() || pref("remindAsked", "") === "1") return "";
+  return `<div class="card"><h2 style="margin:0 0 4px">🔔 Want a daily reminder?</h2><p class="soft" style="margin:0 0 12px;font-size:14px">One a day: what's on today, and a nudge before your streak ends.</p>
+  <div style="display:flex;gap:10px"><button class="btn" data-act="remindon" style="min-height:48px;margin:0">Turn on</button><button class="btn ghost" data-act="remindno" style="min-height:48px;margin:0">No thanks</button></div></div>`;
+}
 function myPlanPromo() {
   return `<button class="card" data-act="myplan" style="display:block;width:100%;text-align:left;border:2px solid var(--gold)">
     <div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--gold)">★ ${onPro() ? "PRO" : "PREMIUM"} · MADE FOR YOU</div>
     <h2 style="margin:6px 0 4px">✨ Build my plan</h2>
-    <p class="soft" style="margin:0">Answer 5 quick questions: what you want to get better at, how many days you've got, gym or home, and anything sore. Crease builds the plan around you.</p></button>`;
+    <p class="soft" style="margin:0">Answer a few quick questions: what you want to get better at, how many days you've got, gym or home, and anything sore. Crease builds the plan around you.</p></button>`;
 }
 function myPlanCard() {
   if (S.isAdmin === false) return "";
   const m = myPlan();
-  if (!m) return `<div class="card"><h2 style="margin:0 0 4px">✨ Make it yours</h2><p class="soft" style="margin:0 0 10px;font-size:14px">5 quick questions and Crease builds your plan around your goals, your week and anything sore.</p><button class="btn ghost" style="min-height:44px" data-act="myplan">Build my plan</button></div>`;
+  if (!m) return `<div class="card"><h2 style="margin:0 0 4px">✨ Make it yours</h2><p class="soft" style="margin:0 0 10px;font-size:14px">A few quick questions and Crease builds your plan around your goals, your week and anything sore.</p><button class="btn ghost" style="min-height:44px" data-act="myplan">Build my plan</button></div>`;
   const age = Math.round((new Date(today()) - new Date(m.made)) / 864e5), due = age >= 28, sa = soreAreas();
   return `<div class="card" style="border:2px solid ${due ? "var(--lime)" : "var(--line)"}">
     <div style="font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--gold)">★ BUILT FOR YOU</div>
@@ -2080,7 +2088,7 @@ const MP_SORE = { back: "🦴", shoulder: "💪", knee: "🦵", ankle: "🦶", h
 function myPlanSheet() {
   if (S.isAdmin === false) return premiumSheet("Personalised plans are Premium: tell Crease what you want to get better at, and it builds your gym plan around you.");
   const old = myPlan() || {};
-  const st = { step: 0, goals: (old.goals || []).slice(), days: old.days || 3, where: pref("gymWhere", "gym"), sore: (old.sore || []).slice() };
+  const st = { step: 0, exp: pref("gymExp", ""), cardio: cardioLikes(), goals: (old.goals || []).slice(), days: old.days || 3, where: pref("gymWhere", "gym"), sore: (old.sore || []).slice() };
   const css = `<style>
     .mpw{display:flex;flex-direction:column;min-height:min(78vh,640px)}
     .mpbar{display:flex;gap:6px;margin:2px 0 18px}.mpbar i{flex:1;height:5px;border-radius:9px;background:var(--s2)}.mpbar i.on{background:var(--lime)}
@@ -2096,9 +2104,9 @@ function myPlanSheet() {
     .mpnav .btn{flex:1}.mpnav .ghost{flex:0 0 auto;width:auto;padding:0 20px}
     .mpsum{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:4px 16px}.mpsum div{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.mpsum div:last-child{border:0}.mpsum span{color:var(--mut)}.mpsum b{text-align:right}
   </style>`;
-  const steps = ["goals", ...(st.goals.length > 1 ? ["top"] : []), "days", "where", "sore", "sum"];
+  const steps = ["goals", ...(st.goals.length > 1 ? ["top"] : []), "exp", "days", "where", "cardio", "sore", "sum"];
   const draw = () => {
-    const steps = ["goals", ...(st.goals.length > 1 ? ["top"] : []), "days", "where", "sore", "sum"];
+    const steps = ["goals", ...(st.goals.length > 1 ? ["top"] : []), "exp", "days", "where", "cardio", "sore", "sum"];
     if (st.step >= steps.length) st.step = steps.length - 1;
     const k = steps[st.step], qn = steps.length - 1;
     let body = "", can = true;
@@ -2109,6 +2117,13 @@ function myPlanSheet() {
     } else if (k === "top") {
       body = `<p class="mpk">STEP ${st.step + 1} OF ${qn}</p><h2 class="mpq">Which one matters most?</h2><p class="mps">Your main goal comes up most often in your week.</p>
       <div class="mpg one">${st.goals.map((g, i) => { const [e, ...w] = goalName(g).split(" "); return `<button type="button" class="mpt row" data-mpt="${g}" aria-pressed="${i === 0}"><span class="e" aria-hidden="true">${e}</span><span style="flex:1"><b>${esc(w.join(" "))}</b><br><small>${esc(MP_SUB[g])}</small></span>${i === 0 ? '<span class="n" style="position:static">MAIN</span>' : ""}</button>`; }).join("")}</div>`;
+    } else if (k === "exp") {
+      can = !!st.exp;
+      body = `<p class="mpk">STEP ${st.step + 1} OF ${qn}</p><h2 class="mpq">Been to the gym before?</h2><p class="mps">So your plan starts with the right number of days.</p>
+      <div class="mpg one">${[["new", "🌱", "Never, or hardly", "Start with 2 days a week"], ["some", "🙂", "A few times", "I know the basics"], ["reg", "💪", "I train regularly", "Squats, deadlifts, the lot"]].map(([v, e, t, d]) => `<button type="button" class="mpt row" data-mpx="${v}" aria-pressed="${st.exp === v}"><span class="e" aria-hidden="true">${e}</span><span><b>${t}</b><br><small>${d}</small></span></button>`).join("")}</div>`;
+    } else if (k === "cardio") {
+      body = `<p class="mpk">STEP ${st.step + 1} OF ${qn}</p><h2 class="mpq">What cardio do you enjoy?</h2><p class="mps">Pick any, or none. Your fitness days use what you like.</p>
+      <div class="mpg">${CARDIO.map(([v, e, t, d]) => `<button type="button" class="mpt" data-mpc="${v}" aria-pressed="${st.cardio.includes(v)}"><span class="e" aria-hidden="true">${e}</span><b>${t}</b>${d ? `<small>${d}</small>` : ""}</button>`).join("")}</div>`;
     } else if (k === "days") {
       body = `<p class="mpk">STEP ${st.step + 1} OF ${qn}</p><h2 class="mpq">How many gym days a week?</h2><p class="mps">On top of cricket. Be honest, you can change it at your check-in.</p>
       <div class="mpg one">${[1, 2, 3, 4].map((n) => `<button type="button" class="mpt row" data-mpd="${n}" aria-pressed="${st.days === n}"><span class="big">${n}</span><span><b>${MP_DAYS[n][0]}</b><br><small>${MP_DAYS[n][1]}</small></span></button>`).join("")}</div>`;
@@ -2131,10 +2146,12 @@ function myPlanSheet() {
     openSheet(`${css}<div class="mpw"><div class="sheet-head" style="margin-bottom:8px"><h2 id="sheet-title" style="font-size:17px;color:var(--mut)">Build my plan</h2><button class="close" data-close aria-label="Close">×</button></div>
     <div class="mpbar" aria-hidden="true">${steps.map((_, i) => `<i class="${i <= st.step ? "on" : ""}"></i>`).join("")}</div>
     ${body}
-    <div class="mpnav">${st.step ? '<button class="btn ghost" id="mpback">Back</button>' : ""}<button class="btn" id="mpnext" ${can ? "" : "disabled"}>${k === "sum" ? "✨ Build my plan" : k === "goals" && !can ? "Pick a goal" : "Next"}</button></div></div>`);
+    <div class="mpnav">${st.step ? '<button class="btn ghost" id="mpback">Back</button>' : ""}<button class="btn" id="mpnext" ${can ? "" : "disabled"}>${k === "sum" ? "✨ Build my plan" : k === "goals" && !can ? "Pick a goal" : k === "exp" && !can ? "Pick one" : "Next"}</button></div></div>`);
     const sb = $("sheet-body");
     sb.querySelectorAll("[data-mpg]").forEach((b) => (b.onclick = () => { const g = b.dataset.mpg; if (st.goals.includes(g)) st.goals = st.goals.filter((x) => x !== g); else if (st.goals.length < 3) st.goals.push(g); else return toast("Up to 3. Untick one first."); draw(); }));
     sb.querySelectorAll("[data-mpt]").forEach((b) => (b.onclick = () => { const g = b.dataset.mpt; st.goals = [g].concat(st.goals.filter((x) => x !== g)); draw(); }));
+    sb.querySelectorAll("[data-mpx]").forEach((b) => (b.onclick = () => { st.exp = b.dataset.mpx; if (!old.days) st.days = st.exp === "new" ? 2 : 3; draw(); }));
+    sb.querySelectorAll("[data-mpc]").forEach((b) => (b.onclick = () => { const c = b.dataset.mpc; st.cardio = st.cardio.includes(c) ? st.cardio.filter((x) => x !== c) : st.cardio.concat(c); draw(); }));
     sb.querySelectorAll("[data-mpd]").forEach((b) => (b.onclick = () => { st.days = +b.dataset.mpd; draw(); }));
     sb.querySelectorAll("[data-mpw]").forEach((b) => (b.onclick = () => { st.where = b.dataset.mpw; draw(); }));
     sb.querySelectorAll("[data-mps]").forEach((b) => (b.onclick = () => { const a = b.dataset.mps; st.sore = a === "none" ? [] : st.sore.includes(a) ? st.sore.filter((x) => x !== a) : st.sore.concat(a); draw(); }));
@@ -2142,7 +2159,7 @@ function myPlanSheet() {
     $("mpnext").onclick = async () => {
       if (k !== "sum") { st.step++; draw(); return; }
       const goals = st.goals.slice(), top = goals[0];
-      setPref("gymWhere", st.where);
+      setPref("gymWhere", st.where); setPref("gymExp", st.exp); setPref("cardioLikes", st.cardio.join(","));
       setPref("myplan", JSON.stringify({ goals, top, days: st.days, sore: st.sore, made: today(), start: today() }));
       closeSheet(); await savePlans(goals); toast("Your plan's ready. " + goalName(top).replace(/^\S+\s/, "") + " comes up most.");
     };
@@ -5145,6 +5162,8 @@ document.addEventListener("click", async (e) => {
     render();
   }
   else if (a === "chase") { if (S.profile.role !== "coach" && needsPremium()) premiumSheet("Nets chase is part of Premium: set a target, set the field and play a real finish."); else chaseSheet(); }
+  else if (a === "remindno") { setPref("remindAsked", "1"); render(); }
+  else if (a === "remindon") { t.disabled = true; turnOnReminders().then(() => { setPref("remindAsked", "1"); render(); toast("Reminders on"); }).catch((x) => { t.disabled = false; toast(x.message || "Couldn't turn reminders on. Try again in Me."); if (!canRemind()) render(); }); }
   else if (a === "myplan") myPlanSheet();
   else if (a === "mpcheck") myPlanCheck(t.dataset.v);
   else if (a === "saveplans") { if ((S.planDraft || []).length) await savePlans(S.planDraft); }
@@ -5389,21 +5408,10 @@ const CARDIO_SESSIONS = {
   team: { prep: ["A full game or training of touch, footy, basketball or soccer", "40 to 60 minutes"], pre: ["A game of touch or basketball", "Lots of short sprints: perfect for bowlers"], comp: ["Keep it social and short, 30 minutes", "Skip it the day before a cricket game"], trans: ["Play whatever you love"] },
   row: { prep: ["5 minutes easy", "8 × 1 minute hard, 1 minute easy", "5 minutes easy"], pre: ["10 × 30 seconds flat out, 30 seconds easy"], comp: ["15 to 20 minutes easy"], trans: ["Optional, or play another sport"] },
 };
-// Turns the onboarding answers into a personalised plan: main goal first, extra work they enjoy,
-// fewer days for gym beginners, bodyweight-only if that's what they like.
-async function buildProfilePlan(st) {
-  const goals = [st.goal];
-  if (st.like.includes("jumps") && !goals.includes("power")) goals.push("power");
-  if (st.like.includes("weights") && st.goal !== "faster" && !goals.includes("faster") && goals.length < 3) goals.push("faster");
-  const days = st.exp === "new" ? 2 : 3;
-  if (st.like.length === 1 && st.like[0] === "body") setPref("gymWhere", "home");
-  setPref("myplan", JSON.stringify({ goals, top: goals[0], days, sore: [], made: today(), start: today(), fromProfile: 1 }));
-  try { if (S.user) { await Store.setPlan(S.user.id, goals.join(",")); S.profile = { ...S.profile, gym_plan: goals.join(",") }; } } catch (x) {}
-}
 function welcomeSheet() {
   const coach = S.profile.role === "coach", first = esc(String(S.profile.name || "").split(" ")[0] || "mate");
   const pushOK = Store.live && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && Notification.permission !== "denied";
-  const st = { age: pref("caAge", ""), lvl: pref("cricketLevel", ""), exp: pref("gymExp", ""), cardio: (pref("cardioLikes", "") || "").split(",").filter(Boolean), goal: "", like: (pref("gymLikes", "") || "").split(",").filter(Boolean) };
+  const st = { age: pref("caAge", ""), lvl: pref("cricketLevel", "") };
   const tile = (attr, v, e, t, d, on) => `<button type="button" class="chip" ${attr}="${v}" aria-pressed="${on}" style="display:flex;align-items:center;gap:12px;text-align:left;min-height:64px;width:100%;margin:0 0 8px;padding:10px 14px"><span style="font-size:28px" aria-hidden="true">${e}</span><span><b style="display:block;font-size:17px">${t}</b>${d ? `<span class="td" style="font-size:13px;color:var(--soft);font-weight:500">${d}</span>` : ""}</span></button>`;
   const q = (h, sub) => `<p class="mpk"></p><h2 class="mpq">${h}</h2>${sub ? `<p class="mps">${sub}</p>` : ""}`;
   const row = (e, t, d) => `<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:52px;height:52px;border-radius:16px;background:var(--s1);display:grid;place-items:center;font-size:26px" aria-hidden="true">${e}</span><div><b style="font-size:17px">${t}</b><p class="soft" style="margin:2px 0 0;font-size:14px">${d}</p></div></div>`;
@@ -5413,56 +5421,49 @@ function welcomeSheet() {
   const how = (list) => list.map((t, i) => `<div style="display:flex;gap:14px;align-items:center;padding:14px;border-radius:18px;background:var(--s1);margin-bottom:10px"><b style="flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--lime);color:#000;font-size:16px">${i + 1}</b><span style="font-size:16px;line-height:1.35">${t}</span></div>`).join("");
   const hasSquad = coach && (S.squads || []).length > 0;
   const steps = [
-    { key: "hi", html: q(`Welcome to Crease, ${first} 👋`, coach ? "Here's what Crease does for your squad." : "Here's how Crease works. It takes a minute to set up.") +
-      (coach ? row("👥", "Make a squad", "Send one link to your group chat and players are in.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("✍️", "Log overs for them", "Put in what they bowled. It counts in their load.") + row("📣", "Message your players", "One message reaches the whole squad.") + row("🔒", "Their private stuff stays private", "You see overs and load. Never their sleep, check-ins or diary.")
-             : row("📝", "Log every session", "Nets, games and gym. Takes 10 seconds.") + row("🔢", "Crease counts your overs", "Against Cricket Australia's junior guidelines.") + row("⚠️", "Get warned before a big week", "So you stay on the park.")) },
     ...(coach ? [
+      { key: "hi", html: q(`Welcome to Crease, ${first} 👋`, "Here's what Crease does for your squad.") + row("👥", "Make a squad", "Send one link to your group chat and players are in.") + row("📊", "See every kid's bowling load", "Know who's done too much before you pick your team.") + row("✍️", "Log overs for them", "Put in what they bowled. It counts in their load.") + row("📣", "Message your players", "One message reaches the whole squad.") + row("🔒", "Their private stuff stays private", "You see overs and load. Never their sleep, check-ins or diary.") },
       { key: "csquad", html: q("Get your players in", "You do this once for each squad.") + how(["On Squads, tap <b>New squad</b> and give it a name.", "Tap <b>Invite players with a link</b> and send it to your group chat.", "Players tap the link and sign up. They show up in your squad."]) },
       { key: "covers", html: q("Add overs to a player's bowling load", "Do it after each session. It takes a few seconds per bowler.") + how(["Tap <b>+</b> at the bottom, or <b>+ Overs</b> next to a player.", "Pick the player, then Nets or Match, and the day.", "Set how many overs they bowled in that session and tap <b>Save</b>."]) + `<p class="muted" style="margin:10px 0 0;font-size:14px">If they've already logged overs for that day, Crease checks with you first so nothing counts twice.</p>` },
       { key: "cmsg", html: q("Message your players", "For training changes, reminders and well dones.") + how(["On Squads, find the message box in your squad.", "Type your message and tap <b>Send to squad</b>.", "Everyone in the squad sees it on their home page."]) + `<p class="muted" style="margin:10px 0 0;font-size:14px">Messages go to the whole squad, never to one player. Parents with their child's link see them too.</p>` },
-    ] : [{ key: "age", html: q(par ? "How old are they?" : "How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
+    ] : [
+      { key: "age", html: q(par ? `How old is ${first}?` : `Welcome, ${first} 👋 How old are you?`, "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when overs jump up fast.") +
       `<div class="chips tiles">${AGE_PICKS.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` },
       { key: "level", html: q(par ? "What level do they play?" : "What level do you play?", "So your skills sessions are the right difficulty.") + LEVELS.map(([k, e, t, d]) => tile("data-oblvl", k, e, t, d, pref("cricketLevel", "") === k)).join("") },
-      { key: "season", html: q(par ? "Are they playing at the moment?" : "Are you playing at the moment?", "Your gym plan starts in the right part of the season.") + seasonTiles() },
-      // Training profile: Crease builds the gym plan from these answers.
-      { key: "exp", html: `<style>.chip[aria-pressed="true"] .td{color:rgba(0,0,0,.68)!important}</style>` + q("Have you been to the gym before?", "So your plan starts at the right level.") + tile("data-obexp", "new", "🌱", "Never, or hardly", "We'll start simple and teach every move", st.exp === "new") + tile("data-obexp", "some", "🙂", "A few times", "I know the basics", st.exp === "some") + tile("data-obexp", "reg", "💪", "I train regularly", "Squats, deadlifts, the lot", st.exp === "reg") },
-      { key: "cardio", html: q("What cardio do you enjoy?", "Pick any. Your fitness days use what you like, so training stays fun.") + CARDIO.map(([k, e, t, d]) => tile("data-obcar", k, e, t, d, st.cardio.includes(k))).join("") },
-      { key: "goal", html: q("What's your biggest goal?", "This comes up most in your plan.") + MP_GOALS.map(([g, l]) => { const [e, ...w2] = l.split(" "); return tile("data-obgoal", g, e, w2.join(" "), "", st.goal === g); }).join("") },
-      { key: "like", html: q("What gym training do you enjoy?", "Pick any. We'll build more of it in.") + tile("data-oblike", "weights", "🏋️", "Weights", "Squats, deadlifts, presses", st.like.includes("weights")) + tile("data-oblike", "body", "🤸", "Bodyweight", "Push-ups, lunges, core. No gym needed", st.like.includes("body")) + tile("data-oblike", "jumps", "🦘", "Jumps and sprints", "Fast and explosive", st.like.includes("jumps")) + tile("data-oblike", "mix", "🔀", "A bit of everything", "", st.like.includes("mix")) },
-      { key: "dream", html: q("What's your big cricket goal?", "Write it your way. Crease builds your next 8 weeks around it.") +
-        `<input id="obdream" maxlength="80" placeholder="e.g. Take my first 5-for" style="width:100%;margin-bottom:10px"><label class="f" id="obmatchl" style="margin:0 0 12px">When's your first game? (optional)<input id="obmatch" type="date" min="${today()}"></label><div class="chips">${ROAD_PICKS.map((g) => `<button type="button" class="chip" data-obdream="${esc(g)}">${esc(g)}</button>`).join("")}</div>` },
-      { key: "road", html: `<div id="obroad"></div>` },
+      { key: "season", html: q(par ? "Are they playing at the moment?" : "Are you playing at the moment?", "So Crease asks about games at the right time.") + seasonTiles() },
+      // Everything else is asked where it's used: gym questions in Build my plan, the big goal on Home, reminders after the first log.
+      { key: "go", html: q("You're all set 🎉", "Your first 7 days of Premium are free, so everything is unlocked.") +
+        (isStandalone() ? "" : `<p style="margin:0 0 10px;font-weight:700">Put Crease on ${hs.who === "computer" ? "your phone" : "your home screen"} so it's easy to find:</p><div id="obinst"></div>${hs.html}`) +
+        `<button type="button" class="link" id="obtour" style="display:block;margin:6px auto 0;min-height:44px">Show me around first</button>` },
     ]),
-    { key: "home", html: q("Put Crease on your home screen", `Then it opens like a normal app${coach ? "" : " and can send you reminders"}. Here's how on ${hs.who === "computer" ? "your phone" : "your " + hs.who}:`) +
+    ...(coach ? [
+    { key: "home", html: q("Put Crease on your home screen", `Then it opens like a normal app. Here's how on ${hs.who === "computer" ? "your phone" : "your " + hs.who}:`) +
       `<div id="obinst"></div>` + hs.html + `<p class="muted" style="margin:10px 0 0;font-size:14px">Done it, or want to do it later? Tap Next.</p>` },
-    ...(pushOK ? [{ key: "notif", html: q("Turn on reminders?", coach ? "Get a heads-up when players log sessions and when a kid's near their limit." : "One a day: what's on today, and a nudge before your streak ends. Nothing spammy.") +
+    ...(pushOK ? [{ key: "notif", html: q("Turn on reminders?", "Get a heads-up when players log sessions and when a kid's near their limit.") +
       `<div style="text-align:center;font-size:64px;margin:10px 0 18px" aria-hidden="true">🔔</div><button class="btn" id="obnotif" style="min-height:58px">Turn on reminders</button><p class="err" id="obnerr" role="alert"></p>` }] : []),
-    { key: "go", html: q("You're all set 🎉", coach ? (hasSquad ? "You can open this guide again any time from Tools." : "Start by making your squad. Then send its join link to your team chat.") : "Your first 7 days of Premium are free, so everything is unlocked. Now a quick look around the app. It takes 30 seconds, and you can skip it.") +
-      `<div style="text-align:center;font-size:72px;margin:20px 0" aria-hidden="true">${coach ? "👥" : "🏏"}</div>` },
+    { key: "go", html: q("You're all set 🎉", hasSquad ? "You can open this guide again any time from Tools." : "Start by making your squad. Then send its join link to your team chat.") +
+      `<div style="text-align:center;font-size:72px;margin:20px 0" aria-hidden="true">👥</div>` },
+    ] : []),
   ];
-  openSheet(wizHTML("Getting started", steps, `<button class="btn" id="obgo" data-wzsave hidden>${coach ? (hasSquad ? "Done" : "Create my first squad") : "Show me around 👀"}</button>`));
+  openSheet(wizHTML("Getting started", steps, `<button class="btn" id="obgo" data-wzsave hidden>${coach ? (hasSquad ? "Done" : "Create my first squad") : par ? "Log their last net or game" : "Log my last net or game"}</button>`));
   if (installEvt && $("obinst")) {
     $("obinst").innerHTML = `<button class="btn" id="obinstall" style="min-height:58px;margin-bottom:14px">📲 Add to home screen</button>`;
     $("obinstall").onclick = async () => { try { installEvt.prompt(); const r = await installEvt.userChoice; if (r && r.outcome === "accepted") { toast("Crease is on your home screen"); installEvt = null; w.next(); } } catch (x) {} };
   }
   const pickOne = (attr, key, prefKey, after) => document.querySelectorAll(`[${attr}]`).forEach((b) => (b.onclick = () => { st[key] = b.getAttribute(attr); if (prefKey) setPref(prefKey, st[key]); document.querySelectorAll(`[${attr}]`).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); if (after) after(); setTimeout(() => w.next(), 200); }));
-  const pickMany = (attr, key, prefKey) => document.querySelectorAll(`[${attr}]`).forEach((b) => (b.onclick = () => { const v = b.getAttribute(attr); st[key] = st[key].includes(v) ? st[key].filter((x) => x !== v) : [...st[key], v]; setPref(prefKey, st[key].join(",")); b.setAttribute("aria-pressed", String(st[key].includes(v))); }));
-  pickOne("data-oblvl", "lvl", "cricketLevel"); pickOne("data-obexp", "exp", "gymExp"); pickMany("data-obcar", "cardio", "cardioLikes"); pickMany("data-oblike", "like", "gymLikes");
-  document.querySelectorAll("[data-oblike]").forEach((b) => b.addEventListener("click", () => { if (st.goal) buildProfilePlan(st); }));
-  pickOne("data-obgoal", "goal", null, () => buildProfilePlan(st));
+  pickOne("data-oblvl", "lvl", "cricketLevel");
   document.querySelectorAll("[data-obage]").forEach((b) => (b.onclick = () => { st.age = b.dataset.obage; setPref("caAge", st.age); document.querySelectorAll("[data-obage]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); setTimeout(() => w.next(), 200); }));
-  document.querySelectorAll("[data-obdream]").forEach((b) => (b.onclick = () => { $("obdream").value = b.dataset.obdream; document.querySelectorAll("[data-obdream]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   const w = wizWire(steps.map((x) => x.key), { skip: (k) => k === "home" && isStandalone(),
-    check: (k) => (k === "season" && !pref("phase", "") ? "Pick where you are in your season" : k === "goal" && !st.goal ? "Pick your biggest goal" : k === "dream" && !($("obdream").value || "").trim() ? "Write your goal, or tap one" : ""),
-    onStep: (k) => { if (k === "dream" && $("obmatchl")) { const off = pref("phase", "") === "comp"; $("obmatchl").style.display = off ? "none" : ""; if (off) $("obmatch").value = ""; }
-      if (k === "road" && $("obroad")) { if ($("obmatch")) setPref("firstMatch", $("obmatch").value || ""); const t = ($("obdream").value || "").trim(); $("obroad").innerHTML = roadPlanHTML(t, st.lvl || pref("cricketLevel", "")); saveRoad(t, st.lvl || pref("cricketLevel", "")); } } });
+    check: (k) => (k === "age" && !st.age ? (par ? "Pick their age" : "Pick your age") : k === "season" && !pref("phase", "") ? `Pick where ${par ? "they" : "you"} are in ${par ? "their" : "your"} season` : "") });
   wireSeason((v) => { if (v !== "comp") setTimeout(() => w.next(), 200); });
   if ($("obnotif")) $("obnotif").onclick = async () => {
     const b = $("obnotif"); b.disabled = true;
     try { await turnOnReminders(); b.textContent = "✅ Reminders on"; setTimeout(() => w.next(), 500); }
     catch (x) { $("obnerr").textContent = x.message || "Couldn't turn reminders on. You can do it later in Me."; b.disabled = false; }
   };
-  $("obgo").onclick = () => { if (st.goal) buildProfilePlan(st); finishWelcome(); closeSheet(); if (coach) { if (hasSquad) render(); else newSquadSheet(); } else { S.tab = "home"; render(); setTimeout(guidedTour, 350); } };
+  const done = () => { finishWelcome(); closeSheet(); S.tab = "home"; render(); };
+  $("obgo").onclick = () => { if (coach) { finishWelcome(); closeSheet(); if (hasSquad) render(); else newSquadSheet(); } else { done(); setTimeout(() => logSheet(), 350); } };
+  if ($("obtour")) $("obtour").onclick = () => { done(); setTimeout(guidedTour, 350); };
 }
 async function boot() {
   try {
