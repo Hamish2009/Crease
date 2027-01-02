@@ -16,7 +16,10 @@ const DEFAULT_TARGET = { "fast bowler": 30, "spin bowler": 35, "all-rounder": 25
 const S = { user: null, profile: null, tab: "home", checkins: [], sessions: [], workouts: [], loaded: false, onboardingOpen: false };
 
 // ---------- helpers ----------
-function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2600); }
+function toast(msg) { const t = $("toast");
+  if (Offline.took()) msg = msg.replace(/^Sent to/, "Saved for") + " · sends when you're back online";
+  else if (Offline.down() && /^(Couldn't|Could not)/.test(msg)) msg = "You need internet for that one.";
+  t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2600); }
 function setBusy(button, busy, label) {
   if (!button) return;
   if (busy) {
@@ -123,6 +126,32 @@ async function refresh() {
   setTimeout(() => { try { checkMilestones(); } catch (e) { /* never block */ } }, 900);
 }
 
+// ---------- no internet ----------
+function offlineBar() {
+  const n = Offline.problems().length, wait = Offline.pending();
+  return (n ? `<button class="offb ask" data-act="offask"><b>${n === 1 ? "One log needs" : n + " logs need"} your answer</b><span>Tap to sort it</span></button>` : "")
+    + (Offline.down() ? `<div class="offb" role="status"><b>No internet</b><span>${wait ? "Your logs are saved on this phone. They'll send when you're back online." : "You can still log. It'll send when you're back online."}</span></div>`
+      : wait ? `<div class="offb" role="status"><b>Sending your logs…</b><span>They're safe on this phone until they've gone.</span></div>` : "");
+}
+window.addEventListener("crease-sync", (e) => {
+  const d = e.detail || {}, bar = $("offbar"); if (bar) bar.innerHTML = offlineBar();
+  if (!S.user || !S.profile || !(d.sent || d.back)) return;
+  refresh().then(() => { const f = document.activeElement; if ($("sheet").hidden && !(f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) render(); }).catch(() => {});
+  if (d.sent && d.done) Offline.took(), toast(Offline.problems().length ? "Back online. One of your logs needs an answer." : "Back online. Everything you logged is sent.");
+});
+function offlineAsk() {
+  const p = Offline.problems()[0]; if (!p) { closeSheet(); render(); return; }
+  const { op, why, had } = p, r = op.a[0], kind = (k) => (k === "match" ? "match" : "nets");
+  const act = (how, done) => async () => { await Offline.resolve(op.k, how); await refresh(); if (Offline.problems().length) return offlineAsk(); closeSheet(); render(); toast(done); };
+  if (op.n === "addSession" && why === "coach") return sameSessionSheet(`Your coach already logged ${fmt(had.overs)} ${kind(r.kind)} overs for ${esc(nice(r.day).toLowerCase())}`,
+    `You logged ${fmt(Number(r.overs))} while you had no internet. If it's the same session, we'll use your entry so it doesn't count twice.`, `Same session, use my ${fmt(Number(r.overs))}`, act("merge", "Done. Counted once."), "Different session, count both", act("send", "Done. Both count."));
+  const twice = op.n === "coachLog" && /already have ([\d.]+) overs/.exec(why);
+  if (twice) { const pl = Object.values(S.overview || {}).flat().find((x) => x.player_id === op.a[0]), nm = esc(String((pl && pl.name) || "This player").split(" ")[0]);
+    return sameSessionSheet(`${nm} already has ${fmt(Number(twice[1]))} ${kind(op.a[3])} overs for ${esc(nice(op.a[1]).toLowerCase())}`, `You logged ${fmt(Number(op.a[2]))} while you had no internet. If it's the same session, leave it so it doesn't count twice.`, "Same session, leave it", act("drop", "Nothing added. Already counted."), `Different session, add ${fmt(Number(op.a[2]))} more`, act("send", "Added.")); }
+  const what = { addSession: "a diary entry", updateSession: "a change to a diary entry", deleteSession: "deleting a diary entry", addWorkout: "a gym workout", saveCheckin: "a check-in", coachLog: "overs for a player", saveTeamMatch: "a team sheet", saveFeedback: "feedback for your coach", logSpeed: "a bowling speed" }[op.n] || "a change";
+  sameSessionSheet(`We couldn't save ${what}${r && r.day ? " from " + esc(nice(r.day).toLowerCase()) : ""}`, `You made it with no internet. ${op.n === "coachLog" ? "The reason: " + esc(why) : "It's still safe on this phone."}`, "Try again", act("send", "Sent."), "Remove it", act("drop", "Removed"));
+}
+
 // ---------- screens ----------
 function render() {
   const root = $("root");
@@ -133,7 +162,7 @@ function render() {
   if (isCoach && !["home", "tools", "me"].includes(S.tab)) S.tab = "home";
   if (!isCoach && S.tab === "tools") S.tab = "home";
   const body = { home, diary, load: loadView, gym: gymView, match: matchView, me, tools: coachToolsView }[S.tab]();
-  root.innerHTML = `<div class="wrap">${Store.live ? "" : '<div class="demo"><b>Demo mode.</b> Data is saved in this browser only.</div>'}${installGuide()}${body}</div>
+  root.innerHTML = `<div class="wrap">${Store.live ? "" : '<div class="demo"><b>Demo mode.</b> Data is saved in this browser only.</div>'}<div id="offbar">${offlineBar()}</div>${installGuide()}${body}</div>
   <nav class="tabs" aria-label="Main"><div class="in">${isCoach ? `
     ${tabBtn("home", "Squads", '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6.1 4.6 1.8 5.3 4.4"/>')}
     <button class="plus" data-act="coachplus" aria-label="Log overs for a player">+</button>
@@ -767,7 +796,7 @@ function entryHtml(s, del) {
   const feats = [x.runs >= 100 ? "💯 Century. Raise the bat!" : x.runs >= 50 ? "🏏 Half-century. Raise the bat!" : "", x.wkts >= 5 ? "☝️ Five-for. Keep the ball!" : "", x.runs === 111 ? "🦵 Nelson. One leg up!" : ""].filter(Boolean);
   const scorecard = [bat && "🏏 " + bat, bowl && "🎯 " + bowl, x.catches ? "🧤 " + x.catches + (x.catches === 1 ? " catch" : " catches") : ""].filter(Boolean).join("  ·  ");
   return `<div class="entry"><div class="tag" style="background:${col}">${esc(label.slice(0, 3).toUpperCase())}</div><div style="flex:1">
-  <div class="t">${esc(label)} <span class="m">· ${esc(nice(s.day))}</span>${mood ? ` <span title="${esc(mood[1])}">${mood[0]}</span>` : ""}</div><div class="m">${esc(bits || "No details")}</div>
+  <div class="t">${esc(label)} <span class="m">· ${esc(nice(s.day))}</span>${mood ? ` <span title="${esc(mood[1])}">${mood[0]}</span>` : ""}</div><div class="m">${esc(bits || "No details")}${s._off ? ' <span class="offm">· not sent yet</span>' : ""}</div>
   ${scorecard ? `<div class="scoreline">${esc(scorecard)}</div>` : ""}${s.kind === "match" && feats.length ? `<div style="font-size:14px;font-weight:800;color:var(--gold);margin-top:4px">${feats.map(esc).join("<br>")}</div>` : ""}${x.best ? `<p><b style="color:#FF9F43">⭐ Best moment:</b> ${esc(x.best)}</p>` : ""}
   ${s.went_well ? `<p><b style="color:var(--lime)">Went well:</b> ${esc(s.went_well)}</p>` : ""}${s.work_on ? `<p><b style="color:var(--gold)">Work on:</b> ${esc(s.work_on)}</p><button class="link" data-act="planfocus" data-v="${esc(s.id)}" style="padding:4px 0;min-height:36px;font-size:14px">📅 Plan when to work on this</button>` : ""}</div>
   <div style="display:flex;flex-direction:column;align-items:flex-end"><button class="x" data-edit="${esc(s.id)}" aria-label="Edit this entry" style="font-size:14px;font-weight:700;color:var(--lime)">Edit</button>
@@ -3001,7 +3030,7 @@ function coachLogSheet(pid, name) {
 }
 // One session, one entry: asked when a coach and a player have both logged overs for the same day.
 function sameSessionSheet(title, text, sameLabel, onSame, otherLabel, onOther) {
-  openSheet(`<div class="sheet-head"><h2 id="sheet-title">Already logged?</h2><button class="close" data-close aria-label="Close">×</button></div>
+  openSheet(`<div class="sheet-head"><h2 id="sheet-title">${/couldn't save/.test(title) ? "Not saved yet" : "Already logged?"}</h2><button class="close" data-close aria-label="Close">×</button></div>
   <p style="margin:0 0 6px;font-size:19px;font-weight:700">${title}.</p><p class="soft" style="margin:0 0 16px">${text}</p>
   <p class="err" id="sserr" role="alert"></p><button class="btn" id="sssame">${sameLabel}</button><button class="btn ghost" id="ssother" style="margin-top:8px">${otherLabel}</button>`);
   const go = (fn) => async () => { const bs = [$("sssame"), $("ssother")]; bs.forEach((b) => (b.disabled = true)); try { await fn(); } catch (x) { bs.forEach((b) => (b.disabled = false)); $("sserr").textContent = x.message || "Couldn't save. Try again."; } };
@@ -5222,7 +5251,11 @@ document.addEventListener("click", async (e) => {
     try { await Store.deleteWorkout(t.dataset.v); S.workouts = S.workouts.filter((w) => w.id !== t.dataset.v); render(); toast("Workout deleted"); } catch (x) { toast("Could not delete. Try again."); }
   }
   else if (a === "profile") { openSheet(""); setupView($("sheet-body"), true); }
-  else if (a === "out") { await Store.signOut(); S.user = null; S.profile = null; S.loaded = false; authView.mode = "in"; render(); }
+  else if (a === "offask") offlineAsk();
+  else if (a === "out") {
+    if (Offline.pending() && !confirm("Some of your logs haven't been sent yet. They'll stay on this phone and send next time you sign in here. Sign out anyway?")) return;
+    try { await Store.signOut(); } catch (x) { return toast(x.message || "Couldn't sign out. Try again."); }
+    S.user = null; S.profile = null; S.loaded = false; authView.mode = "in"; render(); }
 });
 $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
@@ -5426,6 +5459,7 @@ function welcomeSheet() {
 }
 async function boot() {
   try {
+    if (Offline.broken) throw new Error("");
     S.user = await Store.user();
     if (S.user) { S.profile = await Store.getProfile(S.user.id); if (S.profile) await refresh(); S.isAdmin = await Store.unlimited().catch(() => undefined); S.prem = await Store.premiumSource().catch(() => null); }
   } catch (x) {

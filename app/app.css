@@ -351,3 +351,9 @@ nav.tabs .plus{box-shadow:0 6px 22px rgba(200,240,49,.28)}
 .rings.four .l{font-size:10px;letter-spacing:.03em}
 .rings.four .l::after{content:""}
 .rings.four .s{font-size:11px}
+/* long messages wrap neatly instead of turning into a blob */
+#toast{border-radius:22px;width:max-content;max-width:min(92vw,420px);text-align:center}
+/* no internet bar */
+.offb{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;width:100%;text-align:left;background:var(--s2);color:inherit;border:0;border-left:4px solid #F5C451;border-radius:14px;padding:12px 14px;margin:0 0 12px;font:inherit;font-size:14px;line-height:1.4}
+.offb span{color:var(--mut)}.offb.ask{border-left-color:#FF7A59;cursor:pointer;min-height:48px}
+.offm{display:inline-block;color:#F5C451;font-weight:700}

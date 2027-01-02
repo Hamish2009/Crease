@@ -3,7 +3,13 @@
 window.Store = (() => {
   const cfg = window.CREASE_CONFIG || {};
   const live = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase);
-  const sb = live ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+  // Give up on a stuck request instead of letting it hang (and block the next ones) when the signal is bad.
+  const patient = (url, o = {}) => {
+    if (o.signal || !/\/(rest|auth)\/v1\//.test(String(url.url || url))) return fetch(url, o);
+    const c = new AbortController(), t = setTimeout(() => c.abort(), !o.method || o.method === "GET" ? 9000 : 15000);
+    return fetch(url, { ...o, signal: c.signal }).finally(() => clearTimeout(t));
+  };
+  const sb = live ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { global: { fetch: patient } }) : null;
   const LS = "crease-app-demo";
   const load = () => { try { return JSON.parse(localStorage.getItem(LS)) || null; } catch (e) { return null; } };
   const save = (d) => { try { localStorage.setItem(LS, JSON.stringify(d)); } catch (e) {} };
@@ -163,7 +169,7 @@ window.Store = (() => {
     const { error } = await sb.from("profiles").update({ analyses_used: n }).eq("id", id); fail(error);
   }
   // Family plan: the payer adds up to 4 players by email (see supabase/family.sql).
-  async function premiumSource() { if (!live) return null; const { data, error } = await sb.rpc("premium_source"); if (error) return null; return data; }
+  async function premiumSource() { if (!live) return null; const { data, error } = await sb.rpc("premium_source"); if (error && /fetch|network|load failed|timeout|abort/i.test(error.message || "")) throw error; if (error) return null; return data; }
   // Throws "They already have N overs…" when that day and type is already logged; again = true adds it anyway.
   async function coachLog(player, day, overs, kind, again) {
     if (!live) { const d = demo(); const have = d.sessions.filter((s) => s.user_id === player && s.day === day && s.kind === kind).reduce((n, s) => n + (Number(s.overs) || 0), 0);
@@ -183,6 +189,7 @@ window.Store = (() => {
     if (!live) { const t = demo().plan || ""; proFlag = t === "pro"; return t === "pro" || t === "premium"; }
     const [{ data, error }, pro] = await Promise.all([sb.rpc("has_premium"), sb.rpc("is_pro_only")]);
     proFlag = !pro.error && pro.data === true;
+    if (error && /fetch|network|load failed|timeout|abort/i.test(error.message || "")) throw error;
     if (error) return isAdmin();
     return !!data;
   }
@@ -216,10 +223,10 @@ window.Store = (() => {
     if (squadId) q = q.eq("squad_id", squadId);
     const { data, error } = await q; if (error && /squad_matches/.test(error.message || "")) return []; fail(error); return data || [];
   }
-  async function saveTeamMatch(row) {
+  async function saveTeamMatch(row, newId) {
     if (!live) { const d = dq(); d.tm = d.tm || []; if (row.id) d.tm = d.tm.map((m) => (m.id === row.id ? { ...m, ...row } : m)); else d.tm.push({ ...row, id: uid(), created_at: new Date().toISOString() }); save(d); return; }
     const { id, ...rest } = row;
-    const { error } = id ? await sb.from("squad_matches").update(rest).eq("id", id) : await sb.from("squad_matches").insert(rest); fail(error);
+    const { error } = id ? await sb.from("squad_matches").update(rest).eq("id", id) : await sb.from("squad_matches").insert(newId ? { ...rest, id: newId } : rest); fail(error);
   }
   async function deleteTeamMatch(id) {
     if (!live) { const d = dq(); d.tm = (d.tm || []).filter((m) => m.id !== id); save(d); return; }
@@ -299,9 +306,9 @@ window.Store = (() => {
   }
 
   // Speed log and analysis history (private to the player)
-  async function logSpeed(kmh, source) {
+  async function logSpeed(kmh, source, more) {
     if (!live) { const d = demo(); d.speeds = (d.speeds || []).concat({ day: localDay(), kmh, source }); save(d); return; }
-    const { error } = await sb.from("speeds").insert({ day: localDay(), kmh, source }); fail(error);
+    const { error } = await sb.from("speeds").insert({ day: localDay(), kmh, source, ...more }); fail(error);
   }
   async function deleteSpeed(id) {
     if (!live) { const d = demo(); d.speeds = (d.speeds || []).filter((x, i) => (x.id || "d" + i) !== id); save(d); return; }
@@ -311,9 +318,9 @@ window.Store = (() => {
     if (!live) return (demo().speeds || []).map((x, i) => ({ id: x.id || "d" + i, ...x })).filter((x) => x.day >= since);
     const { data, error } = await sb.from("speeds").select("id,day,kmh,source").gte("day", since).order("day", { ascending: false }).limit(200); fail(error); return data || [];
   }
-  async function logAnalysis(mode, style, data) {
+  async function logAnalysis(mode, style, data, more) {
     if (!live) { const d = demo(); d.analyses = (d.analyses || []).concat({ day: localDay(), mode, style, data, created_at: new Date().toISOString() }); save(d); return; }
-    const { error } = await sb.from("analyses").insert({ day: localDay(), mode, style, data }); fail(error);
+    const { error } = await sb.from("analyses").insert({ day: localDay(), mode, style, data, ...more }); fail(error);
   }
   async function analyses(since) {
     if (!live) return (demo().analyses || []).filter((x) => x.day >= since).reverse();
