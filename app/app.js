@@ -50,9 +50,9 @@ function installGuide() {
 }
 function ringSvg(frac, color, inner) {
   const r = 52, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac));
-  return `<svg viewBox="0 0 130 130" aria-hidden="true"><circle cx="65" cy="65" r="${r}" stroke="#1C2320" stroke-width="12" fill="none"/>
-  <circle class="arc" ${f > 0.005 ? "" : 'visibility="hidden"'} cx="65" cy="65" r="${r}" stroke="${color}" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${(f * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 65 65)"/>
-  <foreignObject x="15" y="34" width="100" height="66"><div xmlns="http://www.w3.org/1999/xhtml" style="text-align:center">${inner}</div></foreignObject></svg>`;
+  return `<svg viewBox="0 0 130 130" aria-hidden="true"><circle cx="65" cy="65" r="${r}" stroke="#1C2320" stroke-width="9" fill="none"/>
+  <circle class="arc" ${f > 0.005 ? "" : 'visibility="hidden"'} cx="65" cy="65" r="${r}" stroke="${color}" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="${(f * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 65 65)"/>
+  <foreignObject x="15" y="32" width="100" height="66"><div xmlns="http://www.w3.org/1999/xhtml" style="text-align:center;height:66px;display:flex;flex-direction:column;justify-content:center;line-height:1.15">${inner}</div></foreignObject></svg>`;
 }
 function readinessOf(c) {
   const sleep = Math.min(1, (num(c.sleep_hours) || 0) / 9) * 40;
@@ -592,6 +592,23 @@ function bestWhen() {
   return `<div class="card" style="background:var(--s1)"><h2>🔍 When you play your best</h2>
     ${lines.length ? `<ul style="padding-left:6px;list-style:none;margin:8px 0 0">${lines.join("")}</ul><p class="note" style="margin:6px 0 0">From your last ${use.length} matches. The more games you log (with check-ins), the more Crease can tell you.</p>` : `<p class="soft" style="margin:0">No clear pattern yet from ${use.length} matches. Keep logging games and daily check-ins, and it'll show up.</p>`}</div>`;
 }
+// One line under the greeting, in cricket's own words. Changes each day.
+function homeLine() {
+  const sk = S.profile.skill || "", day = Math.floor(Date.parse(today() + "T12:00:00Z") / 864e5), dow = (new Date().getDay() + 6) % 7;
+  if (gamesOn() && gameDay() === dow) return "Game day. Watch the ball, back yourself.";
+  const L = ["New day, new ball.", "What's on today?", "One ball at a time.", ...(/bowler|all-rounder/.test(sk) ? ["Top of off. Every time.", "Hit the seam, trust the work.", "Wickets start with days like today."] : sk === "keeper" ? ["Soft hands, loud voice.", "Stay low. Stay ready."] : ["Head still. Watch it late.", "Take guard. Start again.", "Bat time first. Runs follow."])];
+  return L[day % L.length];
+}
+// One clear message for the day, from today's check-in. Stays quiet if a warning is already showing.
+function todayCall(r, sore) {
+  const k = injuryRisk();
+  if (r === null || (!k.noData && k.level !== "Low")) return "";
+  const game = gamesOn() && gameDay() === (new Date().getDay() + 6) % 7;
+  const [h, p] = sore && r >= 34 ? ["Look after yourself", `You said you're sore: ${esc(sore)}. Keep it light there, and tell a parent or coach if it hurts.`] : r >= 67 ? (game ? ["Ready to play", "You've recovered well. Warm up properly and enjoy it."] : ["Good to go", "You've recovered well. A good day for your main session."])
+    : r >= 34 ? (game ? ["Take your time today", "You're not fully fresh. Do a longer warm-up."] : ["Train smart", "You're not fully fresh. Quality over quantity today."])
+    : ["Take it easy", "Your body needs a lighter day."];
+  return `<div class="call" style="--c:${readyColor(r)}"><span>TODAY</span><b>${h}</b><p>${p}</p></div>`;
+}
 function home() {
   if (S.profile.role === "coach") return coachHome();
   const t = today(), c = S.checkins.find((x) => x.day === t), L = load();
@@ -604,15 +621,7 @@ function home() {
   else if (r !== null && r < 34) alert = `<div class="alert warn"><span class="dot" style="background:var(--gold)"></span><div><b>Low recovery today.</b> Keep it light: skills, fielding or recovery. If something hurts, tell a parent or coach.</div></div>`;
   const lastS = S.sessions[0];
   return `<div class="top">${logo}<span class="tr">${meBtn()}</span></div>
-  <div class="greet" style="margin:2px 0 14px"><h1 style="font-size:26px;line-height:1.15;margin:0">${greet}, ${first} 👋</h1><p style="margin:4px 0 0;color:var(--mute,#9aa59f);font-size:15px">What's new for you today on Crease?</p></div>
-  ${c ? "" : `<button class="cta" data-act="checkin"><span>Daily check-in<small>30 seconds · how did you sleep and feel?</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`}
-  ${coachMsgCard()}
-  ${playerSessionsCard()}
-  ${teamCards()}
-  ${gameCard()}
-  ${primerCard()}
-  ${(() => { const r = injuryRisk(); return r.noData || r.level === "Low" ? "" : `<button class="alert${r.level === "High" ? " bad" : ""}" data-tab="load" style="width:100%;text-align:left;border:0;color:inherit"><span class="dot" style="background:${r.color}"></span><div><b>Injury risk: ${r.level}.</b> ${esc(r.why[0] ? r.why[0][0].toUpperCase() + r.why[0].slice(1) : "")}. Tap for more.</div></button>`; })()}
-  ${streakStrip()}
+  <div class="greet" style="margin:2px 0 14px"><h1 style="font-size:26px;line-height:1.15;margin:0">${greet}, ${first} 👋</h1><p style="margin:4px 0 0;color:var(--mute,#9aa59f);font-size:15px">${esc(homeLine())}</p></div>
   <div class="rings">
     <button class="ring" data-act="checkin" aria-label="Recovery ${r ?? "not checked in"}">${ringSvg(r === null ? 0 : r / 100, r === null ? "#2C3631" : readyColor(r), `<div class="v">${r === null ? "–" : r}<span class="u">${r === null ? "" : "%"}</span></div>`)}
       <div class="l" style="color:${r === null ? "var(--mut)" : readyColor(r)}">RECOVERY</div><div class="s">${r === null ? "Check in to see it" : rf && rf.sore.length ? `Sore ${esc(rf.sore[0].toLowerCase())}` : rf && rf.feel <= 2 ? "Felt flat" : rec.big >= 8 ? "Big day yesterday" : r >= 67 ? "Good to push" : r >= 34 ? "Train smart" : "Go easy"}</div></button>
@@ -621,8 +630,17 @@ function home() {
     ${(() => { const sv = strainOf(today()), y = strainOf(addDays(today(), -1)); return `<button class="ring" data-tab="load" aria-label="Strain today ${sv} out of 21">${ringSvg(sv / 21, strainColor(sv), `<div class="v">${sv}</div><div class="u">of 21</div>`)}
       <div class="l" style="color:${strainColor(sv)}">STRAIN</div><div class="s">${sv === 0 ? (y ? `Yesterday ${y}` : "Nothing yet today") : sv >= 14 ? "Big day" : sv >= 10 ? "Solid work" : "Light"}</div></button>`; })()}
   </div>
-  <div style="display:flex;justify-content:center;gap:6px;margin:-8px 0 10px">${S.sessions.some((s) => s.day >= weekFrom()) || S.workouts.some((w) => w.day >= weekFrom()) ? `<button class="link" data-act="shareday" style="min-height:32px;padding:0 10px;font-size:13px;font-weight:700;color:var(--lime)">📤 Share my training</button>` : ""}<button class="link" data-act="sharerings" style="min-height:32px;padding:0 10px;font-size:13px;font-weight:700;color:var(--soft)">📤 Share my rings</button></div>
+  ${c ? "" : `<button class="cta" data-act="checkin"><span>Daily check-in<small>30 seconds · how did you sleep and feel?</small></span><span aria-hidden="true" style="font-size:24px">→</span></button>`}
   ${alert}
+  ${(() => { const r = injuryRisk(); return r.noData || r.level === "Low" ? "" : `<button class="alert${r.level === "High" ? " bad" : ""}" data-tab="load" style="width:100%;text-align:left;border:0;color:inherit"><span class="dot" style="background:${r.color}"></span><div><b>Injury risk: ${r.level}.</b> ${esc(r.why[0] ? r.why[0][0].toUpperCase() + r.why[0].slice(1) : "")}. Tap for more.</div></button>`; })()}
+  ${alert ? "" : todayCall(r, rf && rf.sore.length ? rf.sore[0].toLowerCase() : "")}
+  <div style="display:flex;justify-content:center;gap:6px;margin:0 0 12px">${S.sessions.some((s) => s.day >= weekFrom()) || S.workouts.some((w) => w.day >= weekFrom()) ? `<button class="link" data-act="shareday" style="min-height:32px;padding:0 10px;font-size:13px;font-weight:700;color:var(--lime)">Share my training</button>` : ""}<button class="link" data-act="sharerings" style="min-height:32px;padding:0 10px;font-size:13px;font-weight:700;color:var(--soft)">Share my rings</button></div>
+  ${coachMsgCard()}
+  ${playerSessionsCard()}
+  ${teamCards()}
+  ${gameCard()}
+  ${primerCard()}
+  ${streakStrip()}
   ${trialBanner()}
   ${roadCard()}
   ${focusCard()}
@@ -709,10 +727,11 @@ function entryHtml(s, del) {
   const bits = [s.minutes ? s.minutes + " min" : "", num(s.overs) ? fmt(num(s.overs)) + " overs" : "", s.effort ? "effort " + s.effort + "/10" : ""].filter(Boolean).join(" · ");
   const x = s.extra || {}, mood = x.mood ? MOODS[x.mood - 1] : null;
   const bat = x.runs !== undefined ? `${x.runs}${x.out === false ? "*" : ""}${x.balls ? ` (${x.balls})` : ""}` : "", bowl = x.wkts !== undefined || x.conceded !== undefined ? `${x.wkts ?? 0}/${x.conceded ?? "-"}` : "";
+  const feats = [x.runs >= 100 ? "💯 Century. Raise the bat!" : x.runs >= 50 ? "🏏 Half-century. Raise the bat!" : "", x.wkts >= 5 ? "☝️ Five-for. Keep the ball!" : "", x.runs === 111 ? "🦵 Nelson. One leg up!" : ""].filter(Boolean);
   const scorecard = [bat && "🏏 " + bat, bowl && "🎯 " + bowl, x.catches ? "🧤 " + x.catches + (x.catches === 1 ? " catch" : " catches") : ""].filter(Boolean).join("  ·  ");
   return `<div class="entry"><div class="tag" style="background:${col}">${esc(label.slice(0, 3).toUpperCase())}</div><div style="flex:1">
   <div class="t">${esc(label)} <span class="m">· ${esc(nice(s.day))}</span>${mood ? ` <span title="${esc(mood[1])}">${mood[0]}</span>` : ""}</div><div class="m">${esc(bits || "No details")}</div>
-  ${scorecard ? `<div class="scoreline">${esc(scorecard)}</div>` : ""}${x.best ? `<p><b style="color:#FF9F43">⭐ Best moment:</b> ${esc(x.best)}</p>` : ""}
+  ${scorecard ? `<div class="scoreline">${esc(scorecard)}</div>` : ""}${s.kind === "match" && feats.length ? `<div style="font-size:14px;font-weight:800;color:var(--gold);margin-top:4px">${feats.map(esc).join("<br>")}</div>` : ""}${x.best ? `<p><b style="color:#FF9F43">⭐ Best moment:</b> ${esc(x.best)}</p>` : ""}
   ${s.went_well ? `<p><b style="color:var(--lime)">Went well:</b> ${esc(s.went_well)}</p>` : ""}${s.work_on ? `<p><b style="color:var(--gold)">Work on:</b> ${esc(s.work_on)}</p><button class="link" data-act="planfocus" data-v="${esc(s.id)}" style="padding:4px 0;min-height:36px;font-size:14px">📅 Plan when to work on this</button>` : ""}</div>
   <div style="display:flex;flex-direction:column;align-items:flex-end"><button class="x" data-edit="${esc(s.id)}" aria-label="Edit this entry" style="font-size:14px;font-weight:700;color:var(--lime)">Edit</button>
   <button class="x" data-del="${esc(s.id)}" aria-label="Delete this entry">×</button></div></div>`;
@@ -761,6 +780,23 @@ function wrappedBtn() {
 // ---------- Share my day: everything logged today on one picture, for Instagram and TikTok ----------
 // Numbers only. Notes, mood and sore spots never go on the picture.
 const SPORT_E = { Run: "🏃", Ride: "🚴", Swim: "🏊", Walk: "🚶", Hike: "🥾" };
+const CRICKET = ["match", "nets", "fielding"];
+// 4.3 overs is 4 overs and 3 balls.
+const ballsIn = (o) => { const w = Math.floor(o), d = Math.round((o - w) * 10); return d <= 5 ? w * 6 + d : Math.round(o * 6); };
+const ballsStat = (l) => { const n = l.reduce((a, x) => a + ballsIn(num(x.overs) || 0), 0); return [String(n), n === 1 ? "BALL" : "BALLS"]; };
+// A line only cricketers get. Picked to suit what they did; they can swap it or take it off.
+function dayLines(items, week) {
+  const sk = (S.profile && S.profile.skill) || "", bowler = /bowler|all-rounder/.test(sk), has = (k) => items.some((x) => x.k === k), bowled = items.some((x) => x.k === "nets" && x.ov), out = [];
+  if (week && bowler) out.push("All this for six good balls.");
+  if (has("match")) out.push("Left it all out in the middle.", "Whites need a wash.");
+  if (bowled) out.push(...(sk === "spin bowler" ? ["Toss it up. Trust the drift.", "Slow is the new quick."] : sk === "fast bowler" ? ["Top of off. Again. And again.", "Somewhere, an opener just got nervous."] : ["Top of off. Again. And again."]));
+  else if (has("nets")) out.push("Just one more throwdown. It's never one more.", "Watch the ball. That's the whole secret.");
+  if (has("fielding")) out.push("Catches win matches.", "Soft hands. Hard work.");
+  if (has("run")) out.push(...(sk === "fast bowler" ? ["Basically one long run-up."] : bowler ? [] : ["Quick singles don't run themselves."]));
+  if (has("gym")) out.push(...(bowler ? ["Built in the gym. Bowled at the top of off."] : sk === "keeper" ? ["300 squats a day. They're called overs."] : ["Strong base. Long boundaries."]));
+  out.push("Cricket's a summer sport. Training isn't.");
+  return [...new Set(out)];
+}
 function dayItems() {
   const t = today(), clock = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
   const wos = S.workouts.filter((w) => w.day === t).slice(), out = [];
@@ -777,12 +813,12 @@ function dayItems() {
       st = [km ? [fmt2(km), "KM"] : null, secs ? [clock(secs), "TIME"] : null, km && secs ? (sp === "Ride" ? [fmt(km / (secs / 3600)), "KM/H"] : sp === "Swim" ? null : [clock(Math.round(secs / km)), "PER KM"]) : null, eff];
     } else if (s.kind === "match") {
       st = [x.runs !== undefined ? [`${x.runs}${x.out === false ? "*" : ""}`, x.runs === 1 ? "RUN" : "RUNS"] : null, x.wkts !== undefined && x.conceded !== undefined ? [`${x.wkts}/${x.conceded}`, "BOWLING"] : x.wkts !== undefined ? [String(x.wkts), x.wkts === 1 ? "WICKET" : "WICKETS"] : null, ov, x.catches ? [String(x.catches), x.catches === 1 ? "CATCH" : "CATCHES"] : null, mins, eff];
-    } else st = [ov, mins, eff];
-    out.push({ e, name, col, st: st.filter(Boolean).slice(0, 3) });
+    } else st = [ov, ov ? ballsStat([s]) : null, mins, eff];
+    out.push({ e, name, col, k: s.kind === "other" && x.sport ? (x.sport === "Run" ? "run" : "cardio") : s.kind, ov: num(s.overs) || 0, st: st.filter(Boolean).slice(0, 3) });
   }
   out.reverse(); // the order they did it in
   // A workout saved without its diary entry still counts.
-  if (!S.sessions.some((x) => x.day === t && x.kind === "gym")) for (const w of wos) out.push({ e: "🏋️", name: "Gym", col: KINDS.gym[1], st: lift(w).filter(Boolean) });
+  if (!S.sessions.some((x) => x.day === t && x.kind === "gym")) for (const w of wos) out.push({ e: "🏋️", name: "Gym", col: KINDS.gym[1], k: "gym", ov: 0, st: lift(w).filter(Boolean) });
   return out;
 }
 // The last 7 days added up by type, most time first.
@@ -794,72 +830,94 @@ function weekItems() {
   const gymDays = new Set(ses.filter((x) => x.kind === "gym").map((x) => x.day)), extraGym = wos.filter((w) => !gymDays.has(w.day)).length;
   if (extraGym && !g.gym) g.gym = [];
   return Object.entries(g).map(([k, l]) => {
-    const mins = sum(l, (x) => x.minutes), tm = mins ? hrs(Math.round(mins)) : null, ov = sum(l, (x) => x.overs), ovs = ov ? [fmt(ov), ov === 1 ? "OVER" : "OVERS"] : null, n = l.length;
+    const mins = sum(l, (x) => x.minutes), tm = mins ? hrs(Math.round(mins)) : null, ov = sum(l, (x) => x.overs), nb = l.reduce((a, x) => a + ballsIn(num(x.overs) || 0), 0), ovs = ov ? [`${Math.floor(nb / 6)}${nb % 6 ? "." + (nb % 6) : ""}`, nb === 6 ? "OVER" : "OVERS"] : null, n = l.length;
     let e = (KIND_TILE[k] || ["⚡"])[0], [name, col] = KINDS[k] || KINDS.other, st;
     if (k === "gym") { const kg = Math.round(wos.reduce((a, w) => a + (w.sets || []).reduce((b, z) => b + (Number(z.kg) || 0) * (z.reps || []).reduce((c, q) => c + (Number(q) || 0), 0), 0), 0)); st = [pl(n + extraGym, "SESSION"), tm, kg ? [kg >= 1000 ? fmt(kg / 1000) + "t" : kg + "kg", "LIFTED"] : null]; }
     else if (k.startsWith("s:")) { const sp = k.slice(2), km = sum(l, (x) => x.extra.km); e = SPORT_E[sp] || "⚡"; name = sp === "Other" ? "Cardio" : sp; col = "#FF9F43"; st = [pl(n, sp === "Run" ? "RUN" : sp === "Ride" ? "RIDE" : sp === "Swim" ? "SWIM" : sp === "Walk" ? "WALK" : "SESSION"), km ? [fmt(km), "KM"] : null, tm]; }
     else if (k === "match") { const has = (q) => l.some((x) => x.extra && x.extra[q] !== undefined), tot = (q) => sum(l, (x) => x.extra && x.extra[q]); st = [[String(n), n === 1 ? "GAME" : "GAMES"], has("runs") ? pl(tot("runs"), "RUN") : null, has("wkts") ? pl(tot("wkts"), "WICKET") : null, ovs, tm]; }
-    else st = [pl(n, "SESSION"), ovs, tm];
-    return { e, name, col, mins, st: st.filter(Boolean).slice(0, 3) };
-  }).sort((a, b) => b.mins - a.mins);
+    else st = ovs ? [ovs, ballsStat(l), tm] : [pl(n, "SESSION"), tm];
+    return { e, name, col, mins, k: k === "s:Run" ? "run" : k.startsWith("s:") ? "cardio" : k, ov, st: st.filter(Boolean).slice(0, 3) };
+  }).sort((a, b) => (CRICKET.includes(b.k) - CRICKET.includes(a.k)) || b.mins - a.mins); // cricket first
 }
 const fmt2 = (n) => (Math.round(n * 100) / 100).toString();
 const DAY_MAX = 4;
-function drawDay(items, sticker, week) {
-  const F = (w, s) => `${w} ${s}px system-ui, -apple-system, "Segoe UI", sans-serif`, n = items.length, sv = strainOf(today());
+// The Crease mark: an open ring with three stumps and the bails.
+function drawMark(x, cx, cy, r) {
+  x.save(); x.lineCap = "round"; x.lineWidth = r * .2; x.strokeStyle = "rgba(255,255,255,.1)"; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.stroke();
+  x.strokeStyle = "#C8F031"; x.beginPath(); x.arc(cx, cy, r, -Math.PI / 2, Math.PI); x.stroke();
+  x.fillStyle = "#F2F5F3"; const w = r * .13; [-.3, 0, .3].forEach((k) => { x.beginPath(); x.roundRect(cx + k * r - w / 2, cy - r * .34, w, r * .84, w / 2); x.fill(); });
+  x.fillStyle = "#C8F031"; [-.17, .17].forEach((k) => { x.beginPath(); x.roundRect(cx + k * r - r * .14, cy - r * .5, r * .28, r * .09, r * .045); x.fill(); }); x.restore();
+}
+function drawDay(items, sticker, week, line) {
+  const F = (w, s, it) => `${it ? "italic " : ""}${w} ${s}px system-ui, -apple-system, "Segoe UI", sans-serif`, n = items.length, sv = strainOf(today());
   const days = week ? [6, 5, 4, 3, 2, 1, 0].map((i) => addDays(today(), -i)) : [], did = days.map((d) => S.sessions.some((s) => s.day === d) || S.workouts.some((w) => w.day === d)), nd = did.filter(Boolean).length;
-  const big = n === 1, rowH = sticker ? (big ? 330 : 250) : n === 1 ? 420 : n === 2 ? 400 : n === 3 ? 345 : 255, gap = 28;
-  const c = document.createElement("canvas"); c.width = 1080; c.height = sticker ? n * rowH + (n - 1) * gap + 130 : 1920; const x = c.getContext("2d");
-  if (!sticker) { const g = x.createRadialGradient(180, 120, 40, 180, 120, 1300); g.addColorStop(0, "#26381a"); g.addColorStop(1, "#0b0e0d"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920); }
-  const fit = (txt, w, s, max) => { do x.font = F(w, s); while (x.measureText(txt).width > max && (s -= 2) > 20); return s; };
-  let y = 0;
+  const rowH = sticker ? 232 : n === 1 ? 380 : n === 2 ? 340 : n === 3 ? 290 : 232, gap = 22, head = sticker ? 120 : 0;
+  const c = document.createElement("canvas"); c.width = 1080; c.height = sticker ? head + n * rowH + (n - 1) * gap + 110 : 1920; const x = c.getContext("2d");
+  const fit = (txt, w, s, max, it) => { do x.font = F(w, s, it); while (x.measureText(txt).width > max && (s -= 2) > 20); return s; };
+  const who = ((S.profile && S.profile.skill) || "cricketer").toUpperCase(), intro = `${week ? "WEEK" : "DAY"} IN THE LIFE OF ${/^[AEIOU]/.test(who) ? "AN" : "A"}`;
+  let y = head;
   if (!sticker) {
-    x.textAlign = "center"; x.fillStyle = "#F0F4F1"; x.font = F(900, 92); x.fillText(week ? "My week" : "My day", 540, 230);
-    x.fillStyle = "#96A09B"; x.font = F(600, 40); x.fillText(week ? [weekFrom(), today()].map((d) => new Date(d + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "long" })).join(" to ") : new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" }), 540, 298);
-    y = 350 + (1510 - 350 - (n * rowH + (n - 1) * gap)) / 2;
+    x.fillStyle = "#070A08"; x.fillRect(0, 0, 1080, 1920);
+    const g = x.createRadialGradient(900, 60, 20, 900, 60, 1150); g.addColorStop(0, "rgba(200,240,49,.22)"); g.addColorStop(1, "rgba(200,240,49,0)"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+    // The pitch in hairlines: both edges and the popping crease.
+    x.strokeStyle = "rgba(255,255,255,.1)"; x.lineWidth = 2; x.beginPath(); x.moveTo(430, 0); x.lineTo(110, 1920); x.moveTo(650, 0); x.lineTo(970, 1920); x.stroke();
+    const cr = x.createLinearGradient(50, 0, 1030, 0); cr.addColorStop(0, "rgba(200,240,49,0)"); cr.addColorStop(.5, "rgba(200,240,49,.7)"); cr.addColorStop(1, "rgba(200,240,49,0)"); x.fillStyle = cr; x.fillRect(50, 1726, 980, 2);
+    drawMark(x, 930, 246, 76);
+    x.textAlign = "left"; x.fillStyle = "#C8F031"; x.font = F(800, 36); x.fillText(intro, 56, 196);
+    x.fillStyle = "#fff"; fit(who, 900, 112, 660); x.fillText(who, 52, 300);
+    x.fillStyle = "#AEB8B2"; x.font = F(600, 36); x.fillText(week ? [weekFrom(), today()].map((d) => new Date(d + "T12:00:00").toLocaleDateString("en-AU", { day: "numeric", month: "short" })).join(" to ") : new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" }), 56, 356);
+    y = 410 + (1400 - 410 - (n * rowH + (n - 1) * gap)) / 2;
+  } else {
+    x.shadowColor = "rgba(0,0,0,.75)"; x.shadowBlur = 14; x.textAlign = "left"; x.fillStyle = "#C8F031"; x.font = F(800, 30); x.fillText(intro, 64, 40); x.fillStyle = "#fff"; fit(who, 900, 60, 800); x.fillText(who, 62, 98); x.shadowBlur = 0; drawMark(x, 968, 58, 40);
   }
   for (const it of items) {
-    x.fillStyle = sticker ? "rgba(8,11,10,.72)" : "rgba(255,255,255,.055)"; x.beginPath(); x.roundRect(50, y, 980, rowH, 44); x.fill();
-    x.fillStyle = it.col; x.beginPath(); x.roundRect(50, y + 44, 12, rowH - 88, 6); x.fill();
-    const k = it.st.length, ty = y + (k ? (rowH > 300 ? 100 : 84) : rowH / 2 + 18);
-    x.textAlign = "left"; x.fillStyle = "#fff"; x.font = F(400, 54); x.fillText(it.e, 96, ty); fit(it.name, 800, 52, 810); x.fillText(it.name, 178, ty);
-    x.textAlign = "center"; const cw = 900 / Math.max(1, k), vs = rowH > 300 ? 120 : 92, vy = y + rowH - (rowH > 300 ? 110 : 76);
+    x.fillStyle = sticker ? "rgba(8,11,10,.74)" : "rgba(15,20,17,.92)"; x.beginPath(); x.roundRect(50, y, 980, rowH, 30); x.fill(); x.strokeStyle = "rgba(255,255,255,.1)"; x.lineWidth = 2; x.stroke();
+    // Small stumps in the colour of the session.
+    x.fillStyle = it.col; [92, 102, 112].forEach((sx) => { x.beginPath(); x.roundRect(sx, y + 42, 4, 32, 2); x.fill(); }); x.beginPath(); x.roundRect(92, y + 36, 11, 3, 1.5); x.roundRect(105, y + 36, 11, 3, 1.5); x.fill();
+    const k = it.st.length, ty = y + (k ? 72 : rowH / 2 + 18);
+    x.textAlign = "left"; x.fillStyle = "#fff"; fit(it.name, 700, 40, 840); x.fillText(it.name, 138, ty);
+    x.textAlign = "center"; const cw = 900 / Math.max(1, k), vs = rowH > 320 ? 124 : rowH > 250 ? 104 : 84, vy = y + rowH - (rowH > 320 ? 96 : rowH > 250 ? 82 : 68);
     const sz = Math.min(vs, ...it.st.map(([v]) => fit(v, 900, vs, cw - 30)));
-    it.st.forEach(([v, l], i) => { const cx = 90 + cw * (i + .5); x.fillStyle = "#fff"; x.font = F(900, sz); x.fillText(v, cx, vy); x.fillStyle = it.col; x.font = F(800, 30); x.fillText(l, cx, vy + 46); });
+    it.st.forEach(([v, l], i) => { const cx = 90 + cw * (i + .5); x.fillStyle = "#fff"; x.font = F(900, sz); x.fillText(v, cx, vy); x.fillStyle = it.col; x.font = F(800, 28); x.fillText(l, cx, vy + 42); });
     y += rowH + gap;
   }
-  if (sticker) { x.shadowColor = "rgba(0,0,0,.7)"; x.shadowBlur = 14; x.textAlign = "left"; x.fillStyle = "#fff"; x.font = F(900, 46); x.fillText("crease.", 64, c.height - 40); if (week || sv) { x.textAlign = "right"; x.fillStyle = week ? "#C8F031" : strainColor(sv); x.fillText(week ? `${nd} of 7 days` : `Strain ${sv}`, 1016, c.height - 40); } return c; }
-  if (week) {
-    x.textAlign = "center"; x.fillStyle = "#96A09B"; x.font = F(700, 36); x.fillText(`TRAINED ${nd} OF 7 DAYS`, 540, 1568);
-    days.forEach((d, i) => { const cx = 540 + (i - 3) * 96; x.fillStyle = did[i] ? "#C8F031" : "rgba(255,255,255,.1)"; x.beginPath(); x.arc(cx, 1632, 36, 0, Math.PI * 2); x.fill(); x.fillStyle = did[i] ? "#000" : "#96A09B"; x.font = F(800, 32); x.fillText("SMTWTFS"[new Date(d + "T12:00:00").getDay()], cx, 1643); });
-  } else if (sv) { x.textAlign = "center"; x.fillStyle = "#96A09B"; x.font = F(700, 36); x.fillText("DAY STRAIN", 540, 1580); x.fillStyle = strainColor(sv); x.font = F(900, 84); x.fillText(`${sv}`, 540, 1662); }
-  x.textAlign = "center"; x.fillStyle = "#F0F4F1"; x.font = F(900, 52); x.fillText("crease.", 540, 1746);
-  x.fillStyle = "#C8F031"; x.beginPath(); x.roundRect(320, 1772, 440, 84, 42); x.fill(); x.fillStyle = "#000"; x.font = F(800, 40); x.fillText("creasecricket.app", 540, 1828);
+  if (sticker) { x.shadowColor = "rgba(0,0,0,.7)"; x.shadowBlur = 14; x.textAlign = "left"; x.fillStyle = "#fff"; x.font = F(900, 44); x.fillText("crease.", 64, c.height - 34); if (week || sv) { x.textAlign = "right"; x.fillStyle = week ? "#C8F031" : strainColor(sv); x.fillText(week ? `${nd} of 7 days` : `Strain ${sv}`, 1016, c.height - 34); } return c; }
+  x.textAlign = "center";
+  if (line) { x.fillStyle = "#F0F4F1"; fit(line, 600, 42, 940, true); x.fillText(line, 540, 1486); }
+  if (week) { // the week as a scorer writes an over: filled for a day trained, a dot for a day off
+    days.forEach((d, i) => { const cx = 540 + (i - 3) * 104; if (did[i]) { x.fillStyle = "#C8F031"; x.beginPath(); x.arc(cx, 1584, 24, 0, Math.PI * 2); x.fill(); } else { x.fillStyle = "rgba(255,255,255,.09)"; x.beginPath(); x.arc(cx, 1584, 24, 0, Math.PI * 2); x.fill(); x.fillStyle = "#fff"; x.beginPath(); x.arc(cx, 1584, 5, 0, Math.PI * 2); x.fill(); } x.fillStyle = "#AEB8B2"; x.font = F(700, 26); x.fillText("SMTWTFS"[new Date(d + "T12:00:00").getDay()], cx, 1652); });
+    x.font = F(700, 30); x.fillStyle = "#AEB8B2"; x.fillText(`${nd} ${nd === 1 ? "day" : "days"} on${nd < 7 ? `, ${7 - nd} dot ${nd === 6 ? "ball" : "balls"}` : ". No dot balls."}`, 540, 1698);
+  } else if (sv) { x.fillStyle = "#AEB8B2"; x.font = F(700, 30); x.fillText("DAY STRAIN", 540, 1562); x.fillStyle = strainColor(sv); x.font = F(900, 84); const w = x.measureText(String(sv)).width; x.fillText(String(sv), 540, 1644); x.textAlign = "left"; x.fillStyle = "#AEB8B2"; x.font = F(700, 32); x.fillText("/21", 540 + w / 2 + 10, 1644); }
+  x.textAlign = "left"; x.fillStyle = "#fff"; x.font = F(900, 56); x.fillText("crease.", 200, 1800);
+  x.fillStyle = "#C8F031"; x.beginPath(); x.roundRect(470, 1752, 410, 72, 36); x.fill(); x.textAlign = "center"; x.fillStyle = "#000"; x.font = F(800, 36); x.fillText("creasecricket.app", 675, 1800);
   return c;
 }
 function shareDaySheet() {
   const d0 = dayItems(), w0 = weekItems(); if (!d0.length && !w0.length) return toast("Log something first, then share it");
-  let week = !d0.length, all, on, sticker = false, file = null, turn = 0;
+  let week = !d0.length, all, on, sticker = false, file = null, turn = 0, ln = 0;
   openSheet(`<div class="sheet-head"><h2 id="sheet-title">📤 Share my training</h2><button class="close" data-close aria-label="Close">×</button></div>
   ${d0.length ? `<div class="chips" id="sdw" style="margin-bottom:10px"><button type="button" class="chip" data-v="day" aria-pressed="true">Today</button><button type="button" class="chip" data-v="week" aria-pressed="false">This week</button></div>` : ""}
   <div class="chips" id="sdk" style="margin-bottom:10px"><button type="button" class="chip" data-v="full" aria-pressed="true">🖼️ Full picture</button><button type="button" class="chip" data-v="sticker" aria-pressed="false">🏷️ Sticker</button></div>
   <div id="sdib"></div>
   <div style="display:flex;justify-content:center;align-items:center;background:linear-gradient(135deg,#4b5d52,#26302b);border-radius:18px;padding:12px;min-height:120px"><img id="sdimg" alt="Preview of your picture" style="max-width:100%;max-height:44vh;border-radius:10px;display:block"></div>
+  <div class="row2" id="sdln" style="margin-top:10px"><button type="button" class="btn ghost" id="sdnew" style="min-height:44px">🎲 New line</button><button type="button" class="btn ghost" id="sdno" style="min-height:44px">No line</button></div>
   <p class="note" id="sdtip" style="margin:10px 0"></p>
   <button class="btn" id="sdgo">Share</button>
   <p class="note" style="margin:8px 0 0">Only your numbers go on it. Your notes and how you felt stay private.</p>`);
   const pick = () => {
-    all = week ? w0 : d0; on = all.map((_, i) => i < DAY_MAX);
+    if (ln > 0) ln = 0; all = week ? w0 : d0; on = all.map((_, i) => i < DAY_MAX);
     $("sdib").innerHTML = all.length > 1 ? `<p class="note" style="margin:0 0 6px">Tap to leave something out.</p><div class="chips" id="sdi" style="margin-bottom:10px">${all.map((it, i) => `<button type="button" class="chip" data-i="${i}" aria-pressed="${on[i]}">${it.e} ${esc(it.name)}</button>`).join("")}</div>` : "";
     draw();
   };
   const draw = async () => {
     const me = ++turn; file = null; $("sdgo").disabled = true;
-    const c = drawDay(all.filter((_, i) => on[i]), sticker, week), blob = await new Promise((r) => c.toBlob(r, "image/png"));
+    const its = all.filter((_, i) => on[i]), lines = dayLines(its, week); $("sdln").hidden = sticker; $("sdln").style.display = sticker ? "none" : "";
+    const c = drawDay(its, sticker, week, ln < 0 ? "" : lines[ln % lines.length]), blob = await new Promise((r) => c.toBlob(r, "image/png"));
     if (me !== turn || !$("sdimg")) return;
     $("sdimg").src = c.toDataURL("image/png"); file = new File([blob], `crease-my-${week ? "week" : "day"}${sticker ? "-sticker" : ""}.png`, { type: "image/png" }); $("sdgo").disabled = false;
     $("sdtip").innerHTML = sticker ? "Best for <b>Instagram stories</b>. Save the image, then add it over your own photo with the photo sticker." : "Works on <b>TikTok</b> and <b>Instagram</b>. Tap Share and pick the app. Not in the list? Save the image and post it from your photos.";
   };
+  $("sdnew").onclick = () => { ln = ln < 0 ? 0 : ln + 1; draw(); }; $("sdno").onclick = () => { ln = -1; draw(); };
   $("sdk").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; sticker = b.dataset.v === "sticker"; $("sdk").querySelectorAll(".chip").forEach((z) => z.setAttribute("aria-pressed", String(z === b))); draw(); };
   if ($("sdw")) $("sdw").onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; week = b.dataset.v === "week"; $("sdw").querySelectorAll(".chip").forEach((z) => z.setAttribute("aria-pressed", String(z === b))); pick(); };
   $("sdib").onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; const i = +b.dataset.i, k = on.filter(Boolean).length; if (on[i] && k === 1) return toast("Keep at least one"); if (!on[i] && k >= DAY_MAX) return toast(`${DAY_MAX} fit on one picture. Take one off first.`); on[i] = !on[i]; b.setAttribute("aria-pressed", String(on[i])); draw(); };
