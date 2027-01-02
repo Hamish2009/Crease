@@ -18,6 +18,9 @@
   .ck .ckd{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.ck .ckd button{min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--s2);color:var(--ink);font:700 16px Inter,sans-serif;cursor:pointer;padding:0}.ck .ckd button[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:#000}
   .ck button:focus-visible{outline:3px solid #A9C8FF;outline-offset:2px}
   .ck .ckout{border-left:4px solid var(--c);padding:2px 0 2px 14px;margin:14px 0 16px}.ck .ckout b{display:block;color:var(--c);font:800 24px/1.15 'Inter Tight',Inter,sans-serif;margin-bottom:6px}.ck .ckout p{margin:0 0 4px;font-size:16px;line-height:1.45;color:var(--ink)}
+  .ck .ckb{margin:12px 0}.ck .ckb div{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;margin-bottom:6px}.ck .ckout .ckb b{display:inline;font-size:20px;margin:0;color:var(--ink)}.ck .ckout .ckb.over b{color:#FF7A59}.ck .ckb small{font:500 14px Inter,sans-serif;letter-spacing:0;color:var(--mut)}
+  .ck .ckb i{display:block;position:relative;height:14px;border-radius:7px;background:var(--s2);overflow:hidden}.ck .ckb u,.ck .ckb s{position:absolute;top:0;bottom:0;left:0;background:var(--lime)}.ck .ckb.over u{background:#F5C451}.ck .ckb s{background:#FF7A59}.ck .ckb em{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#fff}
+  .ck .ckshare{width:100%;min-height:50px;margin-top:10px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:700 15px Inter,sans-serif;cursor:pointer;padding:0 14px}
   .ck .btn{width:100%}.ck .ckf{color:var(--mut);font-size:13px;line-height:1.4;margin:12px 0 0}.ck .ckf a{color:inherit}`;
   document.head.append(css);
   box.className = "ck";
@@ -29,25 +32,39 @@
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   function result() {
     const a = AGES.find((x) => x[0] === st.age); if (!a || !st.overs || !st.days) { document.getElementById("ckres").innerHTML = ""; return; } // no verdict until they have answered all three
-    const [k, label, match, days] = a; let col = "var(--lime)", head, lines;
+    const [k, label, match, days] = a; let col = "var(--lime)", head, lines, bars = "", say = "";
     if (k === "adult") { head = "No set limit at 19+"; col = "#6EA8FF"; lines = ["Cricket Australia's junior limits stop at 19. What matters now is sudden jumps.", "Crease learns your usual week and warns you when your overs spike."]; }
     else {
       const o = st.overs - match, d = st.days - days;
-      lines = [`${plural(st.overs, "over")} in a day. The guideline for ${label.replace("Under", "under")} is up to ${match} in a match.`, `${plural(st.days, "day")} of bowling. The guideline is up to ${days} a week.`];
-      if (o > 0 || d > 0) { head = "Over the guideline"; col = "#FF7A59"; }
+      const who = label.replace("Under", "under");
+      // The line on each bar is the guideline. Anything past it is over.
+      const bar = (name, n, max, unit) => { const top = Math.max(n, max) * 1.15, over = n > max; return `<div class="ckb${over ? " over" : ""}"><div><span>${name}</span><b>${n}<small> of ${max} ${unit}</small></b></div><i><u style="width:${(Math.min(n, max) / top) * 100}%"></u>${over ? `<s style="left:${(max / top) * 100}%;width:${((n - max) / top) * 100}%"></s>` : ""}<em style="left:${(max / top) * 100}%"></em></i></div>`; };
+      bars = bar("Biggest day", st.overs, match, "overs") + bar("Bowling days", st.days, days, "days");
+      lines = [`The guideline for ${who} is up to ${match} overs in a match and ${plural(days, "bowling day")} a week.`];
+      say = `I checked our young quick's week: ${plural(st.overs, "over")} in one day and ${plural(st.days, "bowling day")}. Cricket Australia's guideline for ${who} is up to ${match} overs in a match and ${days} days a week. Check yours free:`;
+      if (o > 0 || d > 0) { head = o > 0 ? `${plural(o, "over")} past the guideline` : `${plural(d, "day")} past the guideline`; col = "#FF7A59"; lines.push("Worth a lighter few days, and a chat with their coach."); }
       else if (o === 0 || d === 0) { head = "Right on the limit"; col = "#F5C451"; }
       else { head = "Within the guideline"; lines.push("Nets, school, club and rep all add up. Crease keeps count so it stays that way."); }
     }
-    document.getElementById("ckres").innerHTML = `<div class="ckout" style="--c:${col}"><b>${head}</b>${lines.map((l) => `<p>${l}</p>`).join("")}</div>
+    document.getElementById("ckres").innerHTML = `<div class="ckout" style="--c:${col}"><b>${head}</b>${bars}${lines.map((l) => `<p>${l}</p>`).join("")}</div>
     <a class="btn" href="${app}" data-trial="checker">Start 7-day free trial with Premium</a>
+    ${say ? '<button type="button" class="ckshare" data-share>Send to a coach or parent</button>' : ""}
     <p class="ckf">No card needed. A guide only, not medical advice. Based on <a href="${CA}" target="_blank" rel="noopener">Cricket Australia's junior pace bowling guidelines</a>, which also limit overs in a row.</p>`;
+    st.say = say;
     // The app starts on the right age group. Never change one already picked in the app.
     try { const mine = sessionStorage.getItem("crease-ck") === "1"; if (mine || !localStorage.getItem("crease-caAge")) { localStorage.setItem("crease-caAge", k); sessionStorage.setItem("crease-ck", "1"); } } catch (e) {}
     if (!counted) { counted = true; try { window.Crease && Crease.trackStep("check_week", where); } catch (e) {} }
   }
+  // Opens the phone's own share menu. Nothing is sent unless they pick someone.
+  async function share(b) {
+    const url = "https://creasecricket.app/trial/?ref=weekcheck";
+    try { if (navigator.share) return await navigator.share({ text: st.say, url }); } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(st.say + " " + url); b.textContent = "Copied. Paste it in a message"; } catch (e) { b.textContent = "Couldn't copy. Take a screenshot instead"; }
+  }
   const press = (sel, b) => box.querySelectorAll(sel).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   box.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
+    if ("share" in b.dataset) return share(b);
     if (b.dataset.age) { st.age = b.dataset.age; press("[data-age]", b); }
     if (b.dataset.day) { st.days = Number(b.dataset.day); press("[data-day]", b); }
     result();

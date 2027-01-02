@@ -222,24 +222,28 @@ function authView(root) {
   if (!authView.mode) { const w = waitingCode(); if (w) return codeView(root, w); }
   const up = mode === "up", forgot = mode === "forgot";
   // Coach or player: picked here, saved with the account, and it decides which set-up they get next.
-  const role0 = authView.role || (pref("wantCoach", "") === "1" ? "coach" : "player");
-  const upLede = (r) => r === "coach" ? "See every bowler's load, add overs and message your squad." : "Counts your overs and warns you before you overdo it.";
+  const role0 = authView.role || (pref("wantCoach", "") === "1" ? "coach" : /[?&]for=parent\b/.test(location.search) ? "parent" : "player");
+  const upLede = (r) => r === "coach" ? "See every bowler's load, add overs and message your squad." : r === "parent" ? "Counts their overs and warns you before they overdo it." : "Counts your overs and warns you before you overdo it.";
+  const upHead = (r) => r === "parent" ? "Keep them <span>on the park.</span>" : "Bowl fast. <span>Stay on the park.</span>";
+  const upAge = (r) => r === "parent" ? "How old is your child?" : "How old are you?";
+  const upOk = (r) => r === "parent" ? "I'm their parent or guardian. I've read the Terms and Privacy Policy and say yes to them using Crease." : "A parent or guardian has read the Terms and Privacy Policy and says yes to using Crease.";
   root.innerHTML = `<div class="auth-bg" aria-hidden="true"></div><form class="auth" id="af" novalidate>
   <div class="auth-top">${logo}</div>
   ${forgot ? "" : `<div class="auth-seg" role="tablist"><button type="button" role="tab" data-mode="in" ${!up ? 'aria-selected="true"' : ""}>Sign in</button><button type="button" role="tab" data-mode="up" ${up ? 'aria-selected="true"' : ""}>Create account</button></div>`}
-  <h1 ${up ? 'style="font-size:34px;margin-bottom:6px"' : ""}>${mode === "in" ? "Welcome back<b>.</b>" : up ? "Bowl fast. <span>Stay on the park.</span>" : "Reset your password<b>.</b>"}</h1>
+  <h1 id="ahead" ${up ? 'style="font-size:34px;margin-bottom:6px"' : ""}>${mode === "in" ? "Welcome back<b>.</b>" : up ? upHead(role0) : "Reset your password<b>.</b>"}</h1>
   <p class="lede" id="alede" ${up ? 'style="font-size:15px;margin-bottom:10px;line-height:1.35"' : ""}>${forgot ? "We'll email you a link to choose a new password." : up ? upLede(role0) : "Your overs, your speed and your diary, right where you left them."}</p>
   ${up ? `<div style="display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,rgba(200,240,49,.18),rgba(200,240,49,.06));border:1.5px solid var(--lime);border-radius:18px;padding:12px 14px;margin:0 0 12px"><span style="font-size:28px" aria-hidden="true">🎁</span><span><b style="display:block;font-size:17px;color:var(--lime)">7-day free trial with Premium</b><span style="font-size:14px;color:var(--soft)">No card needed. Takes 30 seconds.</span></span></div>` : ""}
-  ${up ? `<fieldset class="auth-age"><legend>I'm a</legend>
+  ${up ? `<fieldset class="auth-age three"><legend>I'm a</legend>
     <label class="pill"><input type="radio" name="role" value="player" ${role0 === "player" ? "checked" : ""}><span>Player</span></label>
+    <label class="pill"><input type="radio" name="role" value="parent" ${role0 === "parent" ? "checked" : ""}><span>Parent</span></label>
     <label class="pill"><input type="radio" name="role" value="coach" ${role0 === "coach" ? "checked" : ""}><span>Coach</span></label></fieldset>
-  <p class="note" style="margin:-4px 0 12px">Parent? Pick Player and set it up for your child, with their age below.</p>` : ""}
+  <p class="note" id="aparnote" style="margin:-4px 0 12px" ${role0 === "parent" ? "" : "hidden"}>You make the account and can log for them, or sign in on their phone too.</p>` : ""}
   <label class="f">Email<input id="ae" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(authView.email || "")}" required></label>
   ${forgot ? "" : `<label class="f">Password<span class="pw"><input id="ap" type="password" autocomplete="${up ? "new-password" : "current-password"}" minlength="8" placeholder="${up ? "At least 8 characters" : "Your password"}" required><button type="button" class="pw-eye" id="aeye" aria-label="Show password">Show</button></span></label>`}
-  ${up ? `<fieldset class="auth-age"><legend>How old are you?</legend>
+  ${up ? `<fieldset class="auth-age"><legend id="aagel">${upAge(role0)}</legend>
     <label class="pill"><input type="radio" name="age" value="adult"><span>18 or over</span></label>
     <label class="pill"><input type="radio" name="age" value="u18"><span>Under 18</span></label></fieldset>
-  <label class="tick" id="pwrap" hidden><input type="checkbox" id="apar"><span>A parent or guardian has read the Terms and Privacy Policy and says yes to using Crease.</span></label>
+  <label class="tick" id="pwrap" hidden><input type="checkbox" id="apar"><span id="apart">${upOk(role0)}</span></label>
   <label class="tick"><input type="checkbox" id="aterms"><span>I agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>` : ""}
   <p class="err" id="aerr" role="alert"></p>
   <button class="btn" type="submit">${mode === "in" ? "Sign in" : up ? "Start 7-day free trial with Premium" : "Send reset link"}</button>
@@ -249,7 +253,9 @@ function authView(root) {
   ${up ? '<p class="note">Your sleep, check-ins and diary notes stay private to you. Coaches never see them.</p>' : ""}
   </form>`;
   if ($("aeye")) $("aeye").onclick = () => { const p = $("ap"), show = p.type === "password"; p.type = show ? "text" : "password"; $("aeye").textContent = show ? "Hide" : "Show"; $("aeye").setAttribute("aria-label", show ? "Hide password" : "Show password"); };
-  root.querySelectorAll("input[name=role]").forEach((r) => (r.onchange = () => { if (!r.checked) return; authView.role = r.value; $("aerr").textContent = ""; $("alede").textContent = upLede(r.value); }));
+  root.querySelectorAll("input[name=role]").forEach((r) => (r.onchange = () => { if (!r.checked) return; const was = authView.role || role0; authView.role = r.value; $("aerr").textContent = ""; $("alede").textContent = upLede(r.value); $("ahead").innerHTML = upHead(r.value); $("aagel").textContent = upAge(r.value); $("apart").textContent = upOk(r.value); $("aparnote").hidden = r.value !== "parent";
+    // "I'm their parent" and "my parent said yes" are different promises, so a tick for one never counts for the other.
+    if ((was === "parent") !== (r.value === "parent")) $("apar").checked = false; }));
   root.querySelectorAll("input[name=age]").forEach((r) => (r.onchange = () => { $("aerr").textContent = ""; $("pwrap").hidden = r.value !== "u18" || !r.checked; }));
   $("af").onsubmit = async (e) => {
     e.preventDefault();
@@ -259,15 +265,15 @@ function authView(root) {
     if (!forgot && pw.length < 8) return (er.textContent = "Password needs at least 8 characters.");
     let meta = null;
     if (up) {
-      const role = (root.querySelector("input[name=role]:checked") || {}).value;
-      if (!role) return (er.textContent = "Tell us if you're a player or a coach.");
+      const who = (root.querySelector("input[name=role]:checked") || {}).value, parent = who === "parent", role = parent ? "player" : who;
+      if (!role) return (er.textContent = "Tell us if you're a player, parent or coach.");
       const bad = emailProblem(em); if (bad) return (er.textContent = bad);
       const age = (root.querySelector("input[name=age]:checked") || {}).value;
-      if (!age) return (er.textContent = "Tell us if you're 18 or over, or under 18.");
-      if (age === "u18" && !$("apar").checked) return (er.textContent = "Under 18? Ask a parent or guardian first, then tick the box.");
+      if (!age) return (er.textContent = parent ? "Tell us if your child is 18 or over, or under 18." : "Tell us if you're 18 or over, or under 18.");
+      if (age === "u18" && !$("apar").checked) return (er.textContent = parent ? "Tick the box to say you're their parent or guardian." : "Under 18? Ask a parent or guardian first, then tick the box.");
       if (!$("aterms").checked) return (er.textContent = "Tick the box to agree to the Terms and Privacy Policy.");
       setPref("wantCoach", role === "coach" ? "1" : "");
-      meta = { role, terms_version: TERMS_V, terms_at: new Date().toISOString(), under18: age === "u18", parent_ok: age === "u18" ? true : null, consent_full: true };
+      meta = { role, terms_version: TERMS_V, terms_at: new Date().toISOString(), under18: age === "u18", parent_ok: age === "u18" ? true : null, consent_full: true, ...(parent ? { parent: true } : {}) };
     }
     b.disabled = true; er.textContent = "";
     try {
@@ -400,14 +406,14 @@ function setupView(root, editing) {
   // Agreed on the create account screen (same questions, same wording)? Save that instead of asking again.
   const agreed = !editing && um.consent_full && um.terms_version === TERMS_V && (um.under18 === false || (um.under18 === true && um.parent_ok === true)) ? { version: um.terms_version, under18: um.under18, guardian: um.under18 } : null;
   // Already picked on the create account screen? Then go straight to that set-up, with a way to switch.
-  const metaRole = !editing && !p.role && ((S.user && S.user.user_metadata) || {}).role, picked = metaRole === "coach" || metaRole === "player" ? metaRole : "";
+  const metaRole = !editing && !p.role && ((S.user && S.user.user_metadata) || {}).role, picked = metaRole === "coach" || metaRole === "player" ? metaRole : "", par = !editing && !!um.parent && picked === "player";
   root.innerHTML = `<form class="${editing ? "" : "auth"}" id="pf" novalidate>${editing ? "" : logo}
-  <h1 style="${editing ? "font-size:22px;margin-bottom:16px" : ""}">${editing ? "Edit profile" : picked === "coach" ? "Set up your coach account." : "Quick set-up."}</h1>
+  <h1 style="${editing ? "font-size:22px;margin-bottom:16px" : ""}">${editing ? "Edit profile" : picked === "coach" ? "Set up your coach account." : par ? "Set up your child." : "Quick set-up."}</h1>
   ${editing ? "" : '<p class="lede">A few quick questions and you are in.</p>'}
-  ${picked ? `<p class="note" id="pswitch" style="margin:-6px 0 14px">Not a ${picked}? <button type="button" class="link" id="pswb" style="display:inline;padding:0;min-height:0">Switch to ${picked === "coach" ? "player" : "coach"}</button></p>` : ""}
+  ${picked && !par ? `<p class="note" id="pswitch" style="margin:-6px 0 14px">Not a ${picked}? <button type="button" class="link" id="pswb" style="display:inline;padding:0;min-height:0">Switch to ${picked === "coach" ? "player" : "coach"}</button></p>` : ""}
   <div class="f" id="prolebox" ${picked ? "hidden" : ""} style="${picked ? "display:none" : "display:block"};margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">I'm a</span>
   <div class="chips" id="prole" style="margin-top:8px"><button type="button" class="chip" data-v="player" aria-pressed="${p.role !== "coach"}">Player</button><button type="button" class="chip" data-v="coach" aria-pressed="${p.role === "coach"}">Coach</button></div></div>
-  <label class="f">First name<input id="pn" maxlength="60" autocomplete="given-name" value="${esc(p.name || "")}" required></label>
+  <label class="f">${par ? "Your child's first name" : "First name"}<input id="pn" maxlength="60" autocomplete="${par ? "off" : "given-name"}" value="${esc(p.name || "")}" required></label>
   ${editing ? "" : `<details class="more" style="margin:0 0 14px"><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--lime);font-weight:600">+ Add a club${picked === "coach" ? "" : " or overs limit"} (optional)</summary>`}
   <label class="f">Club (optional)<input id="pc" maxlength="80" list="clublist" autocomplete="off" placeholder="Start typing, e.g. Holland Park" value="${esc(p.club || "")}"></label>
   <datalist id="clublist">${CLUBS.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
@@ -415,7 +421,7 @@ function setupView(root, editing) {
   <div id="plimit" ${p.role === "coach" ? "hidden" : ""}><label class="f">Weekly overs limit (ask your coach)<input id="pt" type="number" inputmode="numeric" min="0" max="200" value="${esc(p.weekly_overs_target ?? "")}" placeholder="Leave blank for a sensible default"></label></div>
   ${editing ? "" : "</details>"}
   <div id="pplayer" ${p.role === "coach" ? "hidden" : ""}>
-  <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">What do you mainly do?</span>
+  <div class="f" style="display:block;margin-bottom:14px"><span style="font-size:14px;color:var(--mut);font-weight:600">${par ? "What do they mainly do?" : "What do you mainly do?"}</span>
   <div class="chips" id="psk" style="margin-top:8px">${SKILLS.map((s) => `<button type="button" class="chip" data-v="${s}" aria-pressed="${p.skill === s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join("")}</div></div>
   </div>
   ${editing || agreed ? "" : consentHtml()}
@@ -426,12 +432,12 @@ function setupView(root, editing) {
   let skill = p.skill || "", role = p.role === "coach" || (!p.role && (picked ? picked === "coach" : pref("wantCoach", "") === "1")) ? "coach" : "player";
   if (role === "coach" && !p.role) { root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === "coach"))); $("pplayer").hidden = $("plimit").hidden = true; }
   root.querySelectorAll("#prole .chip").forEach((b) => (b.onclick = () => { role = b.dataset.v; root.querySelectorAll("#prole .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("pplayer").hidden = $("plimit").hidden = role === "coach"; }));
-  if (picked) $("pswb").onclick = () => { $("pswitch").remove(); $("prolebox").hidden = false; $("prolebox").style.display = "block"; root.querySelector(`#prole [data-v="${picked === "coach" ? "player" : "coach"}"]`).click(); if (picked === "coach") root.querySelector("h1").textContent = "Quick set-up."; };
+  if ($("pswb")) $("pswb").onclick = () => { $("pswitch").remove(); $("prolebox").hidden = false; $("prolebox").style.display = "block"; root.querySelector(`#prole [data-v="${picked === "coach" ? "player" : "coach"}"]`).click(); if (picked === "coach") root.querySelector("h1").textContent = "Quick set-up."; };
   root.querySelectorAll("#psk .chip").forEach((b) => (b.onclick = () => { skill = b.dataset.v; root.querySelectorAll("#psk .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }));
   const checkConsent = editing ? null : agreed ? () => ({ ok: agreed }) : wireConsent();
   $("pf").onsubmit = async (e) => {
     e.preventDefault();
-    const name = $("pn").value.trim(); if (!name) return ($("perr").textContent = "Add your first name.");
+    const name = $("pn").value.trim(); if (!name) return ($("perr").textContent = par ? "Add their first name." : "Add your first name.");
     const cons = checkConsent ? checkConsent() : null; if (cons && cons.err) return ($("perr").textContent = cons.err);
     const t = role === "coach" || $("pt").value === "" ? null : Math.max(0, Math.min(200, Math.round(Number($("pt").value))));
     if (role === "coach") skill = "";
@@ -5401,6 +5407,7 @@ function welcomeSheet() {
   const tile = (attr, v, e, t, d, on) => `<button type="button" class="chip" ${attr}="${v}" aria-pressed="${on}" style="display:flex;align-items:center;gap:12px;text-align:left;min-height:64px;width:100%;margin:0 0 8px;padding:10px 14px"><span style="font-size:28px" aria-hidden="true">${e}</span><span><b style="display:block;font-size:17px">${t}</b>${d ? `<span class="td" style="font-size:13px;color:var(--soft);font-weight:500">${d}</span>` : ""}</span></button>`;
   const q = (h, sub) => `<p class="mpk"></p><h2 class="mpq">${h}</h2>${sub ? `<p class="mps">${sub}</p>` : ""}`;
   const row = (e, t, d) => `<div style="display:flex;gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--s2)"><span style="flex:none;width:52px;height:52px;border-radius:16px;background:var(--s1);display:grid;place-items:center;font-size:26px" aria-hidden="true">${e}</span><div><b style="font-size:17px">${t}</b><p class="soft" style="margin:2px 0 0;font-size:14px">${d}</p></div></div>`;
+  const par = !coach && !!((S.user && S.user.user_metadata) || {}).parent;
   const hs = homeScreenSteps();
   // Coaches: numbered how-tos, one job per screen.
   const how = (list) => list.map((t, i) => `<div style="display:flex;gap:14px;align-items:center;padding:14px;border-radius:18px;background:var(--s1);margin-bottom:10px"><b style="flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--lime);color:#000;font-size:16px">${i + 1}</b><span style="font-size:16px;line-height:1.35">${t}</span></div>`).join("");
@@ -5413,10 +5420,10 @@ function welcomeSheet() {
       { key: "csquad", html: q("Get your players in", "You do this once for each squad.") + how(["On Squads, tap <b>New squad</b> and give it a name.", "Tap <b>Invite players with a link</b> and send it to your group chat.", "Players tap the link and sign up. They show up in your squad."]) },
       { key: "covers", html: q("Add overs to a player's bowling load", "Do it after each session. It takes a few seconds per bowler.") + how(["Tap <b>+</b> at the bottom, or <b>+ Overs</b> next to a player.", "Pick the player, then Nets or Match, and the day.", "Set how many overs they bowled in that session and tap <b>Save</b>."]) + `<p class="muted" style="margin:10px 0 0;font-size:14px">If they've already logged overs for that day, Crease checks with you first so nothing counts twice.</p>` },
       { key: "cmsg", html: q("Message your players", "For training changes, reminders and well dones.") + how(["On Squads, find the message box in your squad.", "Type your message and tap <b>Send to squad</b>.", "Everyone in the squad sees it on their home page."]) + `<p class="muted" style="margin:10px 0 0;font-size:14px">Messages go to the whole squad, never to one player. Parents with their child's link see them too.</p>` },
-    ] : [{ key: "age", html: q("How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
+    ] : [{ key: "age", html: q(par ? "How old are they?" : "How old are you?", "Under 19, Crease uses Cricket Australia's junior bowling limits. Over 19, it warns you when your overs spike.") +
       `<div class="chips tiles">${AGE_PICKS.map((g) => `<button type="button" class="chip" data-obage="${g.k}" aria-pressed="${st.age === g.k}"><b style="display:block;font-size:22px">${esc(g.label)}</b></button>`).join("")}</div>` },
-      { key: "level", html: q("What level do you play?", "So your skills sessions are the right difficulty.") + LEVELS.map(([k, e, t, d]) => tile("data-oblvl", k, e, t, d, pref("cricketLevel", "") === k)).join("") },
-      { key: "season", html: q("Are you playing at the moment?", "Your gym plan starts in the right part of the season.") + seasonTiles() },
+      { key: "level", html: q(par ? "What level do they play?" : "What level do you play?", "So your skills sessions are the right difficulty.") + LEVELS.map(([k, e, t, d]) => tile("data-oblvl", k, e, t, d, pref("cricketLevel", "") === k)).join("") },
+      { key: "season", html: q(par ? "Are they playing at the moment?" : "Are you playing at the moment?", "Your gym plan starts in the right part of the season.") + seasonTiles() },
       // Training profile: Crease builds the gym plan from these answers.
       { key: "exp", html: `<style>.chip[aria-pressed="true"] .td{color:rgba(0,0,0,.68)!important}</style>` + q("Have you been to the gym before?", "So your plan starts at the right level.") + tile("data-obexp", "new", "🌱", "Never, or hardly", "We'll start simple and teach every move", st.exp === "new") + tile("data-obexp", "some", "🙂", "A few times", "I know the basics", st.exp === "some") + tile("data-obexp", "reg", "💪", "I train regularly", "Squats, deadlifts, the lot", st.exp === "reg") },
       { key: "cardio", html: q("What cardio do you enjoy?", "Pick any. Your fitness days use what you like, so training stays fun.") + CARDIO.map(([k, e, t, d]) => tile("data-obcar", k, e, t, d, st.cardio.includes(k))).join("") },

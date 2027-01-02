@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Start your 7-day free trial · Crease</title>
 <meta name="description" content="Try Crease Premium free for 7 days. No card needed. Count every over, get a warning before a big week and check bowling speed with just a phone.">
-<meta property="og:title" content="Start your 7-day free trial of Crease">
-<meta property="og:description" content="Count every over, get a warning before a big week and check bowling speed with just a phone. No card needed.">
-<meta property="og:image" content="https://creasecricket.app/media/nets-real.jpg">
+<meta property="og:title" content="Is your young quick bowling too much?">
+<meta property="og:description" content="Check their week against Cricket Australia's guideline in 10 seconds. Free, no sign-up.">
+<meta property="og:image" content="https://creasecricket.app/media/share-week.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="https://creasecricket.app/trial/"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#000000">
 <link rel="canonical" href="https://creasecricket.app/trial/">
 <link rel="icon" href="../logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -55,7 +55,17 @@ main{overflow-x:clip}section{scroll-margin-top:70px}.btn.sm{width:auto;min-heigh
 .hero{padding:28px 0 0;gap:clamp(28px,6vw,80px);grid-template-columns:1.15fr .85fr;position:relative}.hero:before{content:"";position:absolute;z-index:-1;right:0;top:10%;width:70%;height:80%;background:radial-gradient(closest-side,#C8F03126,transparent)}
 h1{font-size:clamp(42px,6vw,76px);line-height:1}.ht .btn{min-width:min(100%,380px)}
 .ph{border:7px solid #20272400;border-color:#202724;border-radius:42px;overflow:hidden;background:#000;box-shadow:0 30px 80px #000,0 0 0 1px #39433e}.ph img,.ph video{display:block;width:100%;height:auto;max-height:none;border-radius:0}.ph video{aspect-ratio:600/1299;object-fit:cover;object-position:50% 50%}
-.ph.main{width:min(330px,100%);margin:0 auto;height:560px;border-bottom:0;border-radius:42px 42px 0 0;-webkit-mask:linear-gradient(#000 78%,transparent);mask:linear-gradient(#000 78%,transparent)}
+.livew{margin:0;text-align:center}.livew figcaption{font-size:13px;margin-top:14px}
+.ph.live{position:relative;width:min(340px,100%);margin:0 auto;padding:24px 20px 20px;text-align:left;border-radius:44px}
+.lt{display:flex;justify-content:space-between;align-items:baseline}.lt b{font:800 24px/1 'Inter Tight',Inter,sans-serif;letter-spacing:-.02em}.lt span{color:var(--mut);font-size:15px;font-weight:600}
+.lr{position:relative;width:196px;margin:66px auto 18px}.lr svg{display:block;width:100%;fill:none;stroke:var(--s2);stroke-width:15}#lring{stroke:#FF7A59;stroke-linecap:round;transition:stroke-dasharray .8s cubic-bezier(.2,.8,.2,1),stroke .4s}
+.lr p{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.lr p b{font:800 70px/1 'Inter Tight',Inter,sans-serif;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.lr p span{color:var(--mut);font-size:15px}
+.live ul{list-style:none;margin:0;padding:0}.live li{display:flex;gap:10px;align-items:center;min-height:42px;border-top:1px solid var(--s2);font-weight:600;font-size:16px;transition:opacity .45s,transform .45s}.live li span{color:var(--mut);width:36px;font-weight:500}.live li b{margin-left:auto;color:#6EA8FF;font-size:18px}
+.la{position:absolute;z-index:2;top:10px;left:10px;right:10px;box-shadow:0 14px 34px #000c;background:#FF7A59;color:#190500;border-radius:30px;padding:13px 20px 14px;font-size:15px;line-height:1.35;font-weight:500;transition:opacity .4s,transform .5s cubic-bezier(.2,1.3,.4,1)}.la b{display:block;font:800 21px/1.15 'Inter Tight',Inter,sans-serif;margin-bottom:3px}
+.live li.off{opacity:0;transform:translateY(10px)}.la.off{opacity:0;transform:translateY(-110%)}
+.gap{text-align:center}.gap p{color:var(--mut);font-size:20px}.gap>div>b{display:block;font:800 clamp(120px,30vw,220px)/.9 'Inter Tight',Inter,sans-serif;letter-spacing:-.06em}.g1{opacity:.62;margin-bottom:26px}.g1>b{font-size:clamp(76px,18vw,130px)!important}.g2>p{color:var(--ink)!important;font-weight:700}.g2>b{color:#FF7A59}
+.gb{display:flex;gap:4px;max-width:560px;margin:22px auto}.gb i{font-style:normal;font-weight:800;font-size:15px;color:#190500;background:#FF7A59;padding:14px 4px;transform-origin:left;transition:transform .7s cubic-bezier(.2,.8,.2,1)}.gb i:first-child{border-radius:14px 4px 4px 14px}.gb i.c{background:var(--ink);color:#000;border-radius:4px 14px 14px 4px}.gap.wait .gb i:not(.c){transform:scaleX(0)}
+.gt{max-width:26em;margin:0 auto}.gt strong{color:var(--ink)}
 .ckwrap{max-width:560px;margin:0 auto;padding:24px 0 72px}
 .b .eye{color:var(--lime);font-weight:700;font-size:15px;margin-bottom:10px}h2{font-size:clamp(34px,5vw,56px)}
 section.b{border-top:0;padding:64px 0}
@@ -66,24 +76,33 @@ section.b{border-top:0;padding:64px 0}
 .quote blockquote{margin:0 0 18px;font:800 clamp(28px,4.4vw,48px)/1.12 'Inter Tight',Inter,sans-serif;letter-spacing:-.025em;text-wrap:balance}.quote p{color:var(--mut)}.quote p b{color:var(--ink)}
 .faq details{border-bottom:1px solid var(--line)}.faq summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px;padding:20px 0;font-weight:700;font-size:18px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";color:var(--lime);font-size:26px;line-height:1}.faq details[open] summary:after{content:"\2013"}.faq details p{color:var(--mut);padding:0 0 20px;max-width:40em}.faq summary:focus-visible{outline:3px solid var(--sky)}
 .end h2{font-size:clamp(42px,7vw,84px)}#stick{display:none}
-@media(max-width:760px){.hero{grid-template-columns:1fr;gap:34px;padding-top:20px}.bar .btn{width:auto}.ph.main{height:470px}.steps{grid-template-columns:1fr}.steps li{display:grid;grid-template-columns:52px 1fr;column-gap:8px}.steps li:before{grid-row:1/3;font-size:44px}section.b{padding:52px 0}#stick:not([hidden]){display:flex;position:fixed;left:12px;right:12px;bottom:12px;width:auto;z-index:14;box-shadow:0 12px 40px #000}}
+@media(max-width:760px){.hero{grid-template-columns:1fr;gap:34px;padding-top:20px}.bar .btn{width:auto}.steps{grid-template-columns:1fr}.steps li{display:grid;grid-template-columns:52px 1fr;column-gap:8px}.steps li:before{grid-row:1/3;font-size:44px}section.b{padding:52px 0}#stick:not([hidden]){display:flex;position:fixed;left:12px;right:12px;bottom:12px;width:auto;z-index:14;box-shadow:0 12px 40px #000}}
 </style>
 </head>
 <body>
-<header class="bar"><div><a class="logo" href="../" aria-label="Crease home"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg><span>crease<b>.</b></span></a><a class="btn sm" href="../app/" data-trial="bar">Start free</a></div></header>
+<header class="bar"><div><a class="logo" href="../" aria-label="Crease home"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" stroke="#1C2320" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="40" stroke="#C8F031" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="188 252" transform="rotate(-90 50 50)"/><rect x="36" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="47" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="58" y="35" width="6" height="34" rx="3" fill="#F2F5F3"/><rect x="35" y="29" width="14" height="4" rx="2" fill="#C8F031"/><rect x="51" y="29" width="14" height="4" rx="2" fill="#C8F031"/></svg><span>crease<b>.</b></span></a><a class="btn sm" href="../app/?for=parent" data-trial="bar">Start free</a></div></header>
 <main>
 <section class="hero">
 <div class="ht">
 <h1>Coaches teach you how to bowl. <em>Nobody teaches you how much.</em></h1>
 <p class="lede">Crease counts every over your young quick bowls and warns you before they overdo it.</p>
-<a class="btn" href="../app/" data-trial="top">Start 7-day free trial with Premium</a>
+<a class="btn" href="../app/?for=parent" data-trial="top">Start 7-day free trial with Premium</a>
 <p class="sure">No card needed. Nothing to cancel.</p>
 </div>
-<div class="ph main"><img src="../media/app-risk.jpg" width="600" height="1299" alt="The Crease app showing injury risk today as high: 18 overs this week, over the limit of 16. Example player."></div>
+<figure class="livew"><div class="ph live" id="live" role="img" aria-label="An example week in Crease: 5 overs at nets on Monday, 6 in a school game on Wednesday and 7 in a club game on Saturday. That makes 18 overs, over a weekly limit of 16, and Crease shows injury risk as high.">
+<div class="lt"><b>This week</b><span id="lday">Saturday</span></div>
+<div class="lr"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="86"/><circle id="lring" cx="100" cy="100" r="86" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 100 100)"/></svg><p><b id="lnum">18</b><span>of 16 overs</span></p></div>
+<ul><li><span>Mon</span>Nets<b>+5</b></li><li><span>Wed</span>School game<b>+6</b></li><li><span>Sat</span>Club game<b>+7</b></li></ul>
+<div class="la"><b>Injury risk: High</b>18 overs this week, over your limit of 16. Take a lighter day or two.</div>
+</div><figcaption>An example week. A guide only, not medical advice.</figcaption></figure>
 </section>
-<section class="ckwrap"><div id="checker" data-app="../app/" data-where="trial"></div></section>
+<section class="ckwrap"><div id="checker" data-app="../app/?for=parent" data-where="trial"></div></section>
+<section class="b gap" id="gap"><div class="g1"><p>The scorebook says</p><b>7</b></div><div class="g2"><p>They really bowled</p><b>18</b></div>
+<div class="gb" aria-hidden="true"><i style="flex:5">Nets 5</i><i style="flex:6">School 6</i><i class="c" style="flex:7">Club 7</i></div>
+<p class="gt">Their club coach sees Saturday. Their school coach sees Wednesday. <strong>Nobody adds it up.</strong> Crease does.</p></section>
 <section class="b"><p class="eye">What you get</p><h2>Everything a young quick needs. On one phone.</h2>
 <div class="cards" tabindex="0" role="region" aria-label="What you get, swipe to see more">
+<article><h3>See trouble coming.</h3><p>Crease tells you when the risk is up, why, and what to do about it.</p><div class="ph"><img src="../media/app-risk.jpg" width="600" height="1299" alt="The Crease app showing injury risk today as high, and why. Example player." loading=lazy></div></article>
 <article><h3>Know how ready they are.</h3><p>A 30-second check-in and three rings. One look and you know if today's a day to push.</p><div class="ph "><img src="../media/app-home.jpg" width="600" height="1299" alt="Crease home screen with recovery, load and strain rings. Example player." loading=lazy></div></article>
 <article><h3>Checked against the real limits.</h3><p>Nets, school, club and rep, measured against Cricket Australia's junior guidelines for their age.</p><div class="ph "><img src="../media/app-guideline.jpg" width="600" height="1299" alt="Crease checking a week of bowling against the Cricket Australia guidelines. Example player." loading=lazy></div></article>
 <article><h3>Find out how fast they are.</h3><p>Film a ball side-on and Crease works out the speed. No radar gun.</p><div class="ph"><video src="../media/nets-real.mp4" poster="../media/nets-real.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A real nets session filmed on a phone, with the bowling speed shown on screen"></video></div></article>
@@ -102,9 +121,9 @@ section.b{border-top:0;padding:64px 0}
 <details><summary>Do we need any gear?</summary><p>Just a phone. No radar gun and no sensors.</p></details>
 <details><summary>Who sees my child's videos?</summary><p>Videos are checked on the phone and never uploaded. Coaches see overs and load, never sleep, check-ins or diary notes.</p></details>
 </div></section>
-<section class="end"><h2>Keep them on the park.</h2><a class="btn" href="../app/" data-trial="bottom">Start 7-day free trial with Premium</a><p class="sure">No card needed. Under 18? Ask a parent or guardian first.</p></section>
+<section class="end"><h2>Keep them on the park.</h2><a class="btn" href="../app/?for=parent" data-trial="bottom">Start 7-day free trial with Premium</a><p class="sure">No card needed. Under 18? Ask a parent or guardian first.</p></section>
 </main>
-<a class="btn" id="stick" href="../app/" data-trial="sticky" hidden>Start free trial</a>
+<a class="btn" id="stick" href="../app/?for=parent" data-trial="sticky" hidden>Start free trial</a>
 <footer><a href="../">Home</a><a href="../product/">Plans and prices</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="#" id="adchoices">Ad choices</a></footer>
 <section id="adbar" aria-label="Ad choices" hidden>
 <p><strong>Can we use Meta and TikTok Pixels to measure our ads?</strong> They use cookies that share your visit with Meta and TikTok. 18+ only. <a href="../privacy.html">Privacy</a></p>
@@ -113,7 +132,7 @@ section.b{border-top:0;padding:64px 0}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../config.js"></script>
 <script src="../data.js?v=12"></script>
-<script src="../checker.js?v=1"></script>
+<script src="../checker.js?v=2"></script>
 <script>
 // Ad pixels: load only after an adult visitor accepts. The app loads no pixel: it reports one sign-up (adSignup in app/app.js).
 (function(){
@@ -146,6 +165,16 @@ const c=read();if(c==='yes')start();else if(c!=='no')creaseAskLater(()=>{if(!rea
 })();
 </script>
 <script>
+// Hero: an example week fills up, then the warning lands. Without scripts, or with reduced motion on, it just shows the finished week.
+(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches||!('IntersectionObserver' in window))return;
+const $=i=>document.getElementById(i),box=$('live'),li=[...box.querySelectorAll('li')],al=box.querySelector('.la'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const ring=n=>{$('lring').style.strokeDasharray=(n?Math.min(100,n/16*100):0)+' 100';$('lring').style.stroke=n>16?'#FF7A59':n>=11?'#F5C451':'#C8F031';$('lring').style.opacity=n?1:0};
+const count=(a,b)=>new Promise(r=>{const t0=performance.now();let end=0;const fin=()=>{if(end)return;end=1;$('lnum').textContent=b;r()};const f=t=>{const k=Math.min(1,(t-t0)/700);if(end)return;$('lnum').textContent=Math.round(a+(b-a)*k);k<1?requestAnimationFrame(f):fin()};requestAnimationFrame(f);setTimeout(fin,1100)});
+const reset=()=>{li.forEach(x=>x.classList.add('off'));al.classList.add('off');$('lnum').textContent='0';$('lday').textContent='Monday';ring(0)};
+let busy=false;const play=async()=>{if(busy)return;busy=true;reset();await wait(600);let n=0;for(const[i,d,o]of[[0,'Monday',5],[1,'Wednesday',6],[2,'Saturday',7]]){$('lday').textContent=d;li[i].classList.remove('off');ring(n+o);await count(n,n+o);n+=o;await wait(450)}al.classList.remove('off');busy=false};
+reset();const io=new IntersectionObserver(e=>{if(e[0].isIntersecting){io.disconnect();play()}},{threshold:.2});io.observe(box);box.addEventListener('click',play);
+const g=$('gap');g.classList.add('wait');const io2=new IntersectionObserver(e=>{if(e[0].isIntersecting){io2.disconnect();g.classList.remove('wait')}},{threshold:.5});io2.observe(g.querySelector('.gb'));
+})();
 // The button follows you down the page, but never covers the cookie question, the week check or another start button.
 (()=>{const k=document.getElementById('stick'),bar=document.getElementById('adbar'),near=[...document.querySelectorAll('.ht .btn,#checker,.end .btn')];const upd=()=>{const seen=e=>{const r=e.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0};k.hidden=scrollY<300||!bar.hidden||near.some(seen)};addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);new MutationObserver(upd).observe(bar,{attributes:true});upd()})();
 // Clicks on the trial buttons: our own stats only. The Lead is sent when they make an account (app/app.js).
